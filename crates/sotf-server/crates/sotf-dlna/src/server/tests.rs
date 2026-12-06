@@ -206,6 +206,18 @@ fn test_media_path() -> PathBuf {
     path
 }
 
+#[test]
+fn media_range_applies_only_to_supported_get_requests() {
+    use super::handle::applicable_range;
+
+    assert_eq!(applicable_range("HEAD", Some("bytes=2-5")), None);
+    assert_eq!(applicable_range("GET", Some("items=2-5")), None);
+    assert_eq!(applicable_range("GET", Some("bytes=0-1,4-5")), None);
+    let range = applicable_range("GET", Some("bytes=2-5"));
+    assert_eq!(parse_range_header(range, 10), Ok(Some((2, 5))));
+    assert!(parse_range_header(applicable_range("GET", Some("bytes=11-")), 10).is_err());
+}
+
 #[tokio::test]
 async fn http_server_serves_description_content_directory_and_media_ranges() {
     let path = test_media_path();
@@ -263,6 +275,22 @@ async fn http_server_serves_description_content_directory_and_media_ranges() {
     assert!(headers.starts_with("HTTP/1.1 200 OK"), "got: {}", headers);
     assert!(headers.contains("Content-Length: 10"), "got: {}", headers);
     assert!(body.is_empty(), "HEAD returned body: {:?}", body);
+
+    for request in [
+        "HEAD /media/track-1 HTTP/1.1\r\nHost: 127.0.0.1\r\nRange: bytes=2-5\r\n\r\n",
+        "GET /media/track-1 HTTP/1.1\r\nHost: 127.0.0.1\r\nRange: items=2-5\r\n\r\n",
+        "GET /media/track-1 HTTP/1.1\r\nHost: 127.0.0.1\r\nRange: bytes=0-1,4-5\r\n\r\n",
+    ] {
+        let response = server_http_round_trip(Arc::clone(&adapter), request).await;
+        let (headers, body) = split_http_response(&response);
+        assert!(headers.starts_with("HTTP/1.1 200 OK"), "got: {headers}");
+        assert!(headers.contains("Content-Length: 10"), "got: {headers}");
+        if request.starts_with("HEAD") {
+            assert!(body.is_empty());
+        } else {
+            assert_eq!(body, b"0123456789");
+        }
+    }
 
     let partial = server_http_round_trip(
         Arc::clone(&adapter),

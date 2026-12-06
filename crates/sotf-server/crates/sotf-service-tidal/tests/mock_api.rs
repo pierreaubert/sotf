@@ -738,3 +738,19 @@ fn favorites_pagination_is_capped() {
     assert_eq!(albums.len(), 20 * 50);
     assert_eq!(page_requests.load(Ordering::SeqCst), 20);
 }
+
+#[test]
+fn service_requests_succeed_on_supported_runtimes() {
+    let server = spawn_mock_server(|_| ("200 OK".into(), r#"{"items":[]}"#.into()));
+    let mut service = service_for(&server);
+    service.set_tokens("token".into(), None);
+    assert!(service.search_tracks("query", 1).unwrap().is_empty());
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        assert!(service.search_tracks("query", 1).unwrap().is_empty());
+    });
+}

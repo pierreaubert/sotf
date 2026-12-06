@@ -22,6 +22,7 @@ HRTF-based 3D spatial audio rendering. Converts multichannel audio to binaural h
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
 | Crossfade Mode | Choice (Linear, Spectral) | 2 options | Linear | - | Linear: simple blend (may cause tonal shift). Spectral: magnitude interpolation + phase reconstruction (smoother) |
+| Crossfade | Float | 10 .. 500 | 50 | ms | HRTF state transition duration |
 
 ### Room
 
@@ -32,6 +33,22 @@ HRTF-based 3D spatial audio rendering. Converts multichannel audio to binaural h
 | Reverb Time | Float | 0.1 .. 5 | 1 | s | RT60 decay time for late reverb |
 | Reverb Damping | Float | 0 .. 1 | 0.3 | - | High-frequency damping (0=bright, 1=dark) |
 
+### Tracking
+
+| Parameter | Type | Range | Default | Unit | Description |
+|-----------|------|-------|---------|------|-------------|
+| Head Yaw | Float | -180 .. 180 | 0 | deg | - |
+| Head Pitch | Float | -180 .. 180 | 0 | deg | - |
+| Head Roll | Float | -180 .. 180 | 0 | deg | - |
+| Head Width | Float | 10 .. 25 | 15 | cm | - |
+| Ear Height | Float | 4 .. 16 | 10 | cm | - |
+
+### Setup
+
+| Parameter | Type | Range | Default | Unit | Description |
+|-----------|------|-------|---------|------|-------------|
+| HRTF Database | File Path | - | - | - | Directory containing anthropometrically named SOFA files |
+
 :::note
-**Structural parameters** (SOFA File, Input Channels, Near-field) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+**Structural parameters** (SOFA File, Input Channels, Near-field, HRTF Database, Head Width, Ear Height) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
 :::

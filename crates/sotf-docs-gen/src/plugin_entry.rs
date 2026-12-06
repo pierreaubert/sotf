@@ -161,7 +161,7 @@ pub(super) fn plugin_registry() -> Vec<PluginEntry> {
         PluginEntry {
             slug: "crossfeed",
             name: "Crossfeed",
-            description: "Headphone crossfeed that simulates speaker spacing. Supports Bauer, Meier, and multiband algorithms.",
+            description: "Headphone crossfeed with Bauer, Meier, multiband, and compact HRTF algorithms.",
             params: param_specs::crossfeed::PARAMS,
             global_params: None,
             band_template: None,

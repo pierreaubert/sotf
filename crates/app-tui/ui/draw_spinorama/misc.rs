@@ -223,11 +223,7 @@ pub(crate) fn draw_spinorama_eq_screen(f: &mut Frame, area: Rect, app: &App) {
                 (None, "── Smoothing ──", String::new()),
                 (Some(17), "Smooth", bool_str(c.smooth).to_string()),
                 (Some(18), "Smooth N", format!("{}", c.smooth_n)),
-                (
-                    Some(19),
-                    "Psychoacoustic",
-                    bool_str(c.psychoacoustic).to_string(),
-                ),
+                (None, "Psychoacoustic smoothing unavailable", String::new()),
                 (None, "── Constraints ──", String::new()),
                 (
                     Some(20),

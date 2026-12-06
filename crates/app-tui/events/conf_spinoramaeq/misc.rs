@@ -167,7 +167,6 @@ pub(super) fn adjust_spinorama_field(app: &mut App, delta: i32) {
             let n = c.smooth_n as i32 + delta;
             c.smooth_n = n.clamp(1, 24) as usize;
         }
-        19 => c.psychoacoustic = !c.psychoacoustic,
         // ── Constraints ──
         20 => c.spacing_weight = (c.spacing_weight + f64::from(delta) * 10.0).clamp(0.0, 1000.0),
         21 => c.min_spacing_oct = (c.min_spacing_oct + f64::from(delta) * 0.01).clamp(0.01, 1.0),

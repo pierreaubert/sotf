@@ -34,13 +34,7 @@ impl TrustedClientStore {
     pub fn load(config_dir: &Path) -> Result<Self, String> {
         let path = config_dir.join("tls").join("trusted_clients.toml");
 
-        let clients = if path.exists() {
-            let content =
-                std::fs::read_to_string(&path).map_err(|e| format!("read trusted_clients: {e}"))?;
-            toml::from_str(&content).map_err(|e| format!("parse trusted_clients: {e}"))?
-        } else {
-            BTreeMap::new()
-        };
+        let clients = read_clients(&path)?;
 
         Ok(Self { path, clients })
     }
@@ -56,6 +50,9 @@ impl TrustedClientStore {
     /// # Errors
     /// Returns an error if the store cannot be written to disk.
     pub fn add(&mut self, fingerprint: &str, name: &str) -> Result<(), String> {
+        let _lock = self.lock_store()?;
+        let previous = self.clients.clone();
+        self.clients = read_clients(&self.path)?;
         let now = chrono::Utc::now().format("%Y-%m-%d").to_string();
 
         let entry = TrustedClient {
@@ -64,7 +61,11 @@ impl TrustedClientStore {
             paired_at: now,
         };
         self.clients.insert(fingerprint.to_string(), entry);
-        self.save()
+        if let Err(error) = self.save() {
+            self.clients = previous;
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Remove a client from the trust store.
@@ -72,9 +73,15 @@ impl TrustedClientStore {
     /// # Errors
     /// Returns an error if the store cannot be written to disk after removal.
     pub fn remove(&mut self, fingerprint: &str) -> Result<bool, String> {
+        let _lock = self.lock_store()?;
+        let previous = self.clients.clone();
+        self.clients = read_clients(&self.path)?;
         let removed = self.clients.remove(fingerprint).is_some();
         if removed {
-            self.save()?;
+            if let Err(error) = self.save() {
+                self.clients = previous;
+                return Err(error);
+            }
         }
         Ok(removed)
     }
@@ -101,6 +108,25 @@ impl TrustedClientStore {
     #[must_use]
     pub fn fingerprint_set(&self) -> std::collections::HashSet<String> {
         self.clients.keys().cloned().collect()
+    }
+
+    fn lock_store(&self) -> Result<std::fs::File, String> {
+        if let Some(parent) = self.path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("create tls dir: {e}"))?;
+        }
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true).write(true).create(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let file = options
+            .open(self.path.with_extension("lock"))
+            .map_err(|e| format!("open trusted_clients lock: {e}"))?;
+        file.lock()
+            .map_err(|e| format!("lock trusted_clients: {e}"))?;
+        Ok(file)
     }
 
     fn save(&self) -> Result<(), String> {
@@ -138,9 +164,37 @@ impl TrustedClientStore {
     }
 }
 
+fn read_clients(path: &Path) -> Result<BTreeMap<String, TrustedClient>, String> {
+    match std::fs::read_to_string(path) {
+        Ok(content) => toml::from_str(&content).map_err(|e| format!("parse trusted_clients: {e}")),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+        Err(error) => Err(format!("read trusted_clients: {error}")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_writes_do_not_grant_or_revoke_in_memory_and_stores_merge() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut first = TrustedClientStore::load(tmp.path()).unwrap();
+        let mut second = TrustedClientStore::load(tmp.path()).unwrap();
+        first.add("first", "first").unwrap();
+        second.add("second", "second").unwrap();
+        let stored = TrustedClientStore::load(tmp.path()).unwrap();
+        assert!(stored.contains("first") && stored.contains("second"));
+        let blocked = tmp.path().join("tls/trusted_clients.toml.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        assert!(second.add("third", "third").is_err());
+        assert!(!second.contains("third"));
+        assert!(second.remove("second").is_err());
+        assert!(second.contains("second"));
+        let stored = TrustedClientStore::load(tmp.path()).unwrap();
+        assert!(stored.contains("first") && stored.contains("second"));
+        assert!(!stored.contains("third"));
+    }
 
     #[test]
     fn test_empty_store() {

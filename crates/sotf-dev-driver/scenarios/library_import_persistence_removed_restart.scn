@@ -1,0 +1,7 @@
+# Verify an explicitly removed root is not restored from scan history.
+sleep 2s
+wait_idle 2s
+click sidebar.nav-preferences-button
+resize 1200 850
+assert settings.library_folder_count == 0
+assert settings.persisted_library_folder_count == 0

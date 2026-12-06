@@ -1,7 +1,7 @@
 use gpui::*;
 use rust_embed::RustEmbed;
 use sotf_audio_player::Player;
-use sotf_audio_player_gpui::app::player_handle::PlayerHandle;
+use sotf_audio_player_gpui::app::player_handle::{PlaybackInterruption, PlayerHandle};
 use sotf_audio_player_gpui::app::state::ui::LayoutState;
 use sotf_audio_player_gpui::app::{App, AppState};
 use sotf_audio_player_gpui::ui;
@@ -17,6 +17,8 @@ unsafe extern "C" {
 
 /// Global handle to the player so C FFI callbacks can control playback.
 static GLOBAL_PLAYER: OnceLock<PlayerHandle> = OnceLock::new();
+static AUDIO_INTERRUPTION: std::sync::Mutex<Option<PlaybackInterruption>> =
+    std::sync::Mutex::new(None);
 
 /// Embedded assets including Lucide SVG icons and brand images
 #[derive(RustEmbed)]
@@ -70,13 +72,34 @@ pub extern "C" fn sotf_tvos_start() {
             }
         }
 
+        let design = sotf_audio_player_gpui::app::theme::platform_design_system(
+            gpui_design::DesignSystem::platform_default(),
+        );
+        cx.set_global(gpui_design::DesignSystemState::with_system(design));
+
+        cx.bind_keys(sotf_audio_player_gpui::app::keybindings::get_keybindings(
+            sotf_audio_player_gpui::app::keybindings::KeymapPreset::Default,
+        ));
+        cx.bind_keys([
+            KeyBinding::new(
+                "enter",
+                sotf_audio_player_gpui::app::actions::Enter,
+                Some("PlayerView"),
+            ),
+            KeyBinding::new(
+                "space",
+                sotf_audio_player_gpui::app::actions::PlayPause,
+                Some("PlayerView"),
+            ),
+        ]);
+
         // Open a fullscreen window with the player
         let open_result = cx.open_window(
             WindowOptions {
                 window_bounds: None,
                 ..Default::default()
             },
-            |_, cx| {
+            |window, cx| {
                 // Load configuration before creating entities
                 let mut temp_app = App::new();
                 let layout_state = match temp_app.load_config() {
@@ -86,6 +109,16 @@ pub extern "C" fn sotf_tvos_start() {
                         LayoutState::default()
                     }
                 };
+
+                let design = temp_app
+                    .ui_state
+                    .design_language
+                    .as_deref()
+                    .and_then(gpui_design::DesignSystem::from_language_id)
+                    .unwrap_or_else(gpui_design::DesignSystem::platform_default);
+                cx.set_global(gpui_design::DesignSystemState::with_system(
+                    sotf_audio_player_gpui::app::theme::platform_design_system(design),
+                ));
 
                 // Bump font scale for 10-foot viewing distance on TV
                 if temp_app.ui_state.font_scale < 1.5 {
@@ -107,10 +140,8 @@ pub extern "C" fn sotf_tvos_start() {
                     let mut app = temp_app;
                     app.load_audio_devices();
 
-                    // Auto-add the tvOS music directory to the library
                     if let Some(music_dir) = get_tvos_music_directory() {
-                        log::info!("Adding tvOS music directory: {}", music_dir.display());
-                        app.add_directory_quiet(music_dir);
+                        app.configure_mobile_music_directory(music_dir);
                     }
 
                     AppState {
@@ -120,7 +151,10 @@ pub extern "C" fn sotf_tvos_start() {
                     }
                 });
 
-                cx.new(|cx| ui::PlayerView::new(app_state.clone(), cx))
+                let view = cx.new(|cx| ui::PlayerView::new(app_state.clone(), cx));
+                let focus = view.read(cx).focus_handle.clone();
+                window.focus(&focus, cx);
+                view
             },
         );
 
@@ -155,24 +189,35 @@ fn get_tvos_music_directory() -> Option<PathBuf> {
 // ============================================================================
 
 /// Called when an audio interruption begins or ends.
-/// `began` = true means pause, false means resume.
-///
-/// The Swift `TVAudioManager` gates the resume call on the system's
-/// `.shouldResume` interruption option (mirroring iOS `AudioManager`), so a
-/// resume here means the OS expects playback to continue — no additional
-/// was-playing tracking is needed on this side of the FFI boundary.
+/// `may_resume` is true only after the audio session is reactivated.
 #[unsafe(no_mangle)]
-pub extern "C" fn sotf_tvos_audio_interrupted(began: bool) {
+pub extern "C" fn sotf_tvos_audio_interrupted(
+    began: bool,
+    may_resume: bool,
+    activation_failed: bool,
+) {
     let Some(player) = GLOBAL_PLAYER.get() else {
         return;
     };
 
+    if activation_failed {
+        player.report_failure(
+            "audio session",
+            "Could not activate audio. Try playing again.".into(),
+        );
+    }
+    let mut interruption = AUDIO_INTERRUPTION.lock().unwrap_or_else(|e| e.into_inner());
     if began {
-        log::info!("[tvOS] Audio interrupted — pausing");
-        let _ = player.pause();
-    } else {
-        log::info!("[tvOS] Audio interruption ended — resuming");
-        let _ = player.resume();
+        if interruption.is_none() {
+            match player.begin_interruption() {
+                Ok(pause) => *interruption = Some(pause),
+                Err(error) => log::warn!("[tvOS] Failed to pause for interruption: {error}"),
+            }
+        }
+    } else if let Some(pause) = interruption.take()
+        && let Err(error) = player.end_interruption(pause, may_resume)
+    {
+        log::warn!("[tvOS] Failed to finish interruption: {error}");
     }
 }
 

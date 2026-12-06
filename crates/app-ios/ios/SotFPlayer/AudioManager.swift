@@ -5,6 +5,20 @@ import UIKit
 /// Manages the iOS audio session lifecycle, interruptions, route changes,
 /// and Now Playing / remote command center integration.
 class AudioManager: NSObject {
+    private let activateSession: () throws -> Void
+    private let notifyInterruption: (Bool, Bool, Bool) -> Void
+    private let notificationCenter: NotificationCenter
+
+    init(
+        activateSession: @escaping () throws -> Void = { try AVAudioSession.sharedInstance().setActive(true) },
+        notifyInterruption: @escaping (Bool, Bool, Bool) -> Void = sotf_ios_audio_interrupted,
+        notificationCenter: NotificationCenter = .default
+    ) {
+        self.activateSession = activateSession
+        self.notifyInterruption = notifyInterruption
+        self.notificationCenter = notificationCenter
+        super.init()
+    }
 
     func configureAudioSession() {
         let session = AVAudioSession.sharedInstance()
@@ -18,7 +32,7 @@ class AudioManager: NSObject {
         }
 
         // Interruptions (phone calls, alarms, Siri)
-        NotificationCenter.default.addObserver(
+        notificationCenter.addObserver(
             self,
             selector: #selector(handleInterruption),
             name: AVAudioSession.interruptionNotification,
@@ -26,7 +40,7 @@ class AudioManager: NSObject {
         )
 
         // Route changes (headphone plug/unplug, Bluetooth connect/disconnect)
-        NotificationCenter.default.addObserver(
+        notificationCenter.addObserver(
             self,
             selector: #selector(handleRouteChange),
             name: AVAudioSession.routeChangeNotification,
@@ -39,7 +53,7 @@ class AudioManager: NSObject {
 
     // MARK: - Interruption Handling
 
-    @objc private func handleInterruption(notification: Notification) {
+    @objc func handleInterruption(notification: Notification) {
         guard let userInfo = notification.userInfo,
               let typeValue = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: typeValue) else {
@@ -49,19 +63,25 @@ class AudioManager: NSObject {
         switch type {
         case .began:
             NSLog("[AudioManager] Audio interruption began — pausing")
-            sotf_ios_audio_interrupted(true)
+            notifyInterruption(true, false, false)
 
         case .ended:
             NSLog("[AudioManager] Audio interruption ended")
+            var mayResume = false
+            var activationFailed = false
             if let optionsValue = userInfo[AVAudioSessionInterruptionOptionKey] as? UInt {
                 let options = AVAudioSession.InterruptionOptions(rawValue: optionsValue)
                 if options.contains(.shouldResume) {
-                    NSLog("[AudioManager] Resuming after interruption")
-                    // Reactivate the audio session before resuming
-                    try? AVAudioSession.sharedInstance().setActive(true)
-                    sotf_ios_audio_interrupted(false)
+                    do {
+                        try activateSession()
+                        mayResume = true
+                    } catch {
+                        activationFailed = true
+                        NSLog("[AudioManager] Failed to reactivate audio session: \(error)")
+                    }
                 }
             }
+            notifyInterruption(false, mayResume, activationFailed)
 
         @unknown default:
             break
@@ -80,7 +100,7 @@ class AudioManager: NSObject {
         switch reason {
         case .oldDeviceUnavailable:
             if shouldPauseForUnavailableRoute(notification: notification) {
-                NSLog("[AudioManager] Route changed: wired headphones unavailable — pausing")
+                NSLog("[AudioManager] Headphone or Bluetooth output disconnected — pausing")
                 sotf_ios_audio_route_changed()
             } else {
                 NSLog("[AudioManager] Route changed: device unavailable — continuing playback")
@@ -99,8 +119,14 @@ class AudioManager: NSObject {
             return false
         }
 
-        return previousRoute.outputs.contains { output in
-            output.portType == .headphones || output.portType == .headsetMic
+        let currentIDs = Set(AVAudioSession.sharedInstance().currentRoute.outputs.map(\.uid))
+        let disconnected = previousRoute.outputs.filter { !currentIDs.contains($0.uid) }
+        return Self.shouldPauseForDisconnectedOutputs(disconnected.map(\.portType))
+    }
+
+    static func shouldPauseForDisconnectedOutputs(_ outputs: [AVAudioSession.Port]) -> Bool {
+        outputs.contains {
+            [.headphones, .headsetMic, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE].contains($0)
         }
     }
 
@@ -153,11 +179,17 @@ class AudioManager: NSObject {
     }
 
     deinit {
-        NotificationCenter.default.removeObserver(self)
+        notificationCenter.removeObserver(self)
     }
 }
 
 // MARK: - Now Playing Info (called from Rust via @_cdecl)
+
+@_cdecl("sotf_ios_clear_now_playing")
+func sotfIosClearNowPlaying() {
+    MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = false
+}
 
 /// Update full Now Playing info (track change)
 @_cdecl("sotf_ios_update_now_playing")

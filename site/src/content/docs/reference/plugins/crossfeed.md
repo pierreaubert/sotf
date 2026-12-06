@@ -40,9 +40,9 @@ it is not a personalized or measured SOFA renderer.
 |-----------|------|-------|---------|------|-------------|
 | MB Low Freq | Float | 50 .. 500 | 150 | Hz | Low/mid band split frequency |
 | MB Mid/High Freq | Float | 2000 .. 15000 | 5700 | Hz | Mid/high band split frequency |
-| MB Low Feed | Float | -20 .. 0 | 0 | dB | Low band cross-feed level |
-| MB Mid Feed | Float | 0 .. 15 | 6 | dB | Mid band cross-feed level |
-| MB High Feed | Float | 0 .. 15 | 3 | dB | High band cross-feed level |
+| MB Low Feed | Float | -60 .. 15 | 0 | dB | Low band cross-feed level |
+| MB Mid Feed | Float | -60 .. 15 | 6 | dB | Mid band cross-feed level |
+| MB High Feed | Float | -60 .. 15 | 3 | dB | High band cross-feed level |
 
 ### Auto Gain
 
@@ -52,6 +52,12 @@ it is not a personalized or measured SOFA renderer.
 | Target LUFS | Float | -40 .. -12 | -18 | LUFS | Target loudness level |
 | Max Gain | Float | 0 .. 24 | 12 | dB | Maximum auto gain correction |
 | Smoothing | Float | 10 .. 5000 | 100 | ms | Auto gain transition time |
+
+### Head Tracking
+
+| Parameter | Type | Range | Default | Unit | Description |
+|-----------|------|-------|---------|------|-------------|
+| Head Yaw | Float | -90 .. 90 | 0 | deg | Head yaw angle for differential ITD |
 
 :::note
 **Structural parameters** (Mode, Preset) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.

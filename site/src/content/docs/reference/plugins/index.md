@@ -3,7 +3,7 @@ title: Plugin Reference
 description: Complete reference for all SotF audio plugins.
 ---
 
-SotF includes 45 audio processing plugins. Click any plugin for its full parameter reference.
+SotF includes 44 audio processing plugins. Click any plugin for its full parameter reference.
 
 ## All Plugins
 
@@ -13,7 +13,6 @@ SotF includes 45 audio processing plugins. Click any plugin for its full paramet
 | [Gain](/reference/plugins/gain/) | Simple volume control with smooth gain ramping to prevent clicks. |
 | [Compressor](/reference/plugins/compressor/) | Dynamic range compression with configurable threshold, ratio, attack, release, and makeup gain. |
 | [Expander](/reference/plugins/expander/) | Dynamic range expansion with configurable threshold, ratio, attack, release, and range. Opens up dynamics below the threshold. |
-| [FIR Designer](/reference/plugins/fir-designer/) | Linear-phase and minimum-phase FIR equalizer designed from parametric EQ bands. |
 | [Multiband Compressor](/reference/plugins/multiband-compressor/) | Per-band dynamic range compression with 2-5 frequency bands and independent compressor settings per band. |
 | [Multiband Expander](/reference/plugins/multiband-expander/) | Per-band dynamic range expansion with 2-5 frequency bands and independent expander settings per band. |
 | [Gate](/reference/plugins/gate/) | Noise gate that silences audio below a configurable threshold. |
@@ -27,7 +26,7 @@ SotF includes 45 audio processing plugins. Click any plugin for its full paramet
 | [Upmixer](/reference/plugins/upmixer/) | Stereo to surround upmixing (2ch to 5.0/5.1/7.1) using FFT-based spatial decomposition and VBAP panning. |
 | [Downmix](/reference/plugins/downmix/) | Surround to stereo downmixing with configurable channel contributions. |
 | [Binaural Renderer](/reference/plugins/binaural/) | HRTF-based 3D spatial audio rendering. Converts multichannel audio to binaural headphone output using SOFA files. |
-| [Crossfeed](/reference/plugins/crossfeed/) | Headphone crossfeed that simulates speaker spacing. Supports Bauer, Meier, and multiband algorithms. |
+| [Crossfeed](/reference/plugins/crossfeed/) | Headphone crossfeed with Bauer, Meier, multiband, and compact HRTF algorithms. |
 | [Crossover](/reference/plugins/crossover/) | N-way crossover with selectable filter family (LR24 or linear-phase FIR) and per-channel configuration. |
 | [Crosstalk Cancellation (XTC)](/reference/plugins/xtc/) | Crosstalk cancellation for speaker playback. Creates a wider stereo image by cancelling inter-speaker interference. |
 | [Perceptual Noise Diffusion](/reference/plugins/pnd/) | Perceptual noise diffusion (PND) for improving perceived audio quality through controlled noise shaping. |
@@ -43,7 +42,7 @@ SotF includes 45 audio processing plugins. Click any plugin for its full paramet
 | [De-Esser](/reference/plugins/de-esser/) | Sibilance reduction targeting harsh high-frequency content (s, t, sh sounds). |
 | [Dither](/reference/plugins/dither/) | Adds dither noise for bit-depth reduction, minimizing quantization distortion. |
 | [Dynamic EQ](/reference/plugins/dynamic-eq/) | Frequency-dependent dynamic equalizer that adjusts filter gain based on signal level. |
-| [Linear Phase EQ](/reference/plugins/linear-phase-eq/) | Zero-phase parametric equalizer using FFT convolution. No phase shift, but adds latency. |
+| [FIR EQ](/reference/plugins/linear-phase-eq/) | Parametric FIR equalizer with selectable linear or minimum phase and FFT convolution. |
 | [Saturation](/reference/plugins/saturation/) | Harmonic saturation and soft clipping for adding warmth and character. |
 | [Spectral Compressor](/reference/plugins/spectral-compressor/) | Frequency-dependent compression operating in the spectral domain for transparent dynamic control. |
 | [Stereo Imager](/reference/plugins/stereo-imager/) | Controls stereo width from mono to extra-wide, using mid/side processing. |

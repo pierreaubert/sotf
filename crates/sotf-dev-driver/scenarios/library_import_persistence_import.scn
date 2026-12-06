@@ -1,0 +1,24 @@
+# Run with scripts/library_persistence.py; folder selection uses the QA picker fixture.
+sleep 2s
+wait_idle 2s
+click sidebar.nav-preferences-button
+resize 1200 850
+assert settings.active_tab == "Library"
+action SettingsSetLibraryPickerFixture {"result":"selected"}
+click settings.library.add
+wait_until settings.library_folder_count == 1 timeout=5s
+assert settings.persisted_library_folder_count == 1
+click settings.library.scan
+wait_until settings.library_scan_in_progress == false timeout=30s
+assert settings.library_scan_tracks > 0
+assert settings.library_scan_albums > 0
+focus library
+resize 1280 900
+wait_until library.album_count > 0 timeout=10s
+click library.tab.search
+click library.search_input
+wait_idle 1s
+type "QA Needle Album"
+wait_until library.search_query == "QA Needle Album" timeout=5s
+assert library.filtered_album_count == 1
+screenshot library-import-search

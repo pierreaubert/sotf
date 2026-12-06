@@ -127,16 +127,17 @@ pub struct ServiceTrack {
 /// and provides interleaved f32 samples. The engine's decoder thread wraps
 /// this in a pass-through `AudioDecoder`.
 pub struct PcmStream {
-    /// Sample rate in Hz
+    /// Positive sample rate in Hz.
     pub sample_rate: u32,
-    /// Number of channels
+    /// Number of interleaved channels per frame. Must be positive.
     pub channels: u16,
-    /// Bits per sample (for metadata only — samples are always f32)
+    /// Set to 32 for the f32 PCM delivered to the engine.
     pub bits_per_sample: u16,
     /// Total frames if known (None for live/infinite streams)
     pub total_frames: Option<u64>,
-    /// Reader that produces interleaved f32 PCM samples as raw bytes.
-    /// Each sample is 4 bytes (f32 little-endian).
+    /// Finite little-endian f32 samples. Reads may split a sample or frame.
+    /// Return `WouldBlock` or `TimedOut` while waiting for more data so the
+    /// decoder can service playback commands. End on a complete frame.
     pub reader: Box<dyn Read + Send>,
 }
 

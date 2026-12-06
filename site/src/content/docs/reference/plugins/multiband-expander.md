@@ -21,7 +21,7 @@ Per-band dynamic range expansion with 2-5 frequency bands and independent expand
 | Crossover 3 | Float | 5000 .. 15000 | 8000 | Hz | High/air split frequency |
 | Crossover 4 | Float | 10000 .. 18000 | 12000 | Hz | Band 4/5 split frequency |
 | Threshold | Float | -80 .. 0 | -40 | dB | Global expansion threshold |
-| Ratio | Float | 1 .. 20 | 2 | :1 | Global expansion ratio |
+| Ratio | Float | 1 .. 20 | 2 | :1 | Output dB change per input dB below threshold |
 | Attack | Float | 0.1 .. 50 | 1 | ms | Global attack time |
 | Release | Float | 10 .. 2000 | 100 | ms | Global release time |
 | Range | Float | 0 .. 80 | 40 | dB | Max attenuation below threshold |
@@ -46,7 +46,7 @@ Per-band dynamic range expansion with 2-5 frequency bands and independent expand
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
 | Threshold | Float | -80 .. 0 | -40 | dB | Level below which expansion starts |
-| Ratio | Float | 1 .. 20 | 2 | :1 | Expansion amount (input:output) |
+| Ratio | Float | 1 .. 20 | 2 | :1 | Output dB change per input dB below threshold |
 | Range | Float | 0 .. 80 | 40 | dB | Max attenuation below threshold |
 | Knee | Float | 0 .. 20 | 6 | dB | Softness of threshold transition |
 | Hysteresis | Float | 0 .. 12 | 4 | dB | Open/close threshold difference |

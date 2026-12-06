@@ -12,7 +12,10 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+const IO_POLL: Duration = Duration::from_millis(250);
+const REQUEST_LIFETIME: Duration = Duration::from_secs(5);
 
 /// An offline report origin whose lifetime follows the report window.
 #[derive(Debug)]
@@ -51,7 +54,7 @@ impl ReportServer {
                             // diagnostic is a blank viewer and an
                             // undebuggable test failure. These paths only
                             // fire on client misbehavior or timeouts.
-                            if let Err(error) = serve(stream, &path, html.as_bytes()) {
+                            if let Err(error) = serve(stream, &path, html.as_bytes(), &worker_stop, REQUEST_LIFETIME) {
                                 eprintln!(
                                     "sotf-report-host: closing connection after serve error: {error}"
                                 );
@@ -108,17 +111,23 @@ impl Drop for ReportServer {
     }
 }
 
-fn serve(mut stream: TcpStream, path: &str, html: &[u8]) -> std::io::Result<()> {
+fn serve(
+    mut stream: TcpStream,
+    path: &str,
+    html: &[u8],
+    stop: &AtomicBool,
+    lifetime: Duration,
+) -> std::io::Result<()> {
     // Accepted sockets inherit the listener's nonblocking mode; the first
     // read would then race the client's request bytes (EAGAIN) and drop the
     // connection. Blocking plus timeouts keeps the slow-client bound below.
     stream.set_nonblocking(false)?;
     // Bound a slow client so closing a window cannot leave a blocked worker.
-    stream.set_read_timeout(Some(Duration::from_millis(250)))?;
-    stream.set_write_timeout(Some(Duration::from_millis(250)))?;
+    let deadline = Instant::now() + lifetime;
     let mut request = Vec::new();
     let mut block = [0u8; 1024];
     while request.len() < 8192 && !request.windows(4).any(|bytes| bytes == b"\r\n\r\n") {
+        stream.set_read_timeout(Some(remaining(deadline, stop)?))?;
         let read = stream.read(&mut block)?;
         if read == 0 {
             break;
@@ -132,12 +141,31 @@ fn serve(mut stream: TcpStream, path: &str, html: &[u8]) -> std::io::Result<()> 
     } else {
         ("404 Not Found", &b"Not found"[..])
     };
-    write!(
-        stream,
+    let header = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
         body.len()
-    )?;
-    stream.write_all(body)
+    );
+    for mut bytes in [header.as_bytes(), body] {
+        while !bytes.is_empty() {
+            stream.set_write_timeout(Some(remaining(deadline, stop)?))?;
+            match stream.write(bytes)? {
+                0 => return Err(std::io::ErrorKind::WriteZero.into()),
+                written => bytes = &bytes[written..],
+            }
+        }
+    }
+    Ok(())
+}
+
+fn remaining(deadline: Instant, stop: &AtomicBool) -> std::io::Result<Duration> {
+    if stop.load(Ordering::Acquire) {
+        return Err(std::io::ErrorKind::Interrupted.into());
+    }
+    deadline
+        .checked_duration_since(Instant::now())
+        .filter(|remaining| !remaining.is_zero())
+        .map(|remaining| remaining.min(IO_POLL))
+        .ok_or_else(|| std::io::ErrorKind::TimedOut.into())
 }
 
 #[cfg(test)]
@@ -186,5 +214,39 @@ mod tests {
             "unexpected response: {response}"
         );
         assert!(response.ends_with("<html>slow</html>"));
+    }
+
+    #[test]
+    fn request_lifetime_is_bounded_across_reads() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let address = listener.local_addr().unwrap();
+        let worker = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            serve(
+                stream,
+                "/report",
+                b"report",
+                &AtomicBool::new(false),
+                Duration::from_millis(180),
+            )
+        });
+        let mut stream = TcpStream::connect(address).unwrap();
+        stream.write_all(b"GET ").unwrap();
+        std::thread::sleep(Duration::from_millis(70));
+        stream.write_all(b"/report ").unwrap();
+        std::thread::sleep(Duration::from_millis(70));
+        stream.write_all(b"HTTP/1.1\r\n").unwrap();
+        assert!(worker.join().unwrap().is_err());
+    }
+
+    #[test]
+    fn closing_report_with_idle_connection_returns_promptly() {
+        let report = ReportServer::start("report".into()).unwrap();
+        let url = url::Url::parse(report.url()).unwrap();
+        let _stream = TcpStream::connect(("127.0.0.1", url.port().unwrap())).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+        let start = Instant::now();
+        drop(report);
+        assert!(start.elapsed() < Duration::from_secs(2));
     }
 }

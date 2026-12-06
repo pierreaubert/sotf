@@ -1,0 +1,11 @@
+# Run after the disconnected fixture returns.
+sleep 2s
+wait_idle 2s
+click sidebar.nav-preferences-button
+resize 1280 900
+assert settings.library_folder_count == 1
+click settings.library.remove.0
+resize 1200 850
+click settings.library.remove.0.confirm
+wait_until settings.library_folder_count == 0 timeout=5s
+assert settings.persisted_library_folder_count == 0

@@ -31,6 +31,12 @@ Per-band dynamic range compression with 2-5 frequency bands and independent comp
 | M/S Mode | Bool | On / Off | Off | - | Mid/Side processing mode |
 | Sidechain Tilt | Float | -6 .. 6 | 0 | dB | Detection tilt: +dB = more HF sensitive, -dB = more LF sensitive |
 | Link Amount | Float | 0 .. 1 | 1 | % | Channel linking: 0%=independent, 100%=linked |
+| Range | Float | 0 .. 120 | 120 | dB | Maximum gain reduction before makeup; 120 dB disables the limit |
+| Hold | Float | 0 .. 1000 | 0 | ms | Keep gain reduction at its peak before release |
+| Sidechain HPF | Float | 0 .. 200 | 80 | Hz | High-pass on detector input |
+| Sidechain HPF Order | Choice (2nd, 4th) | 2 options | 2nd | - | Butterworth HPF slope |
+| Detection Mode | Choice (Peak, RMS) | 2 options | Peak | - | Peak or RMS level detection |
+| Sidechain HPF Enabled | Bool | On / Off | Off | - | Enable detector high-pass; frequency selects cutoff |
 
 ### Single-Band Parameters
 
@@ -42,6 +48,7 @@ Per-band dynamic range compression with 2-5 frequency bands and independent comp
 | Threshold | Float | -60 .. 0 | -20 | dB | Level above which compression starts |
 | Ratio | Float | 1 .. 20 | 4 | :1 | Compression amount (input:output) |
 | Knee | Float | 0 .. 20 | 6 | dB | Softness of threshold transition |
+| Range | Float | 0 .. 120 | 120 | dB | Maximum gain reduction before makeup; 120 dB disables the limit |
 
 ### Timing
 
@@ -51,6 +58,7 @@ Per-band dynamic range compression with 2-5 frequency bands and independent comp
 | Release | Float | 10 .. 1000 | 50 | ms | Time to return to unity gain |
 | Lookahead | Float | 0 .. 20 | 0 | ms | Pre-delay for transient catching |
 | Program Dependent Release | Bool | On / Off | Off | - | Adapts release to signal content |
+| Hold | Float | 0 .. 1000 | 0 | ms | Keep gain reduction at its peak before release |
 
 ### Output
 
@@ -75,7 +83,8 @@ Per-band dynamic range compression with 2-5 frequency bands and independent comp
 | Sidechain HPF Order | Choice (2nd, 4th) | 2 options | 2nd | - | Butterworth HPF slope |
 | Detection Mode | Choice (Peak, RMS) | 2 options | Peak | - | Peak or RMS level detection |
 | External Sidechain | Bool | On / Off | Off | - | Use external signal for detection |
+| Sidechain HPF Enabled | Bool | On / Off | Off | - | Enable detector high-pass; frequency selects cutoff |
 
 :::note
-**Structural parameters** (Bands, Preset, Crossover 1, Crossover 2, Crossover 3, Crossover 4) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+**Structural parameters** (Sidechain HPF, Sidechain HPF Order, Detection Mode, Lookahead, Program Dependent Release, External Sidechain, Sidechain HPF Enabled, Bands, Preset, Crossover 1, Crossover 2, Crossover 3, Crossover 4, Lookahead, Sidechain HPF, Sidechain HPF Order, Detection Mode, Sidechain HPF Enabled) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
 :::

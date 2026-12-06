@@ -203,8 +203,22 @@ pub(super) fn qa_remote_server(
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| anyhow!("remote-server payload needs `token` string"))?
         .to_string();
+    let volatile_token = payload
+        .get("volatile_token")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
 
     with_app_state(window, cx, |state| {
+        if volatile_token {
+            let id = state
+                .app
+                .add_manual_remote_server(name, api_base_url)
+                .map_err(|err| anyhow!("adding QA remote server: {err}"))?;
+            state.app.remote.server_tokens.insert(id.clone(), token);
+            state.app.select_remote_server(&id);
+            state.app.start_remote_server_probe(&id);
+            return Ok(());
+        }
         state.app.update_manual_remote_server_name(name);
         state.app.update_manual_remote_server_url(api_base_url);
         state.app.update_manual_remote_server_token(token);

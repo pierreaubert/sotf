@@ -79,7 +79,8 @@ struct TimingCollector {
 }
 
 pub(crate) fn run_script(script: &PathBuf, url: &str, verbose: bool) -> Result<()> {
-    let report = run_script_with_run_id(script, url, verbose, None, None)?;
+    let run_id = std::env::var("SOTF_DEV_API_RUN_ID").ok();
+    let report = run_script_with_run_id(script, url, verbose, run_id.as_deref(), None)?;
     report.ensure_budgets()
 }
 

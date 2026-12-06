@@ -23,6 +23,24 @@ pub(crate) fn spinorama_step_next(s: crate::app::SpinoramaStep) -> crate::app::S
 use crate::app::SpinoramaStep;
 
 #[test]
+fn configure_navigation_skips_unavailable_psychoacoustic_smoothing() {
+    use crate::app::App;
+    use crate::theme::Theme;
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+    let mut app = App::new(Theme::default(), true);
+    app.spinorama_eq.step = SpinoramaStep::Configure;
+    app.spinorama_eq.step_tab_focused = false;
+    app.spinorama_eq.selected_field = 18;
+    super::handle_spinorama_keys(&mut app, KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    assert_eq!(app.spinorama_eq.selected_field, 20);
+    super::handle_spinorama_keys(&mut app, KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+    assert_eq!(app.spinorama_eq.selected_field, 18);
+    super::handle_spinorama_keys(&mut app, KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+    assert_eq!(app.spinorama_eq.selected_field, 20);
+}
+
+#[test]
 fn spinorama_step_prev_does_not_wrap() {
     assert_eq!(
         spinorama_step_prev(SpinoramaStep::Select),

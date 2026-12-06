@@ -267,7 +267,7 @@ impl PlayerView {
     /// `compressor_engine_index()` lookup is amortised. It's invalidated by
     /// the tick wrapper whenever `apply_plugin_update` runs.
     ///
-    /// Returns `(engine_playback_state, was_playing)` for downstream tick work.
+    /// Returns engine state, prior playing flag, and whether a real snapshot was read.
     #[expect(
         clippy::option_option,
         reason = "The outer option distinguishes an uninitialized or unhandled value from an initialized absent value"
@@ -280,7 +280,7 @@ impl PlayerView {
         state: &mut AppState,
         frame_count: u64,
         compressor_idx_cache: &mut Option<Option<usize>>,
-    ) -> (sotf_audio_player::PlaybackState, bool) {
+    ) -> (sotf_audio_player::PlaybackState, bool, bool) {
         let current_screen = state.app.ui_state.current_screen;
         let layout_mode = state.app.ui_state.layout_mode;
         let (include_spectrum, publish_spectrum) = spectrum_poll::spectrum_poll_schedule(
@@ -425,6 +425,7 @@ impl PlayerView {
                     stream_metadata: None,
                 },
                 was_playing,
+                false,
             );
         };
 
@@ -713,7 +714,7 @@ impl PlayerView {
             state.app.update_level_meter_peak_hold();
         }
 
-        (playback_state, was_playing)
+        (playback_state, was_playing, true)
     }
 
     /// Keep the rack `AutoGain` trim aligned with the current IN/OUT loudness.
@@ -782,51 +783,78 @@ impl PlayerView {
         playback_state: &sotf_audio_player::PlaybackState,
         was_playing: bool,
     ) {
+        Self::handle_engine_state_for_app(
+            &mut state.app,
+            &state.player,
+            playback_state,
+            was_playing,
+        );
+    }
+
+    /// Apply playback events and advance the queue without a window.
+    pub fn handle_engine_state_for_app(
+        app: &mut crate::app::App,
+        player: &crate::app::player_handle::PlayerHandle,
+        playback_state: &sotf_audio_player::PlaybackState,
+        was_playing: bool,
+    ) {
         if playback_state.engine_fatal {
             log::error!("[GPUI] Engine crashed fatally, cannot auto-restart");
-            state.app.playback.is_playing = false;
-            state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+            #[cfg(target_os = "android")]
+            player.release_idle_audio_focus();
+            app.playback.is_playing = false;
+            app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
                 "Audio engine crashed. Please play a new track to restart.",
             ));
         } else if let Some(ref err) = playback_state.last_error {
             log::error!("[GPUI] Playback error: {err}");
-            state.app.playback.is_playing = false;
-            state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(format!(
+            #[cfg(target_os = "android")]
+            player.release_idle_audio_focus();
+            app.playback.is_playing = false;
+            app.ui_state.toast_message = Some(crate::app::ToastMessage::error(format!(
                 "Playback error: {err}"
             )));
         } else if playback_state.engine_restarted {
             log::info!("[GPUI] Engine auto-restarted after crash, resuming playback");
-            state.app.ui_state.toast_message = Some(crate::app::ToastMessage::info(
+            player.invalidate_prequeue();
+            app.ui_state.toast_message = Some(crate::app::ToastMessage::info(
                 "Engine restarted, resuming playback",
             ));
-        } else if playback_state.gapless_transition.is_some() {
-            state.app.stop_track_tracking();
-            let _ = state.app.next_track();
-            if let Some(path) = state.app.get_current_track_path() {
-                state.app.start_track_tracking(path);
+        } else if let Some(source) = &playback_state.gapless_transition {
+            app.stop_track_tracking();
+            if app.accept_gapless_transition(source) {
+                if let Some(path) = app.get_current_track_path() {
+                    app.start_track_tracking(path);
+                }
+            } else {
+                log::warn!("[GPUI] Gapless source is no longer in the queue: {source:?}");
             }
         } else if should_auto_advance_on_engine_stop(
             playback_state.track_ended,
             was_playing,
             playback_state.is_playing,
             playback_state.streaming_state,
-            state.app.playback.current_queue_index.is_some(),
+            app.playback.current_queue_index.is_some(),
         ) {
-            state.app.stop_track_tracking();
-            if let Some(path) = state.app.next_track() {
-                Self::play_track_auto_advance(state, path);
+            app.stop_track_tracking();
+            if let Some(path) = app.next_track() {
+                Self::play_track_auto_advance_for_app(app, player, path);
             } else {
-                state.app.playback.is_playing = false;
+                #[cfg(target_os = "android")]
+                player.release_idle_audio_focus();
+                app.playback.is_playing = false;
             }
         } else if engine_stop_without_queue_should_clear(
             was_playing,
             playback_state.is_playing,
             playback_state.streaming_state,
-            state.app.playback.current_queue_index.is_some(),
+            app.playback.current_queue_index.is_some(),
         ) {
             log::info!("[GPUI] Engine stopped without queue context; clearing playing state");
-            state.app.playback.is_playing = false;
-            state.app.stop_track_tracking();
+            #[cfg(target_os = "android")]
+            player.release_idle_audio_focus();
+            app.playback.is_playing = false;
+            app.stop_track_tracking();
         }
     }
 
@@ -837,30 +865,41 @@ impl PlayerView {
         state: &mut AppState,
         playback_state: &sotf_audio_player::PlaybackState,
     ) {
-        if !playback_state.is_playing || state.app.playback.current_queue_index.is_none() {
+        Self::handle_gapless_prequeue_for_app(&mut state.app, &state.player, playback_state);
+    }
+
+    /// Queue the next compatible track without requiring a window.
+    pub fn handle_gapless_prequeue_for_app(
+        app: &mut crate::app::App,
+        player: &crate::app::player_handle::PlayerHandle,
+        playback_state: &sotf_audio_player::PlaybackState,
+    ) {
+        if !playback_state.is_playing
+            || app.playback.current_queue_index.is_none()
+            || app.ui_state.phone_repeat_enabled
+            || app.ui_state.phone_shuffle_enabled
+        {
             return;
         }
 
         let position = playback_state.position_secs;
-        let duration = state.app.playback.duration_secs;
+        let duration = app.playback.duration_secs;
         let near_end = duration > 0.0 && position > 0.0 && (duration - position) < 10.0;
 
-        if near_end && let Some(next_track) = state.app.queue_state.peek_next_track() {
+        if near_end && let Some(next_track) = app.queue_state.peek_next_track() {
             let next_ch = next_track.channels.unwrap_or(2) as usize;
-            let current_ch = state
-                .app
+            let current_ch = app
                 .playback
                 .current_queue_index
-                .and_then(|idx| state.app.queue_state.get(idx))
+                .and_then(|idx| app.queue_state.get(idx))
                 .and_then(|item| item.current_track())
                 .and_then(|t| t.channels)
                 .unwrap_or(2) as usize;
 
-            let current_rate = state
-                .app
+            let current_rate = app
                 .playback
                 .current_queue_index
-                .and_then(|idx| state.app.queue_state.get(idx))
+                .and_then(|idx| app.queue_state.get(idx))
                 .and_then(|item| item.current_track())
                 .and_then(|track| track.sample_rate);
 
@@ -868,7 +907,17 @@ impl PlayerView {
                 && current_rate.is_some()
                 && current_rate == next_track.sample_rate
             {
-                let _ = state.player.queue_next(next_track.path.clone());
+                if let Some(queue_index) = app.playback.current_queue_index
+                    && let Some(item) = app.queue_state.get(queue_index)
+                    && let Some(current) = item.current_track()
+                {
+                    let _ = player.queue_next_once(
+                        queue_index,
+                        item.current_track_index,
+                        current.path.clone(),
+                        next_track.path.clone(),
+                    );
+                }
             }
         }
     }

@@ -1,12 +1,14 @@
 use super::types::RemoteCommand;
 use crossbeam::queue::SegQueue;
-use sotf_audio_player_gpui::app::player_handle::PlayerHandle;
+use sotf_audio_player_gpui::app::player_handle::{PlaybackInterruption, PlayerHandle};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
 /// Global handle to the player so C FFI callbacks can control playback.
 /// Set once during app initialization, never changes.
 pub(super) static GLOBAL_PLAYER: OnceLock<PlayerHandle> = OnceLock::new();
+pub(super) static AUDIO_INTERRUPTION: std::sync::Mutex<Option<PlaybackInterruption>> =
+    std::sync::Mutex::new(None);
 
 /// Lock-free queue for remote commands enqueued by native iOS callbacks
 /// (Control Center, lock screen, document picker, QR scanner) and drained by

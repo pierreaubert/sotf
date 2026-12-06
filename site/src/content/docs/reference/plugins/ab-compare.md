@@ -12,8 +12,8 @@ Side-by-side A/B comparison. Instantly toggle between processed and bypass to ev
 
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
-| Mix (A/B) | Float | -1 .. 1 | 0 | - | Crossfade between path A and B |
-| Mix Mode | Choice (Pot, Binary) | 2 options | Pot | - | Smooth pot or instant switch |
+| Mix (A/B) | Float | -1 .. 1 | 0 | - | Crossfade between path A (-1) and B (+1); not a dry/wet blend |
+| Mix Mode | Choice (Pot, Binary) | 2 options | Pot | - | Continuous crossfade or smoothed A/B switch |
 | Selected Path | Choice (A, B) | 2 options | A | - | Active path in binary mode |
 | Bypass | Bool | On / Off | No | - | Bypass both paths (dry signal) |
 | Mix Transition | Float | 1 .. 500 | 50 | ms | A/B crossfade duration |
@@ -28,13 +28,6 @@ Side-by-side A/B comparison. Instantly toggle between processed and bypass to ev
 | Max Auto Gain | Float | 0 .. 24 | 12 | dB | Maximum auto gain correction |
 | Gain Smoothing | Float | 1 .. 500 | 100 | ms | Auto gain transition time |
 
-### Configuration
-
-| Parameter | Type | Range | Default | Unit | Description |
-|-----------|------|-------|---------|------|-------------|
-| Path A Config | File Path | - | - | - | Plugin chain config for path A |
-| Path B Config | File Path | - | - | - | Plugin chain config for path B |
-
 ### Phase
 
 | Parameter | Type | Range | Default | Unit | Description |
@@ -42,6 +35,20 @@ Side-by-side A/B comparison. Instantly toggle between processed and bypass to ev
 | Phase Invert A | Bool | On / Off | Off | - | Invert polarity of path A |
 | Phase Invert B | Bool | On / Off | Off | - | Invert polarity of path B |
 
+### Band Mask
+
+| Parameter | Type | Range | Default | Unit | Description |
+|-----------|------|-------|---------|------|-------------|
+| Band Mask Low | Float | 20 .. 20000 | 20 | Hz | Highpass cutoff for the comparison band |
+| Band Mask High | Float | 20 .. 20000 | 20000 | Hz | Lowpass cutoff for the comparison band |
+
+### Configuration
+
+| Parameter | Type | Range | Default | Unit | Description |
+|-----------|------|-------|---------|------|-------------|
+| Path A Config | File Path | - | - | - | Plugin chain config for path A |
+| Path B Config | File Path | - | - | - | Plugin chain config for path B |
+
 :::note
-**Structural parameters** (Path A Config, Path B Config) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+**Structural parameters** (Band Mask Low, Band Mask High, Path A Config, Path B Config) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
 :::

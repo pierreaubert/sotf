@@ -62,15 +62,19 @@ impl TofuVerifier {
 
 /// Custom certificate verifier that accepts and pins unknown certificates.
 ///
-/// This is the client-side "TOFU" mode used by SOTF-to-SOTF links: the first
-/// certificate seen for `(host, port)` is persisted, and later changes are
-/// rejected as potential impersonation.
+/// This legacy opt-in mode persists the first certificate seen for `(host, port)`
+/// before the handshake has proved possession of its private key. It provides no
+/// user-consent step; prefer the strict verifier and an explicit approval flow.
 #[derive(Debug)]
+#[deprecated(
+    note = "Pins before handshake verification and without consent; use probe_server_fingerprint and explicit approval with TofuVerifier"
+)]
 pub struct AutoAcceptTofuVerifier {
     store: Arc<Mutex<TofuStore>>,
     target_port: u16,
 }
 
+#[allow(deprecated)]
 impl AutoAcceptTofuVerifier {
     /// Create a verifier that scopes TOFU entries to the given target port.
     pub fn with_port(store: Arc<Mutex<TofuStore>>, target_port: u16) -> Self {
@@ -81,6 +85,132 @@ impl AutoAcceptTofuVerifier {
 /// Error message prefix used to signal TOFU decisions to the UI layer.
 pub const TOFU_UNKNOWN_PREFIX: &str = "TOFU_UNKNOWN:";
 pub const TOFU_CHANGED_PREFIX: &str = "TOFU_CHANGED:";
+
+/// A probe verifier checks proof of possession but does not grant trust.
+#[derive(Debug)]
+struct ProbeVerifier;
+
+#[derive(Debug)]
+struct ExpectedFingerprintVerifier(String);
+
+impl ServerCertVerifier for ExpectedFingerprintVerifier {
+    fn verify_server_cert(
+        &self,
+        cert: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _name: &ServerName<'_>,
+        _ocsp: &[u8],
+        _now: UnixTime,
+    ) -> Result<ServerCertVerified, Error> {
+        if crate::cert_gen::fingerprint(cert) == self.0 {
+            Ok(ServerCertVerified::assertion())
+        } else {
+            Err(Error::General(
+                "server certificate does not match configured fingerprint".into(),
+            ))
+        }
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
+        verify_tls12_signature(message, cert, dss)
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
+        verify_tls13_signature(message, cert, dss)
+    }
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        supported_verify_schemes()
+    }
+}
+
+/// Build a port-scoped verifier or a verifier for an explicitly configured pin.
+#[must_use]
+pub fn build_strict_client_tls_config_for_port(
+    store: Arc<Mutex<TofuStore>>,
+    port: u16,
+    expected: Option<String>,
+) -> rustls::ClientConfig {
+    let verifier: Arc<dyn ServerCertVerifier> = match expected {
+        Some(fingerprint) => Arc::new(ExpectedFingerprintVerifier(fingerprint)),
+        None => Arc::new(TofuVerifier::with_port(store, port)),
+    };
+    rustls::ClientConfig::builder()
+        .dangerous()
+        .with_custom_certificate_verifier(verifier)
+        .with_no_client_auth()
+}
+
+impl ServerCertVerifier for ProbeVerifier {
+    fn verify_server_cert(
+        &self,
+        _end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: UnixTime,
+    ) -> Result<ServerCertVerified, Error> {
+        Ok(ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
+        verify_tls12_signature(message, cert, dss)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
+        verify_tls13_signature(message, cert, dss)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        supported_verify_schemes()
+    }
+}
+
+/// Connect without credentials and return the certificate fingerprint only after
+/// the peer has completed a TLS handshake proving possession of its private key.
+/// This does not trust or persist the certificate.
+///
+/// # Errors
+/// Returns an error if the endpoint cannot be reached or the TLS handshake fails.
+pub async fn probe_server_fingerprint(host: &str, port: u16) -> Result<String, String> {
+    let server_name =
+        ServerName::try_from(host.to_owned()).map_err(|_| "invalid TLS server name".to_string())?;
+    let config = rustls::ClientConfig::builder()
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(ProbeVerifier))
+        .with_no_client_auth();
+    let stream = tokio::net::TcpStream::connect((host, port))
+        .await
+        .map_err(|e| format!("TLS probe connect failed: {e}"))?;
+    let stream = tokio_rustls::TlsConnector::from(Arc::new(config))
+        .connect(server_name, stream)
+        .await
+        .map_err(|e| format!("TLS probe handshake failed: {e}"))?;
+    let cert = stream
+        .get_ref()
+        .1
+        .peer_certificates()
+        .and_then(|certs| certs.first())
+        .ok_or_else(|| "TLS peer did not provide a certificate".to_string())?;
+    Ok(crate::cert_gen::fingerprint(cert))
+}
 
 fn verify_tls12_signature(
     message: &[u8],
@@ -141,10 +271,13 @@ impl ServerCertVerifier for TofuVerifier {
         let fp = crate::cert_gen::fingerprint(end_entity);
         let key = canonical_host_port(server_name, self.target_port);
 
-        let store = self
+        let mut store = self
             .store
             .lock()
             .map_err(|e| Error::General(format!("TOFU store lock poisoned: {e}")))?;
+        store
+            .refresh()
+            .map_err(|e| Error::General(format!("failed to refresh TOFU certificate pins: {e}")))?;
 
         match store.check(&key, &fp) {
             TofuResult::Trusted => Ok(ServerCertVerified::assertion()),
@@ -183,6 +316,7 @@ impl ServerCertVerifier for TofuVerifier {
     }
 }
 
+#[allow(deprecated)]
 impl ServerCertVerifier for AutoAcceptTofuVerifier {
     fn verify_server_cert(
         &self,
@@ -200,14 +334,12 @@ impl ServerCertVerifier for AutoAcceptTofuVerifier {
             .lock()
             .map_err(|e| Error::General(format!("TOFU store lock poisoned: {e}")))?;
 
-        match store.check(&key, &fp) {
+        let decision = store
+            .accept_unknown(&key, &fp, &key)
+            .map_err(|e| Error::General(format!("failed to persist TOFU certificate pin: {e}")))?;
+        match decision {
             TofuResult::Trusted => Ok(ServerCertVerified::assertion()),
-            TofuResult::Unknown { fingerprint } => {
-                store.accept(&key, &fingerprint, &key).map_err(|e| {
-                    Error::General(format!("failed to persist TOFU certificate pin: {e}"))
-                })?;
-                Ok(ServerCertVerified::assertion())
-            }
+            TofuResult::Unknown { .. } => Err(Error::General("TOFU pin was not accepted".into())),
             TofuResult::Changed {
                 old_fingerprint,
                 new_fingerprint,
@@ -265,6 +397,10 @@ pub fn build_client_tls_config(
 ///
 /// # Errors
 /// This function currently always succeeds but returns `Result` for forward compatibility.
+#[deprecated(
+    note = "Pins before handshake verification and without consent; use probe_server_fingerprint and explicit approval with TofuVerifier"
+)]
+#[allow(deprecated)]
 pub fn build_auto_accept_client_tls_config_for_port(
     tofu_store: Arc<Mutex<TofuStore>>,
     target_port: u16,

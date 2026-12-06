@@ -1,5 +1,5 @@
 use super::misc::get_brand_image_path;
-#[cfg(all(target_os = "macos", feature = "hal"))]
+#[cfg(any(target_os = "ios", all(target_os = "macos", feature = "hal")))]
 use crate::app::i18n::AudioDeviceTranslations;
 #[cfg(all(target_os = "macos", feature = "hal"))]
 use crate::app::state::audio_device::{HalConfig, format_buffer_size, format_sample_rate};
@@ -515,7 +515,7 @@ impl PlayerView {
         let state = self.state.read(cx);
         let theme = state.app.ui_state.theme.clone();
         let translations = state.app.ui_state.translations.clone();
-        #[cfg(all(target_os = "macos", feature = "hal"))]
+        #[cfg(any(target_os = "ios", all(target_os = "macos", feature = "hal")))]
         let text = AudioDeviceTranslations::for_language(state.app.ui_state.language);
         #[cfg(all(target_os = "macos", feature = "hal"))]
         let playback_source = state.app.audio_device_state.playback_source;

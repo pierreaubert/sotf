@@ -16,6 +16,8 @@ pub struct RunSummary {
     pub duration_ms: u64,
     pub failures: Vec<Failure>,
     pub skip: Option<StructuredSkip>,
+    #[serde(default)]
+    pub missing_manifest_actions: Vec<String>,
     pub coverage_keys: usize,
     pub opt_ins: Vec<String>,
 }
@@ -104,6 +106,7 @@ mod tests {
             duration_ms: 20,
             failures: vec![],
             skip: None,
+            missing_manifest_actions: vec![],
             coverage_keys: 3,
             opt_ins: vec![],
         };

@@ -76,7 +76,13 @@ pub(super) fn generate_plugin_page(entry: &PluginEntry) -> String {
     writeln!(md).unwrap();
 
     // Description
-    writeln!(md, "{}", entry.description).unwrap();
+    let overview = match entry.slug {
+        "crossfeed" => include_str!("../overviews/crossfeed.md").trim_end(),
+        "hiss-reducer" => include_str!("../overviews/hiss-reducer.md").trim_end(),
+        "speech-denoiser" => include_str!("../overviews/speech-denoiser.md").trim_end(),
+        _ => entry.description,
+    };
+    writeln!(md, "{overview}").unwrap();
     writeln!(md).unwrap();
 
     // Parameters

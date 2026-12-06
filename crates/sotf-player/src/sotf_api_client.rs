@@ -17,6 +17,7 @@ mod tests;
 mod types;
 
 pub use error::*;
+pub use sotf_tls::TofuResult as ServerCertificateStatus;
 pub use types::*;
 
 use decode::decode_bytes_response;
@@ -482,14 +483,14 @@ impl SotfApiClient {
                                 }
                                 Ok(None) => break,
                                 Err(err) => {
-                                    let _ = tx.send(Err(SotfApiClientError::Request(err))).await;
+                                    let _ = tx.send(Err(err.into())).await;
                                     break;
                                 }
                             }
                         }
                     }
                     Err(err) => {
-                        let _ = tx.send(Err(SotfApiClientError::Request(err))).await;
+                        let _ = tx.send(Err(err.into())).await;
                     }
                 }
 
@@ -569,6 +570,131 @@ impl SotfApiClient {
 struct SotfApiTlsOptions {
     store: Arc<Mutex<sotf_tls::TofuStore>>,
     port: u16,
+    expected: Option<String>,
+}
+
+/// Inspect a server certificate without sending credentials or granting trust.
+///
+/// # Errors
+/// Returns an error if the address, TLS handshake, or trust store is invalid.
+pub async fn probe_server_certificate(base_url: &str) -> SotfApiResult<sotf_tls::TofuResult> {
+    probe_server_certificate_with_dir(base_url, None).await
+}
+
+pub(crate) async fn probe_server_certificate_with_dir(
+    base_url: &str,
+    dir: Option<&Path>,
+) -> SotfApiResult<sotf_tls::TofuResult> {
+    let url = url::Url::parse(base_url)
+        .map_err(|_| SotfApiClientError::InvalidConfig("invalid SOTF API URL".into()))?;
+    if url.scheme() != "https" {
+        return Err(SotfApiClientError::InvalidConfig(
+            "certificate probe requires HTTPS".into(),
+        ));
+    }
+    let host = url
+        .host_str()
+        .ok_or_else(|| SotfApiClientError::InvalidConfig("HTTPS URL has no host".into()))?;
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let port = url
+        .port_or_known_default()
+        .ok_or_else(|| SotfApiClientError::InvalidConfig("HTTPS URL has no port".into()))?;
+    let fp = tokio::time::timeout(
+        std::time::Duration::from_secs(8),
+        sotf_tls::client::probe_server_fingerprint(host, port),
+    )
+    .await
+    .map_err(|_| SotfApiClientError::InvalidConfig("certificate probe timed out".into()))?
+    .map_err(SotfApiClientError::InvalidConfig)?;
+    let options = sotf_api_tls_options(base_url, dir, None)?.expect("HTTPS has TLS options");
+    let key = canonical_url_host_port(&url, port)?;
+    let mut store = options
+        .store
+        .lock()
+        .map_err(|_| SotfApiClientError::InvalidConfig("TOFU store lock poisoned".into()))?;
+    store.refresh().map_err(SotfApiClientError::InvalidConfig)?;
+    Ok(store.check(&key, &fp))
+}
+
+/// Approve an unknown fingerprint after a fresh credential-free verified handshake.
+/// Existing pins cannot be replaced through this operation.
+///
+/// # Errors
+/// Returns an error if the peer changed or another certificate was already trusted.
+pub async fn approve_server_certificate(base_url: &str, expected: &str) -> SotfApiResult<()> {
+    approve_server_certificate_with_dir(base_url, expected, None).await
+}
+
+/// Approve a rotated certificate after comparing both old and new fingerprints.
+///
+/// # Errors
+/// Returns an error if the peer or the stored pin has changed since review.
+pub async fn rotate_server_certificate(base_url: &str, old: &str, new: &str) -> SotfApiResult<()> {
+    let old = canonical_certificate_fingerprint(old)?;
+    let new = canonical_certificate_fingerprint(new)?;
+    let observed = probe_server_certificate(base_url).await?;
+    if !matches!(observed, sotf_tls::TofuResult::Changed { ref old_fingerprint, ref new_fingerprint } if *old_fingerprint == old && *new_fingerprint == new)
+    {
+        return Err(SotfApiClientError::InvalidConfig(
+            "certificate or existing pin changed; test the server again".into(),
+        ));
+    }
+    let url = url::Url::parse(base_url)
+        .map_err(|_| SotfApiClientError::InvalidConfig("invalid SOTF API URL".into()))?;
+    let port = url
+        .port_or_known_default()
+        .ok_or_else(|| SotfApiClientError::InvalidConfig("HTTPS URL has no port".into()))?;
+    let key = canonical_url_host_port(&url, port)?;
+    let options = sotf_api_tls_options(base_url, None, None)?.expect("HTTPS has TLS options");
+    let mut store = options
+        .store
+        .lock()
+        .map_err(|_| SotfApiClientError::InvalidConfig("TOFU store lock poisoned".into()))?;
+    if store
+        .replace_if_matches(&key, &old, &new)
+        .map_err(SotfApiClientError::InvalidConfig)?
+    {
+        Ok(())
+    } else {
+        Err(SotfApiClientError::InvalidConfig(
+            "existing pin changed; test the server again".into(),
+        ))
+    }
+}
+
+pub(crate) async fn approve_server_certificate_with_dir(
+    base_url: &str,
+    expected: &str,
+    dir: Option<&Path>,
+) -> SotfApiResult<()> {
+    let expected = canonical_certificate_fingerprint(expected)?;
+    let observed = probe_server_certificate_with_dir(base_url, dir).await?;
+    if !matches!(observed, sotf_tls::TofuResult::Unknown { ref fingerprint } if *fingerprint == expected)
+    {
+        return Err(SotfApiClientError::InvalidConfig(
+            "certificate changed or is already trusted; test the server again".into(),
+        ));
+    }
+    let url = url::Url::parse(base_url)
+        .map_err(|_| SotfApiClientError::InvalidConfig("invalid SOTF API URL".into()))?;
+    let port = url
+        .port_or_known_default()
+        .ok_or_else(|| SotfApiClientError::InvalidConfig("HTTPS URL has no port".into()))?;
+    let key = canonical_url_host_port(&url, port)?;
+    let options = sotf_api_tls_options(base_url, dir, None)?.expect("HTTPS has TLS options");
+    let mut store = options
+        .store
+        .lock()
+        .map_err(|_| SotfApiClientError::InvalidConfig("TOFU store lock poisoned".into()))?;
+    match store
+        .accept_unknown(&key, &expected, &key)
+        .map_err(SotfApiClientError::InvalidConfig)?
+    {
+        sotf_tls::TofuResult::Trusted => Ok(()),
+        _ => Err(SotfApiClientError::InvalidConfig(
+            "certificate changed; test the server again".into(),
+        )),
+    }
 }
 
 fn sotf_api_tls_options(
@@ -580,6 +706,11 @@ fn sotf_api_tls_options(
         SotfApiClientError::InvalidConfig(format!("invalid SOTF API base URL: {err}"))
     })?;
     if url.scheme() != "https" {
+        if accepted_fingerprint.is_some() {
+            return Err(SotfApiClientError::InvalidConfig(
+                "a certificate fingerprint requires an HTTPS SOTF API URL".into(),
+            ));
+        }
         return Ok(None);
     }
 
@@ -598,22 +729,14 @@ fn sotf_api_tls_options(
         sotf_tls::TofuStore::load(&config_dir).map_err(SotfApiClientError::InvalidConfig)?;
     let store = Arc::new(Mutex::new(store));
 
-    if let Some(fingerprint) = accepted_fingerprint
-        .map(str::trim)
-        .filter(|fingerprint| !fingerprint.is_empty())
-    {
-        let host_key = canonical_url_host_port(&url, port)?;
-        let fingerprint = canonical_certificate_fingerprint(fingerprint);
-        store
-            .lock()
-            .map_err(|err| {
-                SotfApiClientError::InvalidConfig(format!("TOFU store lock poisoned: {err}"))
-            })?
-            .accept(&host_key, &fingerprint, &host_key)
-            .map_err(SotfApiClientError::InvalidConfig)?;
-    }
-
-    Ok(Some(SotfApiTlsOptions { store, port }))
+    let expected = accepted_fingerprint
+        .map(canonical_certificate_fingerprint)
+        .transpose()?;
+    Ok(Some(SotfApiTlsOptions {
+        store,
+        port,
+        expected,
+    }))
 }
 
 fn build_reqwest_client(
@@ -625,11 +748,14 @@ fn build_reqwest_client(
         builder = builder.timeout(timeout);
     }
     if let Some(tls) = tls {
-        let config = sotf_tls::build_auto_accept_client_tls_config_for_port(
+        // The verifier is scoped to the configured endpoint's port. Do not
+        // carry that scope (or credentials) across an HTTP redirect.
+        builder = builder.redirect(reqwest::redirect::Policy::none());
+        let config = sotf_tls::client::build_strict_client_tls_config_for_port(
             std::sync::Arc::clone(&tls.store),
             tls.port,
-        )
-        .map_err(SotfApiClientError::InvalidConfig)?;
+            tls.expected.clone(),
+        );
         builder = builder.use_preconfigured_tls(config);
     }
     builder.build().map_err(SotfApiClientError::from)
@@ -646,19 +772,30 @@ fn canonical_url_host_port(url: &url::Url, port: u16) -> SotfApiResult<String> {
     }
 }
 
-fn canonical_certificate_fingerprint(fingerprint: &str) -> String {
+fn canonical_certificate_fingerprint(fingerprint: &str) -> SotfApiResult<String> {
+    if fingerprint
+        .chars()
+        .any(|ch| !ch.is_ascii_hexdigit() && ch != ':' && ch != '-' && !ch.is_ascii_whitespace())
+    {
+        return Err(SotfApiClientError::InvalidConfig(
+            "certificate fingerprint must be a SHA-256 fingerprint".into(),
+        ));
+    }
     let hex = fingerprint
         .chars()
         .filter(char::is_ascii_hexdigit)
         .map(|ch| ch.to_ascii_uppercase())
         .collect::<String>();
-    if hex.len() >= 2 && hex.len() % 2 == 0 {
-        hex.as_bytes()
+    if hex.len() == 64 {
+        Ok(hex
+            .as_bytes()
             .chunks(2)
             .map(|chunk| std::str::from_utf8(chunk).unwrap_or_default())
             .collect::<Vec<_>>()
-            .join(":")
+            .join(":"))
     } else {
-        fingerprint.trim().to_string()
+        Err(SotfApiClientError::InvalidConfig(
+            "certificate fingerprint must be a SHA-256 fingerprint".into(),
+        ))
     }
 }

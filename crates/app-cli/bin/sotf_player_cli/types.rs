@@ -1730,6 +1730,20 @@ pub(super) struct Cli {
 
 #[derive(Subcommand)]
 pub(super) enum Commands {
+    /// Inspect or explicitly approve a remote HTTPS certificate
+    TrustServer {
+        /// Remote HTTPS URL
+        url: String,
+        /// Use a specific SOTF configuration directory
+        #[arg(long)]
+        config_dir: Option<PathBuf>,
+        /// Approve this SHA-256 fingerprint after verifying it with the server
+        #[arg(long)]
+        fingerprint: Option<String>,
+        /// Replace this currently trusted fingerprint (requires --fingerprint)
+        #[arg(long, requires = "fingerprint")]
+        replace: Option<String>,
+    },
     /// List available audio devices
     Devices,
 

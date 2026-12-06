@@ -567,7 +567,7 @@ pub(super) fn api_pairing_complete(
         .map_err(|e| format!("failed to save trusted client: {e}"))?;
     insert_live_trusted_client(state, &fingerprint)?;
 
-    log::info!("[pairing] Client '{name}' added with fingerprint {fingerprint}");
+    log::info!("[pairing] Added a trusted client");
     Ok(json!({ "ok": true, "command": "pairing.complete" }))
 }
 

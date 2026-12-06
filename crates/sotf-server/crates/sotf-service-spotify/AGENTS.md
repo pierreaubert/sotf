@@ -16,12 +16,12 @@ Spotify streaming service provider for SOTF (via librespot). Implements the
   `http://127.0.0.1:8898/login` (180 s timeout, CSRF state verified), exchanges
   the code, connects a librespot `Session`, and persists credentials under
   `cache_dir` plus the Web API token pair in `cache_dir/web_api_token.json`
-  (0600 on unix). Works from any thread (see Authentication notes).
+  (0600 on unix). Call from a plain thread or multi-thread Tokio runtime.
 - `login_with_cached_credentials(cache_dir)` -- restore a
   session from cached credentials; returns `Ok(false)` when the cache is empty
   (caller should fall back to `login_with_oauth`). Restores Web API access
   from the persisted token file, refreshing it against the token endpoint
-  when expired. Works from any thread.
+  when expired. Call from a plain thread or multi-thread Tokio runtime.
 - `with_test_web_api(api_base, access_token)` -- `#[doc(hidden)]` test seam for
   downstream integration tests: injects a Web API client pointed at a mock
   server (streaming/`is_authenticated` still need a real session).
@@ -57,11 +57,10 @@ Spotify streaming service provider for SOTF (via librespot). Implements the
   its private module boundary.
 - `librespot_core::Session::new` panics without a tokio runtime
   (`Handle::current()`); all session work (`Session::new`, `connect`) runs
-  inside `self.rt.block_on`, whose embedded fallback runtime guarantees an
-  entered runtime on any calling thread. The fallback is multi-thread so the
+  inside `self.rt.block_on`, which enters the fallback or ambient runtime. The fallback is multi-thread so the
   session's long-lived tasks (packet dispatch, keepalive) stay driven after
-  `block_on` returns. Never call the service from a current-thread runtime's
-  driver thread (`Runtime::block_on` panics there).
+  `block_on` returns. Calls requiring the bridge return an error on a
+  current-thread Tokio runtime; use a blocking thread instead.
 
 ## Dependencies
 

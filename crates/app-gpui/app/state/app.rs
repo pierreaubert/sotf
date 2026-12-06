@@ -1175,7 +1175,11 @@ impl App {
     /// # Errors
     /// Returns an error if the music database cannot be read or its library rows cannot be decoded.
     pub fn load_library_from_database(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        let no_configured_roots = self.library_state.library.directories.is_empty();
         self.library_state.load_from_database()?;
+        if no_configured_roots {
+            self.library_state.library.directories.clear();
+        }
         self.library_state.ensure_cache_valid();
         // Update last scan times for directories from database
         self.update_directory_scan_times();
@@ -1206,6 +1210,18 @@ impl App {
         let t0 = std::time::Instant::now();
         if let Err(e) = self.load_library_from_database() {
             log::warn!("Failed to load library from database: {e}");
+        }
+        if let Some(error) = self
+            .library_state
+            .library
+            .directories
+            .iter()
+            .find_map(|directory| {
+                sotf_audio_player::validate_library_directory(&directory.path).err()
+            })
+        {
+            self.ui_state.toast_message = Some(ToastMessage::error(error.to_string()));
+            self.settings.library.directory_error = Some(error);
         }
         log::info!(
             "[startup] check_library_on_startup: {:.1}ms ({} albums)",

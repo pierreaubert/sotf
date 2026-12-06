@@ -124,6 +124,107 @@ fn test_load_directories_from_database() {
 }
 
 #[test]
+fn database_reload_preserves_configured_unavailable_directory() {
+    let root = tempfile::tempdir().unwrap();
+    let database = root.path().join("library.sqlite");
+    let missing = root.path().join("disconnected");
+    let mut library = MusicLibrary::with_custom_database_for_testing(&database).unwrap();
+    library.add_directory(missing.clone()).unwrap();
+
+    library.load_from_database().unwrap();
+
+    assert_eq!(library.directories.len(), 1);
+    assert_eq!(library.directories[0].path, missing);
+    assert!(library.scan_incremental(false).is_err());
+    std::fs::create_dir(&missing).unwrap();
+    library.load_from_database().unwrap();
+    assert_eq!(library.directories.len(), 1);
+    assert_eq!(library.directories[0].path, missing);
+}
+
+#[test]
+fn database_reload_keeps_unscanned_configured_root_and_not_removed_history() {
+    let root = tempfile::tempdir().unwrap();
+    let database = root.path().join("library.sqlite");
+    let removed = root.path().join("removed");
+    let configured = root.path().join("unscanned");
+    std::fs::create_dir(&removed).unwrap();
+    std::fs::create_dir(&configured).unwrap();
+    {
+        let db = crate::database::MusicDatabase::open_for_testing(&database).unwrap();
+        db.record_scan(&removed, 1, 1).unwrap();
+    }
+    let mut library = MusicLibrary::with_custom_database_for_testing(&database).unwrap();
+    library.add_directory(configured.clone()).unwrap();
+    library.load_from_database().unwrap();
+    assert_eq!(library.directories.len(), 1);
+    assert_eq!(library.directories[0].path, configured);
+}
+
+#[test]
+fn failed_database_reload_keeps_configured_roots() {
+    let root = tempfile::tempdir().unwrap();
+    let database = root.path().join("library.sqlite");
+    let configured = root.path().join("music");
+    std::fs::create_dir(&configured).unwrap();
+    let mut library = MusicLibrary::with_custom_database_for_testing(&database).unwrap();
+    library.add_directory(configured.clone()).unwrap();
+    rusqlite::Connection::open(&database)
+        .unwrap()
+        .execute("DROP TABLE scan_history", [])
+        .unwrap();
+    assert!(library.load_from_database().is_err());
+    assert_eq!(library.directories.len(), 1);
+    assert_eq!(library.directories[0].path, configured);
+}
+
+#[cfg(unix)]
+#[test]
+fn database_reload_keeps_configured_alias_and_latest_scan_time() {
+    use std::os::unix::fs::symlink;
+    let root = tempfile::tempdir().unwrap();
+    let database = root.path().join("library.sqlite");
+    let music = root.path().join("music");
+    let alias = root.path().join("mount-alias");
+    std::fs::create_dir(&music).unwrap();
+    symlink(&music, &alias).unwrap();
+    {
+        let db = crate::database::MusicDatabase::open_for_testing(&database).unwrap();
+        db.record_scan(&music, 1, 1).unwrap();
+        db.record_scan(&alias, 1, 1).unwrap();
+    }
+    let conn = rusqlite::Connection::open(&database).unwrap();
+    conn.execute(
+        "UPDATE scan_history SET scanned_at = 100 WHERE directory = ?1",
+        [music.to_str().unwrap()],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE scan_history SET scanned_at = 200 WHERE directory = ?1",
+        [alias.to_str().unwrap()],
+    )
+    .unwrap();
+    drop(conn);
+
+    let mut fallback = MusicLibrary::with_custom_database_for_testing(&database).unwrap();
+    fallback.load_from_database().unwrap();
+    assert_eq!(fallback.directories.len(), 1);
+    assert_eq!(
+        fallback.directories[0].last_scanned,
+        Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(200))
+    );
+
+    let mut configured = MusicLibrary::with_custom_database_for_testing(&database).unwrap();
+    configured.add_directory(alias.clone()).unwrap();
+    configured.load_from_database().unwrap();
+    assert_eq!(configured.directories[0].path, alias);
+    assert_eq!(
+        configured.directories[0].last_scanned,
+        Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(200))
+    );
+}
+
+#[test]
 fn test_load_directories_filters_subtrees() {
     use crate::database::MusicDatabase;
     use tempfile::TempDir;

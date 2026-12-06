@@ -1,7 +1,6 @@
-use super::browse::browse_blocking;
 use super::browse::browse_with_counts_blocking;
 use super::browse_source::BrowseSource;
-use super::browse_source::paginate_browse;
+use super::browse_source::{paginate, paginate_browse};
 use super::extract::extract_content_directory_control_url;
 use super::misc::mime_to_format_hint;
 use super::parse::http_get;
@@ -28,13 +27,30 @@ pub(super) fn fetch_all_albums_blocking(
     let mut source = HttpBrowseSource {
         control_url: control_url.clone(),
         object_id: "0".to_string(),
+        update_id: None,
     };
     let containers = paginate_browse(&mut source, 100)?;
 
     let mut all_albums = Vec::new();
     for (container_id, container_title) in &containers {
-        let track_didl = browse_blocking(&control_url, container_id, 0, 10000)?;
-        let tracks = parse_didl_items(&track_didl);
+        let mut update_id = None;
+        let tracks = paginate(
+            100,
+            |start, count| {
+                let (didl, returned, total, page_update_id) =
+                    browse_with_counts_blocking(&control_url, container_id, start, count)?;
+                check_update_id(&mut update_id, page_update_id)?;
+                let items = parse_didl_items(&didl);
+                validate_parsed_count(&didl, returned, items.len())?;
+                if !parse_didl_containers(&didl).is_empty() {
+                    return Err(ProviderError::Other(
+                        "DLNA nested containers are not supported".into(),
+                    ));
+                }
+                Ok((items, returned, total))
+            },
+            |track| track.id.clone(),
+        )?;
 
         if tracks.is_empty() {
             continue;
@@ -87,16 +103,55 @@ pub(super) fn fetch_all_albums_blocking(
 pub(super) struct HttpBrowseSource {
     pub(super) control_url: String,
     pub(super) object_id: String,
+    pub(super) update_id: Option<String>,
 }
 
 impl BrowseSource for HttpBrowseSource {
     fn browse_page(&mut self, start: u32, count: u32) -> Result<BrowsePage, ProviderError> {
-        let (didl, number_returned, total_matches) =
+        let (didl, number_returned, total_matches, update_id) =
             browse_with_counts_blocking(&self.control_url, &self.object_id, start, count)?;
+        check_update_id(&mut self.update_id, update_id)?;
+        let containers = parse_didl_containers(&didl);
+        let items = parse_didl_items(&didl);
+        validate_parsed_count(&didl, number_returned, items.len())?;
+        if !items.is_empty() {
+            return Err(ProviderError::Other(
+                "DLNA root tracks are not supported".into(),
+            ));
+        }
         Ok(BrowsePage {
-            containers: parse_didl_containers(&didl),
+            containers,
             number_returned,
             total_matches,
         })
     }
+}
+
+fn validate_parsed_count(
+    didl: &str,
+    returned: Option<u32>,
+    item_count: usize,
+) -> Result<(), ProviderError> {
+    let container_count = parse_didl_containers(didl).len();
+    if returned != u32::try_from(container_count + item_count).ok() {
+        return Err(ProviderError::Other(
+            "DLNA Browse contained unparseable entries".into(),
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn check_update_id(
+    expected: &mut Option<String>,
+    actual: Option<String>,
+) -> Result<(), ProviderError> {
+    if let Some(actual) = actual {
+        if expected.as_ref().is_some_and(|id| id != &actual) {
+            return Err(ProviderError::Other(
+                "DLNA Browse UpdateID changed during pagination".into(),
+            ));
+        }
+        *expected = Some(actual);
+    }
+    Ok(())
 }

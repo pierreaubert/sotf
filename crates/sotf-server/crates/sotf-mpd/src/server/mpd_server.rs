@@ -6,6 +6,18 @@ use crate::handler::PlayerAdapter;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
+#[cfg(feature = "tls")]
+pub(super) fn trusted_peer(
+    certificates: Option<&[tokio_rustls::rustls::pki_types::CertificateDer<'_>]>,
+    trusted: &std::sync::Mutex<std::collections::HashSet<String>>,
+) -> bool {
+    let Some(leaf) = certificates.and_then(|chain| chain.first()) else {
+        return false;
+    };
+    let fingerprint = sotf_tls::cert_gen::fingerprint(leaf);
+    trusted.lock().is_ok_and(|pins| pins.contains(&fingerprint))
+}
+
 /// The MPD protocol server.
 pub struct MpdServer {
     pub(super) config: MpdServerConfig,
@@ -58,6 +70,19 @@ impl MpdServer {
     pub async fn run(&self, cancel: tokio::sync::watch::Receiver<bool>) -> Result<(), String> {
         let addr = format!("{}:{}", self.config.bind_address, self.config.port);
 
+        if self.config.auth_mode == MpdAuthMode::Certificate && !self.config.tls_enabled {
+            return Err("MPD certificate authentication requires TLS".into());
+        }
+        if self.config.auth_mode == MpdAuthMode::Password
+            && self.config.password.as_deref().is_none_or(str::is_empty)
+        {
+            return Err("MPD password authentication requires a non-empty password".into());
+        }
+        #[cfg(not(feature = "tls"))]
+        if self.config.tls_enabled {
+            return Err("MPD TLS is enabled but the tls feature is not compiled".into());
+        }
+
         // Refuse to start in a misconfigured TLS state: if the integrator asked
         // for TLS (`tls_enabled = true`) but never installed an acceptor, every
         // connection would silently fall through to plaintext while the
@@ -90,13 +115,15 @@ impl MpdServer {
                             log::debug!("[MPD] New connection from {peer}");
                             let adapter = Arc::clone(&self.adapter);
                             let cancel = cancel.clone();
-                            // mTLS: client is authenticated by TLS handshake, no password needed.
                             let password = if self.config.auth_mode == MpdAuthMode::Certificate {
                                 None
                             } else {
                                 self.config.password.clone()
                             };
 
+                            #[cfg(feature = "tls")]
+                            let required_client_pins = (self.config.auth_mode == MpdAuthMode::Certificate)
+                                .then(|| Arc::clone(&self.config.trusted_client_fingerprints));
                             #[cfg(feature = "tls")]
                             let tls_acceptor = if self.config.tls_enabled {
                                 self.tls_acceptor.clone()
@@ -111,6 +138,12 @@ impl MpdServer {
                                         if let Some(acceptor) = tls_acceptor {
                                             match sotf_tls::tls_accept(&acceptor, stream).await {
                                                 Ok(tls_stream) => {
+                                                    if let Some(pins) = &required_client_pins
+                                                        && !trusted_peer(tls_stream.get_ref().1.peer_certificates(), pins)
+                                                    {
+                                                        log::debug!("[MPD] No trusted client certificate from {peer}");
+                                                        return;
+                                                    }
                                                     let (reader, writer) = tokio::io::split(tls_stream);
                                                     handle_session(reader, writer, adapter, cancel, password).await
                                                 }

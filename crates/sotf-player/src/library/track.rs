@@ -36,6 +36,15 @@ pub struct Track {
 }
 
 impl Track {
+    /// The tagged title, or the filename stem for an untagged recording.
+    #[must_use]
+    pub fn display_title(&self) -> Option<&str> {
+        self.title
+            .as_deref()
+            .filter(|title| !title.trim().is_empty())
+            .or_else(|| self.path.file_stem()?.to_str())
+    }
+
     pub(super) fn from_metadata(path: PathBuf, metadata: super::types::TrackMetadata) -> Self {
         Self {
             path,

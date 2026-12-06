@@ -3982,6 +3982,7 @@ impl PhoneToolTranslations {
 
 #[derive(Debug, Clone, Copy)]
 pub struct PhoneLibraryTranslations {
+    pub import_music: &'static str,
     pub year: &'static str,
     pub genre: &'static str,
     pub artist: &'static str,
@@ -3998,6 +3999,7 @@ impl PhoneLibraryTranslations {
         match language {
             Language::Pseudo => Self::pseudo(),
             Language::English => Self {
+                import_music: "Import Music",
                 year: "Year",
                 genre: "Genre",
                 artist: "Artist",
@@ -4008,6 +4010,7 @@ impl PhoneLibraryTranslations {
                 multichannel: "Multichannel",
             },
             Language::French => Self {
+                import_music: "Importer de la musique",
                 year: "Année",
                 genre: "Genre",
                 artist: "Artiste",
@@ -4018,6 +4021,7 @@ impl PhoneLibraryTranslations {
                 multichannel: "Multicanal",
             },
             Language::German => Self {
+                import_music: "Musik importieren",
                 year: "Jahr",
                 genre: "Genre",
                 artist: "Künstler",
@@ -4028,6 +4032,7 @@ impl PhoneLibraryTranslations {
                 multichannel: "Mehrkanal",
             },
             Language::Spanish => Self {
+                import_music: "Importar música",
                 year: "Año",
                 genre: "Género",
                 artist: "Artista",

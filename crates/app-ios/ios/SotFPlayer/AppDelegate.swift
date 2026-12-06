@@ -1,5 +1,6 @@
 import UIKit
 import AVFoundation
+import AVKit
 import MediaPlayer
 
 @main
@@ -135,37 +136,59 @@ func sotfIosShowDocumentPicker() {
     }
 }
 
-/// Present the native AirPlay/Bluetooth route picker.
-/// Called from Rust when the user taps "AirPlay" in audio device settings.
+final class RoutePickerViewController: UIViewController {
+    let routePicker = AVRoutePickerView()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Audio Output"
+        view.backgroundColor = .systemBackground
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .done, target: self, action: #selector(dismissPicker)
+        )
+
+        let instructions = UILabel()
+        instructions.text = "Tap the AirPlay button to choose an audio output. If no menu appears, check that an AirPlay or Bluetooth output is available and try again."
+        instructions.font = .preferredFont(forTextStyle: .body)
+        instructions.adjustsFontForContentSizeCategory = true
+        instructions.numberOfLines = 0
+        instructions.textAlignment = .center
+        routePicker.accessibilityLabel = "Choose audio output"
+        routePicker.translatesAutoresizingMaskIntoConstraints = false
+        instructions.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(instructions)
+        view.addSubview(routePicker)
+        NSLayoutConstraint.activate([
+            instructions.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            instructions.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+            instructions.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 32),
+            routePicker.topAnchor.constraint(equalTo: instructions.bottomAnchor, constant: 24),
+            routePicker.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            routePicker.widthAnchor.constraint(equalToConstant: 64),
+            routePicker.heightAnchor.constraint(equalToConstant: 64),
+        ])
+    }
+
+    @objc private func dismissPicker() {
+        dismiss(animated: true)
+    }
+}
+
+/// Present the system AirPlay/Bluetooth control for direct user interaction.
 @_cdecl("sotf_ios_show_route_picker")
 func sotfIosShowRoutePicker() {
     DispatchQueue.main.async {
-        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let rootVC = windowScene.windows.first?.rootViewController else {
-            NSLog("[AppDelegate] No root view controller to present AirPlay route picker")
+        guard let windowScene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }),
+              let rootVC = windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController else {
+            NSLog("[AppDelegate] No active window to present AirPlay route picker")
             return
         }
-
-        struct RoutePickerHost {
-            static var view: MPVolumeView?
-        }
-
-        let routePicker = IOSPlatformSupport.makeHiddenRoutePickerView()
-        RoutePickerHost.view = routePicker
-        rootVC.view.addSubview(routePicker)
-
-        for subview in routePicker.subviews where subview is UIButton {
-            (subview as? UIButton)?.sendActions(for: .touchUpInside)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                RoutePickerHost.view?.removeFromSuperview()
-                RoutePickerHost.view = nil
-            }
-            return
-        }
-
-        RoutePickerHost.view?.removeFromSuperview()
-        RoutePickerHost.view = nil
-        NSLog("[AppDelegate] AirPlay route picker button not found")
+        guard rootVC.presentedViewController == nil else { return }
+        let picker = UINavigationController(rootViewController: RoutePickerViewController())
+        picker.modalPresentationStyle = .formSheet
+        rootVC.present(picker, animated: true)
     }
 }
 

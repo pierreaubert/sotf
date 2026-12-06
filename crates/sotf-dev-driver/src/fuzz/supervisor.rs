@@ -168,6 +168,7 @@ pub fn run_fuzz<T: FuzzTarget + ?Sized>(
                 duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
                 failures: vec![],
                 skip: Some(skip),
+                missing_manifest_actions: vec![],
                 coverage_keys: 0,
                 opt_ins: config.opt_ins.iter().cloned().collect(),
             };
@@ -277,6 +278,11 @@ pub fn run_fuzz<T: FuzzTarget + ?Sized>(
     let mut completed_steps = 0;
 
     for _ in 0..config.steps {
+        if intersection.supported_actions.is_empty()
+            && !intersection.missing_manifest_actions.is_empty()
+        {
+            break;
+        }
         if config
             .time_budget
             .is_some_and(|budget| started.elapsed() >= budget)
@@ -308,19 +314,19 @@ pub fn run_fuzz<T: FuzzTarget + ?Sized>(
             Ok(observation) => (observation, false),
             Err(TargetError::Timeout(message)) => {
                 let failure = classify_timeout(target, &store, &action, &target_spec, message)?;
-                let observation = error_observation(&action, failure.clone());
+                let observation = error_observation(&action, failure.clone(), target.pid());
                 (observation, true)
             }
             Err(error) => {
                 let failure = make_failure(
                     config.target,
                     &target_spec.build_id,
-                    FailureClass::UnexpectedExit,
+                    classify_target_error(&error),
                     action.sequence,
                     &error.to_string(),
                     vec![error.to_string()],
                 );
-                let observation = error_observation(&action, failure.clone());
+                let observation = error_observation(&action, failure.clone(), target.pid());
                 (observation, true)
             }
         };
@@ -354,14 +360,20 @@ pub fn run_fuzz<T: FuzzTarget + ?Sized>(
             None => match target.snapshot() {
                 Ok(snapshot) => snapshot,
                 Err(error) => {
-                    failures.push(make_failure(
+                    let failure = make_failure(
                         config.target,
                         &target_spec.build_id,
-                        FailureClass::UnexpectedExit,
+                        classify_target_error(&error),
                         action.sequence,
                         &error.to_string(),
                         vec![error.to_string()],
-                    ));
+                    );
+                    let failure_observation =
+                        error_observation(&action, failure.clone(), target.pid());
+                    trace.append(&TraceEvent::Observation {
+                        observation: Box::new(failure_observation),
+                    })?;
+                    failures.push(failure);
                     break;
                 }
             },
@@ -501,12 +513,31 @@ pub fn run_fuzz<T: FuzzTarget + ?Sized>(
             "target required adapter cleanup".into()
         },
     })?;
+    let missing_manifest_actions = intersection
+        .missing_manifest_actions
+        .iter()
+        .cloned()
+        .collect::<Vec<_>>();
+    let outcome = if !failures.is_empty() {
+        "failed"
+    } else if missing_manifest_actions.is_empty() {
+        "passed"
+    } else if completed_steps == 0 {
+        "skipped"
+    } else {
+        "partial"
+    };
+    let skip =
+        (failures.is_empty() && !missing_manifest_actions.is_empty()).then(|| StructuredSkip {
+            target_id: config.target,
+            reason_code: "missing_capabilities".into(),
+            reason: format!(
+                "Unavailable manifest actions: {}",
+                missing_manifest_actions.join(", ")
+            ),
+        });
     trace.append(&TraceEvent::RunEnd {
-        outcome: if failures.is_empty() {
-            "passed".into()
-        } else {
-            "failed".into()
-        },
+        outcome: outcome.into(),
         steps: completed_steps,
     })?;
     // run.json keeps the unredacted normalized failure signatures (run-local,
@@ -529,15 +560,12 @@ pub fn run_fuzz<T: FuzzTarget + ?Sized>(
         schema_version: FUZZ_SCHEMA_VERSION,
         target: config.target,
         seed: config.seed,
-        outcome: if failures.is_empty() {
-            "passed".into()
-        } else {
-            "failed".into()
-        },
+        outcome: outcome.into(),
         steps: completed_steps,
         duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         failures,
-        skip: None,
+        skip,
+        missing_manifest_actions,
         coverage_keys: generator.coverage.counters().len(),
         opt_ins: config.opt_ins.iter().cloned().collect(),
     };
@@ -784,10 +812,7 @@ fn startup_failure(
     started: &Instant,
     error: &TargetError,
 ) -> Result<FuzzRunResult, SupervisorError> {
-    let class = match &error {
-        TargetError::Timeout(_) => FailureClass::CommandTimeout,
-        _ => FailureClass::UnexpectedExit,
-    };
+    let class = classify_target_error(error);
     let failure = make_failure(
         config.target,
         "unknown",
@@ -827,6 +852,7 @@ fn startup_failure(
         duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         failures: vec![failure],
         skip: None,
+        missing_manifest_actions: vec![],
         coverage_keys: 0,
         opt_ins: config.opt_ins.iter().cloned().collect(),
     };
@@ -836,6 +862,14 @@ fn startup_failure(
         run_dir: store.run_dir().to_owned(),
         summary,
     })
+}
+
+pub(crate) fn classify_target_error(error: &TargetError) -> FailureClass {
+    match error {
+        TargetError::ProcessExited(_) => FailureClass::UnexpectedExit,
+        TargetError::Timeout(_) => FailureClass::CommandTimeout,
+        _ => FailureClass::AdapterError,
+    }
 }
 
 fn make_failure(
@@ -862,15 +896,16 @@ fn make_failure(
     }
 }
 
-fn error_observation(action: &Action, failure: Failure) -> Observation {
+fn error_observation(action: &Action, failure: Failure, pid: Option<u32>) -> Observation {
+    let alive = failure.class != FailureClass::UnexpectedExit;
     Observation {
         schema_version: FUZZ_SCHEMA_VERSION,
         sequence: action.sequence,
         reply: None,
         snapshot: None,
         process: ProcessObservation {
-            pid: None,
-            alive: true,
+            pid,
+            alive,
             exit_code: None,
             signal_or_exception: None,
         },
@@ -946,7 +981,48 @@ mod tests {
 
     use super::*;
     use crate::fuzz::manifest::{Condition, ManifestAction};
-    use crate::fuzz::model::{ActionPayload, AdapterKind, CoverageDelta, EndpointSpec};
+    use crate::fuzz::model::{
+        ActionClass, ActionPayload, AdapterKind, CoverageDelta, EndpointSpec,
+    };
+
+    #[test]
+    fn adapter_failures_do_not_claim_a_process_exit() {
+        assert_eq!(
+            classify_target_error(&TargetError::Protocol("bad payload".into())),
+            FailureClass::AdapterError
+        );
+        assert_eq!(
+            classify_target_error(&TargetError::ProcessExited("exited".into())),
+            FailureClass::UnexpectedExit
+        );
+    }
+
+    #[test]
+    fn confirmed_exit_is_reflected_in_the_recorded_process_observation() {
+        let action = Action {
+            schema_version: FUZZ_SCHEMA_VERSION,
+            sequence: 1,
+            id: "query".into(),
+            family: "query".into(),
+            class: ActionClass::StateValid,
+            precondition_id: None,
+            precondition_satisfied: true,
+            payload: ActionPayload::Wait { duration_ms: 1 },
+            timeout_ms: 100,
+            rng_cursor: 0,
+        };
+        let failure = make_failure(
+            TargetId::Tui,
+            "test",
+            FailureClass::UnexpectedExit,
+            1,
+            "exit",
+            vec![],
+        );
+        let observation = error_observation(&action, failure, Some(123));
+        assert!(!observation.process.alive);
+        assert_eq!(observation.process.pid, Some(123));
+    }
 
     struct SyntheticTarget {
         revision: u64,
@@ -994,10 +1070,7 @@ mod tests {
 
         fn snapshot(&mut self) -> Result<Snapshot, TargetError> {
             if self.exited {
-                return Err(TargetError::Io(std::io::Error::new(
-                    std::io::ErrorKind::ConnectionRefused,
-                    "synthetic target exited",
-                )));
+                return Err(TargetError::ProcessExited("synthetic target exited".into()));
             }
             Ok(Snapshot::new("tui", self.revision, json!({"ready": true})).unwrap())
         }
@@ -1044,7 +1117,7 @@ mod tests {
     #[test]
     fn writes_a_complete_hermetic_synthetic_run() {
         let root = tempdir().unwrap();
-        let manifest = SurfaceManifest {
+        let mut manifest = SurfaceManifest {
             schema_version: 1,
             version: 1,
             target: TargetId::Tui,
@@ -1108,6 +1181,49 @@ mod tests {
         ] {
             assert!(result.run_dir.join(file).is_file(), "missing {file}");
         }
+
+        let mut unavailable = manifest.actions[0].clone();
+        unavailable.id = "missing".into();
+        unavailable.payload = ActionPayload::DevAction {
+            name: "not-advertised".into(),
+            payload: Value::Null,
+        };
+        manifest.actions.push(unavailable);
+        let partial = run_fuzz(
+            &config,
+            &manifest,
+            &mut SyntheticTarget {
+                revision: 0,
+                launched: false,
+                exit_after_execute: false,
+                exited: false,
+            },
+        )
+        .unwrap();
+        assert_eq!(partial.summary.outcome, "partial");
+        assert_eq!(partial.summary.steps, 5);
+        assert_eq!(partial.summary.missing_manifest_actions, ["missing"]);
+        assert!(
+            fs::read_to_string(partial.run_dir.join("junit.xml"))
+                .unwrap()
+                .contains("<skipped")
+        );
+
+        manifest.actions.remove(0);
+        let skipped = run_fuzz(
+            &config,
+            &manifest,
+            &mut SyntheticTarget {
+                revision: 0,
+                launched: false,
+                exit_after_execute: false,
+                exited: false,
+            },
+        )
+        .unwrap();
+        assert_eq!(skipped.summary.outcome, "skipped");
+        assert_eq!(skipped.summary.steps, 0);
+        assert_eq!(skipped.summary.missing_manifest_actions, ["missing"]);
     }
 
     #[test]
@@ -1167,5 +1283,19 @@ mod tests {
         assert!(result.run_dir.join("replay.toml").is_file());
         let trace = fs::read_to_string(result.run_dir.join("trace.ndjson")).unwrap();
         assert!(trace.contains("\"event\":\"run_end\""));
+        let events = crate::fuzz::trace::read_trace(&result.run_dir.join("trace.ndjson")).unwrap();
+        let observation = events
+            .iter()
+            .rev()
+            .find_map(|event| match event {
+                TraceEvent::Observation { observation } => Some(observation),
+                _ => None,
+            })
+            .unwrap();
+        assert!(!observation.process.alive);
+        assert_eq!(
+            observation.failure_candidate.as_ref().unwrap().class,
+            FailureClass::UnexpectedExit
+        );
     }
 }

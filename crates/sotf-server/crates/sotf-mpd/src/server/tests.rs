@@ -13,11 +13,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use crate::handler::*;
 use crate::protocol::FilterExpr;
 
-#[cfg(feature = "tls")]
 use super::mpd_server::MpdServer;
-#[cfg(feature = "tls")]
 use super::mpd_server_config::MpdServerConfig;
-#[cfg(feature = "tls")]
 use super::types::MpdAuthMode;
 
 struct DummyAdapter;
@@ -392,7 +389,263 @@ fn test_redact_for_log_strips_password_argument() {
     assert_eq!(redact_for_log("passive 1"), "passive 1");
 }
 
+async fn connect_mpd_listener(addr: std::net::SocketAddr) -> tokio::net::TcpStream {
+    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+        loop {
+            if let Ok(stream) = tokio::net::TcpStream::connect(addr).await {
+                break stream;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("MPD listener did not start")
+}
+
+async fn available_mpd_addr() -> std::net::SocketAddr {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    listener.local_addr().unwrap()
+}
+
+#[tokio::test]
+async fn password_authentication_is_enforced_on_real_listener() {
+    let addr = available_mpd_addr().await;
+    let config = MpdServerConfig {
+        bind_address: addr.ip().to_string(),
+        port: addr.port(),
+        tls_enabled: false,
+        auth_mode: MpdAuthMode::Password,
+        password: Some("test-password".into()),
+        ..MpdServerConfig::default()
+    };
+    let server = MpdServer::with_config(config, Arc::new(DummyAdapter));
+    let (cancel, rx) = tokio::sync::watch::channel(false);
+    let task = tokio::spawn(async move { server.run(rx).await });
+    let stream = connect_mpd_listener(addr).await;
+    let (mut reader, mut writer) = stream.into_split();
+    assert!(read_client_chunk(&mut reader).await.starts_with("OK MPD "));
+    writer.write_all(b"status\n").await.unwrap();
+    assert!(
+        read_client_chunk(&mut reader)
+            .await
+            .starts_with("ACK [4@0]")
+    );
+    writer.write_all(b"password wrong\n").await.unwrap();
+    assert!(
+        read_client_chunk(&mut reader)
+            .await
+            .starts_with("ACK [3@0]")
+    );
+    writer.write_all(b"status\n").await.unwrap();
+    assert!(
+        read_client_chunk(&mut reader)
+            .await
+            .starts_with("ACK [4@0]")
+    );
+    writer.write_all(b"password test-password\n").await.unwrap();
+    assert_eq!(read_client_chunk(&mut reader).await, "OK\n");
+    writer.write_all(b"status\n").await.unwrap();
+    assert!(read_client_chunk(&mut reader).await.contains("OK\n"));
+    cancel.send(true).unwrap();
+    task.await.unwrap().unwrap();
+}
+
+#[cfg(feature = "tls")]
+#[tokio::test]
+async fn certificate_mode_admits_a_pinned_client() {
+    use tokio_rustls::rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
+
+    let addr = available_mpd_addr().await;
+    let config = MpdServerConfig {
+        bind_address: addr.ip().to_string(),
+        port: addr.port(),
+        ..Default::default()
+    };
+    let pins = Arc::clone(&config.trusted_client_fingerprints);
+    let (server_cert, server_key) =
+        sotf_tls::cert_gen::generate_self_signed(&["localhost".into()], &[]).unwrap();
+    let (client_cert, client_key) =
+        sotf_tls::cert_gen::generate_self_signed(&["mpd-client".into()], &[]).unwrap();
+    let chain = [client_cert.clone()];
+    assert!(!super::mpd_server::trusted_peer(Some(&chain), &pins));
+    pins.lock()
+        .unwrap()
+        .insert(sotf_tls::cert_gen::fingerprint(&client_cert));
+    assert!(!super::mpd_server::trusted_peer(None, &pins));
+    assert!(!super::mpd_server::trusted_peer(Some(&[]), &pins));
+
+    let tls =
+        sotf_tls::build_server_tls_config_mtls(server_cert.clone(), server_key, pins).unwrap();
+    let mut server = MpdServer::with_config(config, Arc::new(DummyAdapter));
+    server.set_tls_acceptor(tokio_rustls::TlsAcceptor::from(tls));
+    let (cancel, rx) = tokio::sync::watch::channel(false);
+    let task = tokio::spawn(async move { server.run(rx).await });
+    let mut roots = RootCertStore::empty();
+    roots.add(server_cert).unwrap();
+    let client = ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_client_auth_cert(vec![client_cert], client_key)
+        .unwrap();
+    let tcp = connect_mpd_listener(addr).await;
+    let mut stream = tokio_rustls::TlsConnector::from(Arc::new(client))
+        .connect(ServerName::try_from("localhost").unwrap(), tcp)
+        .await
+        .unwrap();
+    assert!(read_client_chunk(&mut stream).await.starts_with("OK MPD "));
+    stream.write_all(b"status\n").await.unwrap();
+    assert!(read_client_chunk(&mut stream).await.ends_with("OK\n"));
+    cancel.send(true).unwrap();
+    task.await.unwrap().unwrap();
+}
+
+#[cfg(feature = "tls")]
+#[tokio::test]
+async fn tls_listener_requires_handshake_before_password_session() {
+    let addr = available_mpd_addr().await;
+    let (cert, key) = sotf_tls::cert_gen::generate_self_signed(&["localhost".into()], &[]).unwrap();
+    let acceptor = tokio_rustls::TlsAcceptor::from(
+        sotf_tls::build_server_tls_config(cert.clone(), key).unwrap(),
+    );
+    let mut roots = tokio_rustls::rustls::RootCertStore::empty();
+    roots.add(cert).unwrap();
+    let client_config = tokio_rustls::rustls::ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let config = MpdServerConfig {
+        bind_address: addr.ip().to_string(),
+        port: addr.port(),
+        tls_enabled: true,
+        auth_mode: MpdAuthMode::Password,
+        password: Some("test-password".into()),
+        ..MpdServerConfig::default()
+    };
+    let mut server = MpdServer::with_config(config, Arc::new(DummyAdapter));
+    server.set_tls_acceptor(acceptor);
+    let (cancel, rx) = tokio::sync::watch::channel(false);
+    let task = tokio::spawn(async move { server.run(rx).await });
+    let mut plaintext = connect_mpd_listener(addr).await;
+    plaintext.write_all(b"status\n").await.unwrap();
+    let mut response = [0; 128];
+    let read = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        plaintext.read(&mut response),
+    )
+    .await
+    .expect("plaintext connection did not close");
+    if let Ok(n) = read
+        && n > 0
+    {
+        assert_eq!(
+            response[0],
+            21,
+            "expected a TLS alert, got {:?}",
+            &response[..n]
+        );
+        assert!(!response[..n].windows(7).any(|part| part == b"OK MPD "));
+    }
+
+    let stream = connect_mpd_listener(addr).await;
+    let name = tokio_rustls::rustls::pki_types::ServerName::try_from("localhost").unwrap();
+    let mut stream = tokio_rustls::TlsConnector::from(Arc::new(client_config))
+        .connect(name, stream)
+        .await
+        .unwrap();
+    assert!(read_client_chunk(&mut stream).await.starts_with("OK MPD "));
+    stream.write_all(b"status\n").await.unwrap();
+    assert!(
+        read_client_chunk(&mut stream)
+            .await
+            .starts_with("ACK [4@0]")
+    );
+    stream.write_all(b"password test-password\n").await.unwrap();
+    assert_eq!(read_client_chunk(&mut stream).await, "OK\n");
+    cancel.send(true).unwrap();
+    task.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn invalid_security_configuration_does_not_open_listener() {
+    for (tls_enabled, auth_mode, password, expected) in [
+        (false, MpdAuthMode::Certificate, None, "requires TLS"),
+        (false, MpdAuthMode::Password, None, "non-empty password"),
+        (
+            true,
+            MpdAuthMode::Password,
+            Some("test-password".to_string()),
+            "TLS",
+        ),
+    ] {
+        let addr = available_mpd_addr().await;
+        let config = MpdServerConfig {
+            bind_address: addr.ip().to_string(),
+            port: addr.port(),
+            tls_enabled,
+            auth_mode,
+            password,
+            ..MpdServerConfig::default()
+        };
+        let server = MpdServer::with_config(config, Arc::new(DummyAdapter));
+        let (_cancel, rx) = tokio::sync::watch::channel(false);
+        let error = server
+            .run(rx)
+            .await
+            .expect_err("unsafe configuration must fail");
+        assert!(error.contains(expected), "unexpected error: {error}");
+        assert!(
+            tokio::net::TcpStream::connect(addr).await.is_err(),
+            "unsafe server accepted a connection"
+        );
+    }
+}
+
 // ===== Regression: TLS misconfiguration refused at start =====
+
+#[tokio::test]
+async fn test_run_refuses_certificate_auth_without_tls() {
+    let config = MpdServerConfig {
+        bind_address: "invalid address".into(),
+        tls_enabled: false,
+        auth_mode: MpdAuthMode::Certificate,
+        ..MpdServerConfig::default()
+    };
+    let server = MpdServer::with_config(config, Arc::new(DummyAdapter));
+    let (_tx, rx) = tokio::sync::watch::channel(false);
+    assert!(server.run(rx).await.unwrap_err().contains("requires TLS"));
+}
+
+#[tokio::test]
+async fn test_run_refuses_missing_password() {
+    for password in [None, Some(String::new())] {
+        let config = MpdServerConfig {
+            bind_address: "invalid address".into(),
+            tls_enabled: false,
+            auth_mode: MpdAuthMode::Password,
+            password,
+            ..MpdServerConfig::default()
+        };
+        let server = MpdServer::with_config(config, Arc::new(DummyAdapter));
+        let (_tx, rx) = tokio::sync::watch::channel(false);
+        assert!(
+            server
+                .run(rx)
+                .await
+                .unwrap_err()
+                .contains("non-empty password")
+        );
+    }
+}
+
+#[cfg(not(feature = "tls"))]
+#[tokio::test]
+async fn test_run_refuses_unavailable_tls_feature() {
+    let config = MpdServerConfig {
+        bind_address: "invalid address".into(),
+        ..MpdServerConfig::default()
+    };
+    let server = MpdServer::with_config(config, Arc::new(DummyAdapter));
+    let (_tx, rx) = tokio::sync::watch::channel(false);
+    assert!(server.run(rx).await.unwrap_err().contains("not compiled"));
+}
 
 #[cfg(feature = "tls")]
 #[tokio::test]

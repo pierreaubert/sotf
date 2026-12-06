@@ -78,9 +78,12 @@ pub(super) fn validate_server_mode_config(
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
     }
 
-    if config.mpd.enabled && config.mpd.tls_enabled {
+    if config.mpd.enabled {
         match config.mpd.auth_mode {
             federation_config::MpdAuthMode::Certificate => {
+                if !config.mpd.tls_enabled {
+                    return Err("MPD certificate authentication requires TLS".into());
+                }
                 let invalid_fingerprints =
                     invalid_configured_client_fingerprints(&config.mpd.trusted_client_fingerprints);
                 if !invalid_fingerprints.is_empty() {

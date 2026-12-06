@@ -144,3 +144,28 @@ fn test_service_error_auth_does_not_echo_secret() {
         "ServiceError should carry the redacted prefix, got: {text}"
     );
 }
+
+#[test]
+fn current_thread_runtime_rejects_calls_before_state_changes() {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let mut service = TidalService::new().with_api_base("http://127.0.0.1:1");
+        service.set_tokens("original".into(), None);
+        let error = service.search_tracks("query", 1).unwrap_err();
+        assert!(error.to_string().contains("current-thread Tokio runtime"));
+        let error = service
+            .authenticate(ServiceCredentials::AccessToken("replacement".into()))
+            .unwrap_err();
+        assert!(error.to_string().contains("current-thread Tokio runtime"));
+        assert_eq!(service.access_token(), Some("original"));
+        let original_quality = service.quality;
+        let error = service
+            .start_stream("track", AudioQuality::Low)
+            .unwrap_err();
+        assert!(error.to_string().contains("current-thread Tokio runtime"));
+        assert_eq!(service.quality, original_quality);
+    });
+}

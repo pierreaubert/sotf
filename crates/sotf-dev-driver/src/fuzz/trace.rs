@@ -62,15 +62,23 @@ impl TraceWriter {
 pub fn read_trace(path: &Path) -> Result<Vec<TraceEvent>, TraceError> {
     let file = File::open(path)?;
     let mut events = Vec::new();
-    let mut lines = BufReader::new(file).split(b'\n').peekable();
-    while let Some(line) = lines.next() {
-        let line = line?;
+    let mut reader = BufReader::new(file);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if reader.read_until(b'\n', &mut line)? == 0 {
+            break;
+        }
+        let complete = line.last() == Some(&b'\n');
+        if complete {
+            line.pop();
+        }
         if line.is_empty() {
             continue;
         }
         match serde_json::from_slice(&line) {
             Ok(event) => events.push(event),
-            Err(_) if lines.peek().is_none() => break,
+            Err(_) if !complete => break,
             Err(error) => return Err(TraceError::Json(error)),
         }
     }
@@ -156,6 +164,14 @@ mod tests {
             .unwrap();
         let events = read_trace(&path).unwrap();
         assert_eq!(resolved_actions(&events), vec![action(1)]);
+
+        OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap()
+            .write_all(b"\n")
+            .unwrap();
+        assert!(matches!(read_trace(&path), Err(TraceError::Json(_))));
 
         fs::write(&path, b"not-json\n{}\n").unwrap();
         assert!(read_trace(&path).is_err());

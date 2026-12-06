@@ -128,8 +128,8 @@ impl MediaControls {
 impl MediaPosition {
     /// Build a `MediaPosition` from a `f64` second count.
     ///
-    /// `NaN`, infinities, and non-positive values clamp to zero —
-    /// `Duration::from_secs_f64` would otherwise panic on NaN / infinity.
+    /// `NaN`, infinities, and non-positive values clamp to zero. Positive
+    /// finite values larger than a duration can represent clamp to its maximum.
     /// Use this constructor when the value comes from external/untrusted
     /// sources (UI scrubbers, MPRIS, lock-screen `positionTime`, ...).
     #[must_use]
@@ -137,7 +137,7 @@ impl MediaPosition {
         if !secs.is_finite() || secs <= 0.0 {
             Self(Duration::ZERO)
         } else {
-            Self(Duration::from_secs_f64(secs))
+            Self(Duration::try_from_secs_f64(secs).unwrap_or(Duration::MAX))
         }
     }
 }
@@ -175,6 +175,11 @@ mod tests {
     fn media_position_from_secs_preserves_positive() {
         let p = MediaPosition::from_secs_f64(1.5);
         assert_eq!(p.0, Duration::from_millis(1500));
+    }
+
+    #[test]
+    fn media_position_from_secs_clamps_finite_overflow() {
+        assert_eq!(MediaPosition::from_secs_f64(f64::MAX).0, Duration::MAX);
     }
 
     #[test]

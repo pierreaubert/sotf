@@ -59,6 +59,27 @@ fn single_audio_file_preserves_format_metadata_without_scanning() {
     assert!(Album::from_audio_file(file.path().parent().unwrap()).is_err());
 }
 
+#[cfg(feature = "iamf")]
+#[test]
+fn iamf_import_reports_unsupported_opus_and_accepts_pcm() {
+    assert!(super::super::is::is_supported_audio_path(Path::new(
+        "track.IAMF"
+    )));
+    let fixtures =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../sotf-daw/crates/sotf-iamf/tests/data");
+    let error = Album::from_audio_file(&fixtures.join("noise_3s_stereo_opus.iamf"))
+        .expect_err("Opus must be rejected");
+    assert!(
+        error.contains("Opus") && error.contains("Convert"),
+        "{error}"
+    );
+    let album = Album::from_audio_file(&fixtures.join("isolated_5p1_pcm.iamf"))
+        .expect("LPCM IAMF should be imported");
+    assert_eq!(album.tracks.len(), 1);
+    assert!(album.tracks[0].channels.is_some());
+    assert!(album.tracks[0].sample_rate.is_some());
+}
+
 /// Helper function to create a test track with just an artist
 fn test_track_with_artist(artist: &str) -> Track {
     Track {

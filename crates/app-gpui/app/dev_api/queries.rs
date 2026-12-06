@@ -1913,6 +1913,7 @@ fn read_path(path: &str, state: &AppState) -> Result<Value> {
                 Some(
                     crate::app::state::app::RemoteServerProbeStatus::Testing,
                 ) => "testing",
+                Some(crate::app::state::app::RemoteServerProbeStatus::AwaitingCertificateApproval(_)) => "certificate_approval",
                 Some(
                     crate::app::state::app::RemoteServerProbeStatus::Reachable {
                         ..

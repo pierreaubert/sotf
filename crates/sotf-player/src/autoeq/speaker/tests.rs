@@ -213,6 +213,10 @@ fn test_dba_requires_rear() {
 fn test_optimization_progress_from_update() {
     let update = autoeq_workflow::ProgressUpdate {
         iteration: 100,
+        generation: 100,
+        max_generations: None,
+        evaluations_started: None,
+        evaluation_budget: 1000,
         loss: 0.5,
         score: Some(85.0),
         convergence: 0.001,
@@ -287,6 +291,11 @@ fn test_speaker_opt_result_from_autoeq() {
         backend: "test".to_string(),
         backend_version: "test".to_string(),
         stopping_reason: "test".to_string(),
+        resolved_backend: None,
+        resolved_seed: None,
+        search_evaluation_budget: None,
+        search_evaluations_started: None,
+        validation_evaluations_started: None,
         platform: autoeq_optim::optim::run_descriptor::OptimizerExecutionPlatform {
             operating_system: std::env::consts::OS.to_string(),
             architecture: std::env::consts::ARCH.to_string(),

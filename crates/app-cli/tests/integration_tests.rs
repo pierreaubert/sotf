@@ -9,3 +9,6 @@ mod assert_cmd;
 
 #[path = "integration_tests/misc.rs"]
 mod misc;
+
+#[path = "integration_tests/trust_server.rs"]
+mod trust_server;

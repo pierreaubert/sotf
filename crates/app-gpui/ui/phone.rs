@@ -59,19 +59,23 @@ impl PlayerView {
     ) -> AnyElement {
         reset_interactive_focus_order();
         let theme = self.state.read(cx).app.ui_state.theme.clone();
+        let show_navigation =
+            self.state.read(cx).app.ui_state.input_mode != crate::app::InputMode::Tutorial;
         let show_mini_player = {
             let state = self.state.read(cx);
-            state.app.playback.current_queue_index.is_some() && current_screen != Screen::NowPlaying
+            show_navigation
+                && state.app.playback.current_queue_index.is_some()
+                && current_screen != Screen::NowPlaying
         };
-        let tab_bar = self.render_phone_tab_bar_collapsible(current_screen, cx);
-        let tab_bar = if self.window_state.suppress_geometry_sync {
-            // Off-screen visual QA captures a fresh scene into a cleared
-            // texture. Paint the footer after route-specific deferred content
-            // so every tab is materialized in deterministic screenshots.
-            deferred(tab_bar).with_priority(100).into_any_element()
-        } else {
-            deferred(tab_bar).with_priority(1).into_any_element()
-        };
+        let tab_bar = show_navigation.then(|| {
+            let tab_bar = self.render_phone_tab_bar_collapsible(current_screen, cx);
+            let priority = if self.window_state.suppress_geometry_sync {
+                100
+            } else {
+                1
+            };
+            deferred(tab_bar).with_priority(priority).into_any_element()
+        });
 
         div()
             .id("phone-shell")
@@ -107,7 +111,7 @@ impl PlayerView {
             .when(show_mini_player, |div| {
                 div.child(self.render_phone_mini_player(cx))
             })
-            .child(tab_bar)
+            .children(tab_bar)
             .into_any_element()
     }
 
@@ -228,6 +232,7 @@ impl PlayerView {
         div()
             .id("phone-tab-bar")
             .flex()
+            .flex_wrap()
             .items_center()
             .justify_between()
             .flex_none()
@@ -343,7 +348,7 @@ impl PlayerView {
                             .color(theme.text_muted),
                     ),
             )
-            .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
+            .on_click(move |_event, _window, cx| {
                 mouse_toggle(cx);
             })
             .on_key_down(move |event: &KeyDownEvent, _window, cx| {
@@ -353,6 +358,11 @@ impl PlayerView {
                     cx.stop_propagation();
                 }
             });
+        let handle = gpui_ui_kit::accessibility::apply_native_accessibility(
+            handle,
+            handle_label,
+            &accessibility_props,
+        );
 
         #[cfg(feature = "dev-api")]
         let handle = {
@@ -430,7 +440,7 @@ impl PlayerView {
             .justify_center()
             .gap(d.half_grid)
             .flex_1()
-            .min_w_0()
+            .min_w(rems(3.5))
             .min_h(rems(3.5))
             .rounded(d.r_md)
             .text_color(fg)
@@ -446,7 +456,7 @@ impl PlayerView {
             })
             .child(Icon::new(icon).size(IconSize::Md).color(fg))
             .child(Text::selectable(label, selected).color(fg))
-            .on_mouse_up(MouseButton::Left, move |_event, window, cx| {
+            .on_click(move |_event, window, cx| {
                 mouse_activate(cx);
                 window.focus(&mouse_focus, cx);
             })
@@ -458,6 +468,11 @@ impl PlayerView {
                 }
             });
 
+        let element = gpui_ui_kit::accessibility::apply_native_accessibility(
+            element,
+            label,
+            &accessibility_props,
+        );
         #[cfg(feature = "dev-api")]
         {
             use crate::app::dev_api::DevTrackExt;
@@ -954,6 +969,8 @@ impl PlayerView {
         };
         let theme = state.app.ui_state.theme.clone();
         let search_query = state.app.library_state.search_query.clone();
+        let can_import =
+            cfg!(target_os = "ios") && state.app.remote.server_store.selected_server_id.is_none();
         let filter_menu_open = state.app.ui_state.filter_menu_open;
         let albums = state
             .app
@@ -990,6 +1007,23 @@ impl PlayerView {
                 ),
             )
             .child(self.render_phone_library_chips(filter_menu_open, &theme, &d, cx))
+            .when(can_import, |library| {
+                library.child(
+                    div().px(d.card).py(d.grid).child(
+                        gpui_ui_kit::Button::new(
+                            "phone-import-music",
+                            self.phone_library_translations(cx).import_music,
+                        )
+                        .size(gpui_ui_kit::ButtonSize::Sm)
+                        .theme(theme.to_button_theme())
+                        .on_click_event(cx.listener(
+                            |view, _, window, cx| {
+                                view.add_directory(&AddDirectory, window, cx);
+                            },
+                        )),
+                    ),
+                )
+            })
             .child(
                 div()
                     .id("phone-library-grid-scroll")
@@ -1425,14 +1459,7 @@ impl PlayerView {
         d: &Ds,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let title = track.title.clone().unwrap_or_else(|| {
-            track
-                .path
-                .file_stem()
-                .and_then(|name| name.to_str())
-                .unwrap_or(untitled_label)
-                .to_string()
-        });
+        let title = track.display_title().unwrap_or(untitled_label).to_owned();
         let artist = track
             .artist
             .clone()
@@ -1776,7 +1803,7 @@ impl PlayerView {
                     .whitespace_nowrap()
                     .child(artist.clone()),
             )
-            .on_mouse_up(MouseButton::Left, move |_event, window, cx| {
+            .on_click(move |_event, window, cx| {
                 mouse_activate(window, cx);
             })
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
@@ -1807,7 +1834,8 @@ impl PlayerView {
     ) -> AnyElement {
         let art = div()
             .w(size)
-            .h(size)
+            .max_w_full()
+            .aspect_ratio(1.0)
             .rounded(d.r_md)
             .overflow_hidden()
             .bg(theme.background_secondary)
@@ -1848,8 +1876,9 @@ impl PlayerView {
             (
                 state.app.ui_state.theme.clone(),
                 track
-                    .and_then(|track| track.title.clone())
-                    .unwrap_or_else(|| now_playing_label.to_string()),
+                    .and_then(|track| track.display_title())
+                    .unwrap_or(now_playing_label)
+                    .to_owned(),
                 track
                     .and_then(|track| track.artist.clone())
                     .unwrap_or_else(|| unknown_artist.to_string()),
@@ -1886,6 +1915,7 @@ impl PlayerView {
             .track_focus_element(&open_focus)
             .flex()
             .flex_1()
+            .flex_basis(rems(9.0))
             .min_w_0()
             .items_center()
             .gap(d.gap_md)
@@ -1895,7 +1925,12 @@ impl PlayerView {
                 let theme = theme.clone();
                 move |style| style.border_2().border_color(theme.accent)
             })
-            .child(self.render_phone_album_art(art_path, rems(2.25), &theme, &d))
+            .child(div().flex_none().child(self.render_phone_album_art(
+                art_path,
+                rems(2.25),
+                &theme,
+                &d,
+            )))
             .child(
                 div()
                     .flex()
@@ -1943,6 +1978,7 @@ impl PlayerView {
         div()
             .id("phone-mini-player")
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(d.gap_md)
             .min_h(rems(3.5))
@@ -1951,14 +1987,26 @@ impl PlayerView {
             .border_t_1()
             .border_color(theme.border)
             .child(open_element)
-            .child(self.render_phone_transport_button(
-                "phone-mini-next",
-                IconName::SkipForward,
-                "PhoneMiniNext",
-                &theme,
-                cx,
-            ))
-            .child(self.render_phone_play_button("phone-mini-play", is_playing, &theme, cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(d.gap_md)
+                    .child(self.render_phone_transport_button(
+                        "phone-mini-next",
+                        IconName::SkipForward,
+                        "PhoneMiniNext",
+                        &theme,
+                        cx,
+                    ))
+                    .child(self.render_phone_play_button(
+                        "phone-mini-play",
+                        is_playing,
+                        &theme,
+                        cx,
+                    )),
+            )
             .into_any_element()
     }
     #[expect(
@@ -1995,11 +2043,18 @@ impl PlayerView {
             (
                 state.app.ui_state.theme.clone(),
                 track
-                    .and_then(|track| track.title.clone())
-                    .unwrap_or_else(|| text.nothing_playing.to_string()),
+                    .map(|track| track.display_title().unwrap_or_else(|| text.untitled()))
+                    .unwrap_or(text.nothing_playing)
+                    .to_owned(),
                 track
-                    .and_then(|track| track.artist.clone())
-                    .unwrap_or_else(|| text.choose_music.to_string()),
+                    .map(|track| {
+                        track
+                            .artist
+                            .as_deref()
+                            .unwrap_or_else(|| text.unknown_artist())
+                    })
+                    .unwrap_or(text.choose_music)
+                    .to_owned(),
                 item.map_or_else(|| "SOTF".to_string(), |item| item.album.title.clone()),
                 item.and_then(|item| item.album.album_art_path.clone()),
                 state.app.playback.is_playing,
@@ -2042,6 +2097,7 @@ impl PlayerView {
                 div()
                     .w_full()
                     .max_w(rems(22.0))
+                    .flex_shrink_0()
                     .child(self.render_phone_album_art(art_path, rems(22.0), &theme, &d)),
             )
             .child(
@@ -2054,6 +2110,9 @@ impl PlayerView {
                     .gap(d.gap_md)
                     .child(
                         div()
+                            .id("phone-now-track-info")
+                            .role(gpui::Role::Heading)
+                            .aria_label(format!("{title}, {artist}, {album}"))
                             .flex()
                             .flex_col()
                             .flex_1()
@@ -2162,7 +2221,10 @@ impl PlayerView {
             )
             .child(
                 div()
+                    .w_full()
                     .flex()
+                    .flex_wrap()
+                    .flex_shrink_0()
                     .items_center()
                     .justify_center()
                     .gap(d.gap_md)
@@ -2198,7 +2260,10 @@ impl PlayerView {
             )
             .child(
                 div()
+                    .w_full()
                     .flex()
+                    .flex_wrap()
+                    .flex_shrink_0()
                     .items_center()
                     .justify_center()
                     .gap(d.gap_md)
@@ -2232,6 +2297,8 @@ impl PlayerView {
                     .child(phone_dev_track!(
                         div()
                             .id(queue_element_id)
+                            .role(gpui::Role::Button)
+                            .aria_label(queue_label)
                             .track_focus(&queue_focus)
                             .track_focus_element(&queue_focus)
                             .size(rems(2.75))
@@ -2249,7 +2316,7 @@ impl PlayerView {
                                     .size(IconSize::Lg)
                                     .color(theme.text_muted),
                             )
-                            .on_mouse_up(MouseButton::Left, move |_event, window, cx| {
+                            .on_click(move |_event, window, cx| {
                                 state_for_queue.update(cx, |state, cx| {
                                     state.app.set_screen(Screen::Queue, "PhoneQueueButton");
                                     cx.notify();
@@ -2289,10 +2356,20 @@ impl PlayerView {
             state_entity.update(cx, |state, _cx| {
                 match id {
                     "phone-shuffle" => {
+                        if let Err(error) = state.player.cancel_next() {
+                            log::warn!(
+                                "Failed to cancel queued track after shuffle change: {error}"
+                            );
+                        }
                         state.app.ui_state.phone_shuffle_enabled =
                             !state.app.ui_state.phone_shuffle_enabled;
                     }
                     "phone-repeat" => {
+                        if let Err(error) = state.player.cancel_next() {
+                            log::warn!(
+                                "Failed to cancel queued track after repeat change: {error}"
+                            );
+                        }
                         state.app.ui_state.phone_repeat_enabled =
                             !state.app.ui_state.phone_repeat_enabled;
                     }
@@ -2308,13 +2385,21 @@ impl PlayerView {
             });
         });
         let icon_theme = theme.to_icon_button_theme();
-        let button = gpui_ui_kit::IconButton::with_child(id, Icon::new(icon).size(IconSize::Lg))
-            .size(gpui_ui_kit::IconButtonSize::Xl)
-            .variant(gpui_ui_kit::IconButtonVariant::Ghost)
-            .selected(is_selected)
-            .theme(icon_theme)
-            .aria_label(label)
-            .on_click(move |_window, cx| activate(cx));
+        let icon_color = if is_selected {
+            theme.accent
+        } else {
+            theme.text_secondary
+        };
+        let button = gpui_ui_kit::IconButton::with_child(
+            id,
+            Icon::new(icon).size(IconSize::Lg).color(icon_color),
+        )
+        .size(gpui_ui_kit::IconButtonSize::Xl)
+        .variant(gpui_ui_kit::IconButtonVariant::Ghost)
+        .selected(is_selected)
+        .theme(icon_theme)
+        .aria_label(label)
+        .on_click(move |_window, cx| activate(cx));
         phone_dev_track!(button, format!("phone.icon.{id}"))
     }
 
@@ -2394,8 +2479,9 @@ impl PlayerView {
             .children(queue_rows.into_iter().map(|item| {
                 let title = item
                     .current_track()
-                    .and_then(|track| track.title.clone())
-                    .unwrap_or_else(|| item.album.title.clone());
+                    .and_then(|track| track.display_title())
+                    .unwrap_or(&item.album.title)
+                    .to_owned();
                 div()
                     .flex()
                     .items_center()
@@ -5432,8 +5518,12 @@ impl PlayerView {
                 self.render_language_settings_content(cx).into_any_element()
             }
             crate::app::SettingsTab::Keybindings => self.render_phone_keybindings_settings(cx),
-            crate::app::SettingsTab::AudioDevice => self
-                .render_audio_device_settings_content(cx)
+            crate::app::SettingsTab::AudioDevice => div()
+                .flex()
+                .flex_col()
+                .gap(d.grid)
+                .child(self.render_audio_device_settings_content(cx))
+                .child(self.render_audio_output_draft(cx))
                 .into_any_element(),
             crate::app::SettingsTab::Misc => {
                 self.render_plugins_settings_content(cx).into_any_element()
@@ -5747,10 +5837,7 @@ impl PlayerView {
                     }
                     state.app.playback.is_playing = false;
                 } else {
-                    if let Err(e) = state.player.resume() {
-                        log::error!("Failed to play: {e}");
-                    }
-                    state.app.playback.is_playing = true;
+                    state.app.playback.is_playing = PlayerView::resume_on_selected_output(state);
                 }
             });
         });

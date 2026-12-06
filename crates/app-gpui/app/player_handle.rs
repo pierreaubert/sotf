@@ -7,7 +7,54 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 
+#[path = "gapless_prequeue.rs"]
+mod gapless_prequeue;
+#[path = "pending_transition.rs"]
+mod pending_transition;
+
 type PlayerCommand = Box<dyn FnOnce(&mut Player) + Send + 'static>;
+
+type PlaybackResult = Result<(), Box<dyn std::error::Error>>;
+
+fn allow_new_audio_focus() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        crate::android_playback::foreground_ready()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        true
+    }
+}
+
+fn start_playback(
+    player: &mut Player,
+    allow_new_focus: bool,
+    play: impl FnOnce(&mut Player) -> PlaybackResult,
+) -> PlaybackResult {
+    #[cfg(target_os = "android")]
+    crate::android_playback::request_focus(
+        allow_new_focus && crate::android_playback::foreground_ready(),
+    )?;
+    #[cfg(not(target_os = "android"))]
+    let _ = allow_new_focus;
+    let result = play(player);
+    #[cfg(target_os = "android")]
+    if result.is_err() && !player.is_playing() {
+        crate::android_playback::abandon_focus();
+    }
+    result
+}
+
+fn end_playback(
+    player: &mut Player,
+    stop: impl FnOnce(&mut Player) -> PlaybackResult,
+) -> PlaybackResult {
+    stop(player)?;
+    #[cfg(target_os = "android")]
+    crate::android_playback::abandon_focus();
+    Ok(())
+}
 
 #[derive(Debug, Clone)]
 pub struct PlayerCommandFailure {
@@ -48,6 +95,14 @@ impl PlayerCommandReceipt {
 
 /// Compatibility name for callers tracking transport operations.
 pub type TransportReceipt = PlayerCommandReceipt;
+
+/// Playback intent captured on the player actor during an audio interruption.
+#[derive(Debug, Clone)]
+pub struct PlaybackInterruption {
+    pause: TransportReceipt,
+    was_playing: Arc<AtomicBool>,
+    intent_epoch: u64,
+}
 
 #[derive(Debug, Clone)]
 pub struct PlayerCommandError {
@@ -126,21 +181,20 @@ struct PendingPlaybackEvents {
     engine_restarted: bool,
     engine_fatal: bool,
     track_ended: bool,
-    gapless_transition: Option<AudioSource>,
+    gapless_transition: pending_transition::PendingTransition<AudioSource>,
     stream_metadata: Option<sotf_audio::engine::StreamMetadata>,
 }
 
 impl PendingPlaybackEvents {
-    fn merge(&mut self, playback_state: PlaybackState) {
+    fn merge(&mut self, playback_state: PlaybackState, source_epoch: u64) {
         if playback_state.last_error.is_some() {
             self.last_error = playback_state.last_error;
         }
         self.engine_restarted |= playback_state.engine_restarted;
         self.engine_fatal |= playback_state.engine_fatal;
         self.track_ended |= playback_state.track_ended;
-        if playback_state.gapless_transition.is_some() {
-            self.gapless_transition = playback_state.gapless_transition;
-        }
+        self.gapless_transition
+            .update(source_epoch, playback_state.gapless_transition);
         if playback_state.stream_metadata.is_some() {
             self.stream_metadata = playback_state.stream_metadata;
         }
@@ -171,6 +225,8 @@ pub struct PlayerHandle {
     snapshot_requested: Arc<AtomicBool>,
     transport_epoch: Arc<TransportSnapshotEpoch>,
     last_transport: Arc<parking_lot::Mutex<Option<TransportReceipt>>>,
+    playback_intent_epoch: Arc<AtomicU64>,
+    gapless_prequeue: Arc<parking_lot::Mutex<gapless_prequeue::GaplessPrequeue>>,
 }
 
 /// Snapshots are usable only after every accepted transport command has run.
@@ -180,6 +236,8 @@ pub struct PlayerHandle {
 struct TransportSnapshotEpoch {
     requested: AtomicU64,
     completed: AtomicU64,
+    // Source-changing intent supersedes an old transition even if the command fails.
+    source_completed: AtomicU64,
 }
 
 impl TransportSnapshotEpoch {
@@ -224,7 +282,32 @@ impl PlayerHandle {
             snapshot_requested: Arc::new(AtomicBool::new(false)),
             transport_epoch: Arc::new(TransportSnapshotEpoch::default()),
             last_transport: Arc::new(parking_lot::Mutex::new(None)),
+            playback_intent_epoch: Arc::new(AtomicU64::new(0)),
+            gapless_prequeue: Arc::new(parking_lot::Mutex::new(
+                gapless_prequeue::GaplessPrequeue::default(),
+            )),
         }
+    }
+
+    #[cfg(feature = "dev-api")]
+    pub fn qa_seed_gapless_transition(
+        &self,
+        path: PathBuf,
+    ) -> Result<PlayerCommandReceipt, PlayerCommandError> {
+        let events = Arc::clone(&self.pending_events);
+        let epochs = Arc::clone(&self.transport_epoch);
+        self.enqueue_with_receipt("qa_seed_gapless_transition", move |_| {
+            events.lock().gapless_transition.update(
+                epochs.source_completed.load(Ordering::Acquire),
+                Some(AudioSource::File(path)),
+            );
+            Ok(())
+        })
+    }
+
+    #[cfg(feature = "dev-api")]
+    pub fn qa_source_replacement_barrier(&self) -> Result<TransportReceipt, PlayerCommandError> {
+        self.enqueue_replacing_transport("qa_source_replacement", true, |_| Ok(()))
     }
 
     /// Queue a coalesced actor request to refresh the immutable UI snapshot.
@@ -257,15 +340,20 @@ impl PlayerHandle {
             let streaming_state = playback_state.streaming_state;
             let sample_rate = playback_state.sample_rate;
             let epoch = transport_epoch.completed.load(Ordering::Acquire);
+            let source_epoch = transport_epoch.source_completed.load(Ordering::Acquire);
             {
                 let mut events = pending_events.lock();
                 if events.transport_epoch != epoch {
+                    // Pause and seek invalidate position snapshots, but do not replace
+                    // the source whose transition still needs queue reconciliation.
+                    let gapless_transition = std::mem::take(&mut events.gapless_transition);
                     *events = PendingPlaybackEvents {
                         transport_epoch: epoch,
+                        gapless_transition,
                         ..Default::default()
                     };
                 }
-                events.merge(playback_state);
+                events.merge(playback_state, source_epoch);
             };
 
             let snapshot = PlayerSnapshot {
@@ -329,6 +417,13 @@ impl PlayerHandle {
             snapshot,
             playback_state,
         })
+    }
+
+    /// Surface an external audio failure through the player error queue.
+    pub fn report_failure(&self, label: &'static str, error: String) {
+        self.failures
+            .lock()
+            .push(PlayerCommandFailure { label, error });
     }
 
     #[must_use]
@@ -541,6 +636,37 @@ impl PlayerHandle {
         // Serialize submission and publication so cloned handles cannot expose
         // an older receipt as the latest command after a newer submission.
         let mut last_transport = self.last_transport.lock();
+        self.enqueue_transport_locked(label, f, &mut last_transport, true, false)
+    }
+
+    fn enqueue_replacing_transport<F>(
+        &self,
+        label: &'static str,
+        changes_source: bool,
+        f: F,
+    ) -> Result<TransportReceipt, PlayerCommandError>
+    where
+        F: FnOnce(&mut Player) -> Result<(), Box<dyn std::error::Error>> + Send + 'static,
+    {
+        let mut pending = self.gapless_prequeue.lock();
+        let mut last_transport = self.last_transport.lock();
+        let receipt =
+            self.enqueue_transport_locked(label, f, &mut last_transport, true, changes_source)?;
+        pending.clear();
+        Ok(receipt)
+    }
+
+    fn enqueue_transport_locked<F>(
+        &self,
+        label: &'static str,
+        f: F,
+        last_transport: &mut Option<TransportReceipt>,
+        changes_intent: bool,
+        changes_source: bool,
+    ) -> Result<TransportReceipt, PlayerCommandError>
+    where
+        F: FnOnce(&mut Player) -> Result<(), Box<dyn std::error::Error>> + Send + 'static,
+    {
         let receipt = TransportReceipt {
             result: Arc::new(parking_lot::Mutex::new(None)),
         };
@@ -561,6 +687,9 @@ impl PlayerHandle {
                             error: error.to_string(),
                         }),
                 );
+            if changes_source {
+                epoch.source_completed.fetch_add(1, Ordering::Release);
+            }
             epoch.completed.fetch_add(1, Ordering::Release);
             result
         });
@@ -570,8 +699,73 @@ impl PlayerHandle {
                 .fetch_sub(1, Ordering::AcqRel);
         } else {
             *last_transport = Some(receipt.clone());
+            if changes_intent {
+                self.playback_intent_epoch.fetch_add(1, Ordering::Relaxed);
+            }
         }
         result.map(|()| receipt)
+    }
+
+    /// Pause active playback and retain its interruption state on the actor.
+    ///
+    /// # Errors
+    /// Returns an error if the playback worker is disconnected.
+    pub fn begin_interruption(&self) -> Result<PlaybackInterruption, PlayerCommandError> {
+        let was_playing = Arc::new(AtomicBool::new(false));
+        let captured = Arc::clone(&was_playing);
+        let mut last_transport = self.last_transport.lock();
+        let pause = self.enqueue_transport_locked(
+            "audio interruption",
+            move |player| {
+                if player.is_playing() {
+                    player.pause()?;
+                    captured.store(true, Ordering::Release);
+                }
+                Ok(())
+            },
+            &mut last_transport,
+            true,
+            false,
+        )?;
+        let intent_epoch = self.playback_intent_epoch.load(Ordering::Relaxed);
+        Ok(PlaybackInterruption {
+            pause,
+            was_playing,
+            intent_epoch,
+        })
+    }
+
+    /// Resume only if playback was active and playback intent has not changed.
+    ///
+    /// # Errors
+    /// Returns an error if the playback worker is disconnected.
+    pub fn end_interruption(
+        &self,
+        interruption: PlaybackInterruption,
+        may_resume: bool,
+    ) -> Result<(), PlayerCommandError> {
+        if !may_resume {
+            return Ok(());
+        }
+        let mut last_transport = self.last_transport.lock();
+        if self.playback_intent_epoch.load(Ordering::Relaxed) != interruption.intent_epoch {
+            return Ok(());
+        }
+        self.enqueue_transport_locked(
+            "resume after audio interruption",
+            move |player| {
+                if interruption.was_playing.load(Ordering::Acquire)
+                    && matches!(interruption.pause.poll(), Some(Ok(())))
+                {
+                    player.resume()?;
+                }
+                Ok(())
+            },
+            &mut last_transport,
+            true,
+            false,
+        )?;
+        Ok(())
     }
 
     /// Inspect the most recently accepted transport command across all clones.
@@ -588,7 +782,18 @@ impl PlayerHandle {
     /// # Errors
     /// Returns an error if the playback worker command channel is disconnected.
     pub fn pause(&self) -> Result<(), PlayerCommandError> {
-        self.enqueue_transport("pause", |player| player.pause())
+        self.enqueue_transport("pause", |player| end_playback(player, |p| p.pause()))
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn release_idle_audio_focus(&self) {
+        // The next track may start before an end-of-track snapshot reaches the UI.
+        let _ = self.enqueue_result("release idle audio focus", |player| {
+            if !player.is_playing() {
+                crate::android_playback::abandon_focus();
+            }
+            Ok(())
+        });
     }
 
     /// Queues a playback worker command.
@@ -596,7 +801,10 @@ impl PlayerHandle {
     /// # Errors
     /// Returns an error if the playback worker command channel is disconnected.
     pub fn resume(&self) -> Result<(), PlayerCommandError> {
-        self.enqueue_transport("resume", |player| player.resume())
+        let allow_new_focus = allow_new_audio_focus();
+        self.enqueue_transport("resume", move |player| {
+            start_playback(player, allow_new_focus, |p| p.resume())
+        })
     }
 
     /// Queues a playback worker command.
@@ -604,11 +812,12 @@ impl PlayerHandle {
     /// # Errors
     /// Returns an error if the playback worker command channel is disconnected.
     pub fn toggle_playback(&self) -> Result<(), PlayerCommandError> {
-        self.enqueue_transport("toggle_playback", |player| {
+        let allow_new_focus = allow_new_audio_focus();
+        self.enqueue_transport("toggle_playback", move |player| {
             if player.is_playing() {
-                player.pause()
+                end_playback(player, |p| p.pause())
             } else {
-                player.resume()
+                start_playback(player, allow_new_focus, |p| p.resume())
             }
         })
     }
@@ -626,7 +835,7 @@ impl PlayerHandle {
     /// # Errors
     /// Returns an error if the playback worker command channel is disconnected.
     pub fn stop_with_receipt(&self) -> Result<TransportReceipt, PlayerCommandError> {
-        self.enqueue_transport_with_receipt("stop", sotf_audio_player::Player::stop)
+        self.enqueue_replacing_transport("stop", true, |player| end_playback(player, Player::stop))
     }
 
     /// Queues a playback worker command.
@@ -634,7 +843,15 @@ impl PlayerHandle {
     /// # Errors
     /// Returns an error if the playback worker command channel is disconnected.
     pub fn seek(&self, position_secs: f64) -> Result<(), PlayerCommandError> {
-        self.enqueue_transport("seek", move |player| player.seek(position_secs))
+        let mut last_transport = self.last_transport.lock();
+        self.enqueue_transport_locked(
+            "seek",
+            move |player| player.seek(position_secs),
+            &mut last_transport,
+            false,
+            false,
+        )
+        .map(|_| ())
     }
 
     /// Queues a playback worker command.
@@ -666,7 +883,10 @@ impl PlayerHandle {
     /// # Errors
     /// Returns an error if the playback worker command channel is disconnected.
     pub fn cancel_next(&self) -> Result<(), PlayerCommandError> {
-        self.enqueue_result("cancel_next", |player| player.cancel_next())
+        let mut pending = self.gapless_prequeue.lock();
+        self.enqueue_result("cancel_next", |player| player.cancel_next())?;
+        pending.clear();
+        Ok(())
     }
 
     /// Queues a playback worker command.
@@ -677,14 +897,46 @@ impl PlayerHandle {
         self.enqueue_result("queue_next", move |player| player.queue_next(path))
     }
 
+    pub(crate) fn invalidate_prequeue(&self) {
+        self.gapless_prequeue.lock().clear();
+    }
+
+    /// Queue at most one next-track command for the current queue position.
+    pub(crate) fn queue_next_once(
+        &self,
+        queue_index: usize,
+        track_index: usize,
+        current: PathBuf,
+        next: PathBuf,
+    ) -> Result<(), PlayerCommandError> {
+        let key = gapless_prequeue::PrequeueKey {
+            queue_index,
+            track_index,
+            current,
+            next,
+        };
+        let queued_key = key.clone();
+        let pending = Arc::clone(&self.gapless_prequeue);
+        self.gapless_prequeue.lock().submit(key, || {
+            self.enqueue_result("queue_next", move |player| {
+                let result = player.queue_next(queued_key.next.clone());
+                if result.is_err() {
+                    pending.lock().clear_if(&queued_key);
+                }
+                result
+            })
+        })
+    }
+
     /// Queues a playback worker command.
     ///
     /// # Errors
     /// Returns an error if the playback worker command channel is disconnected.
     pub fn set_output_device(&self, device_name: String) -> Result<(), PlayerCommandError> {
-        self.enqueue_transport("set_output_device", move |player| {
+        self.enqueue_replacing_transport("set_output_device", false, move |player| {
             player.set_output_device(device_name)
         })
+        .map(|_| ())
     }
 
     /// Queues a playback worker command.
@@ -850,9 +1102,13 @@ impl PlayerHandle {
         output_channels: usize,
         output_device: Option<String>,
     ) -> Result<(), PlayerCommandError> {
-        self.enqueue_transport("load_and_play_source", move |player| {
-            player.load_and_play_source(source, plugins, output_channels, output_device)
+        let allow_new_focus = allow_new_audio_focus();
+        self.enqueue_replacing_transport("load_and_play_source", true, move |player| {
+            start_playback(player, allow_new_focus, |p| {
+                p.load_and_play_source(source, plugins, output_channels, output_device)
+            })
         })
+        .map(|_| ())
     }
 
     /// Queues a playback worker command.
@@ -898,7 +1154,8 @@ impl PlayerHandle {
         prefer_smooth_switch: bool,
         graph: Option<PluginGraphConfig>,
     ) -> Result<TransportReceipt, PlayerCommandError> {
-        self.enqueue_transport_with_receipt("load_or_switch_source_at", move |player| {
+        let allow_new_focus = allow_new_audio_focus();
+        self.enqueue_replacing_transport("load_or_switch_source_at", true, move |player| start_playback(player, allow_new_focus, |player| {
             player.set_playback_graph(graph);
             if prefer_smooth_switch && position.is_none() {
                 match player.switch_to_source_at(
@@ -931,7 +1188,7 @@ impl PlayerHandle {
                     position,
                 )
             }
-        })
+        }))
     }
 
     #[cfg(all(target_os = "macos", feature = "hal"))]
@@ -967,7 +1224,7 @@ impl PlayerHandle {
         output_device: Option<String>,
         sample_rate: u32,
     ) -> Result<TransportReceipt, PlayerCommandError> {
-        self.enqueue_transport_with_receipt("restart_hal_playback_with_config", move |player| {
+        self.enqueue_replacing_transport("restart_hal_playback_with_config", true, move |player| {
             player.stop()?;
             player.start_hal_playback_with_config(
                 plugins,
@@ -990,7 +1247,7 @@ impl PlayerHandle {
         output_device: Option<String>,
         sample_rate: u32,
     ) -> Result<TransportReceipt, PlayerCommandError> {
-        self.enqueue_transport_with_receipt("start_hal_playback_with_config", move |player| {
+        self.enqueue_replacing_transport("start_hal_playback_with_config", true, move |player| {
             player.start_hal_playback_with_config(
                 plugins,
                 output_channels,
@@ -1049,6 +1306,69 @@ mod tests {
         flush(&handle);
         assert!(handle.read_snapshot().is_some());
         handle
+    }
+
+    #[test]
+    fn interruption_keeps_previously_stopped_player_stopped() {
+        let handle = initial_handle();
+        let interruption = handle.begin_interruption().unwrap();
+        flush(&handle);
+        assert!(!interruption.was_playing.load(Ordering::Acquire));
+        handle.end_interruption(interruption, true).unwrap();
+        flush(&handle);
+        handle
+            .request_snapshot(PlayerSnapshotRequest::default())
+            .unwrap();
+        flush(&handle);
+        assert!(!handle.read_snapshot().unwrap().snapshot.is_playing);
+    }
+
+    #[test]
+    fn interruption_recovery_survives_a_seek() {
+        let handle = initial_handle();
+        let interruption = handle.begin_interruption().unwrap();
+        flush(&handle);
+        interruption.was_playing.store(true, Ordering::Release);
+        handle.seek(1.0).unwrap();
+        let seek = handle.last_transport_receipt().unwrap();
+        handle.end_interruption(interruption, true).unwrap();
+        assert!(
+            !handle
+                .last_transport_receipt()
+                .unwrap()
+                .is_same_command(&seek)
+        );
+        flush(&handle);
+    }
+
+    #[test]
+    fn interruption_does_not_override_newer_transport_or_denied_resume() {
+        let handle = initial_handle();
+        let interruption = handle.begin_interruption().unwrap();
+        flush(&handle);
+        interruption.was_playing.store(true, Ordering::Release);
+        handle.pause().unwrap();
+        let user_receipt = handle.last_transport_receipt().unwrap();
+        handle.end_interruption(interruption, true).unwrap();
+        assert!(
+            handle
+                .last_transport_receipt()
+                .unwrap()
+                .is_same_command(&user_receipt)
+        );
+
+        let interruption = handle.begin_interruption().unwrap();
+        flush(&handle);
+        interruption.was_playing.store(true, Ordering::Release);
+        let pause_receipt = interruption.pause.clone();
+        handle.end_interruption(interruption, false).unwrap();
+        assert!(
+            handle
+                .last_transport_receipt()
+                .unwrap()
+                .is_same_command(&pause_receipt)
+        );
+        flush(&handle);
     }
 
     #[cfg(feature = "dev-api")]

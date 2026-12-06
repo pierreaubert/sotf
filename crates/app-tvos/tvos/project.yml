@@ -23,6 +23,8 @@ targets:
       - name: Build Rust static library
         script: ./build-rust.sh
         basedOnDependencyAnalysis: false
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/rust/libsotf_tvos.a"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.spinorama.sotf.tv
@@ -48,3 +50,15 @@ targets:
           - "-framework AudioToolbox"
           - "-lc++"
           - "-lsqlite3"
+  SotFTVTests:
+    type: bundle.unit-test
+    platform: tvOS
+    sources:
+      - SotFTVTests
+    dependencies:
+      - target: SotFTV
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.spinorama.sotf.tv.tests
+        GENERATE_INFOPLIST_FILE: true
+        SWIFT_VERSION: "5.10"

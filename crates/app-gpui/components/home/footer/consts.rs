@@ -954,6 +954,9 @@ impl PlayerView {
                                             .on_click_event(cx.listener(
                                                 |view, _event: &ClickEvent, _window, cx| {
                                                     view.state.update(cx, |state, _cx| {
+                                                        if let Err(error) = state.player.cancel_next() {
+                                                            log::warn!("Failed to cancel queued track after shuffle change: {error}");
+                                                        }
                                                         state.app.ui_state.phone_shuffle_enabled =
                                                             !state
                                                                 .app
@@ -1258,6 +1261,9 @@ impl PlayerView {
                                 .on_click_event(cx.listener(
                                     |view, _event: &ClickEvent, _window, cx| {
                                         view.state.update(cx, |state, _cx| {
+                                            if let Err(error) = state.player.cancel_next() {
+                                                log::warn!("Failed to cancel queued track after repeat change: {error}");
+                                            }
                                             state.app.ui_state.phone_repeat_enabled =
                                                 !state.app.ui_state.phone_repeat_enabled;
                                         });

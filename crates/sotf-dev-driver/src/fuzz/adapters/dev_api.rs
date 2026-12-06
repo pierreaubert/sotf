@@ -156,6 +156,7 @@ impl DevApiTarget {
             match self.get_reply("/live", Duration::from_secs(2)) {
                 Ok(reply) if reply.ok => return Ok(()),
                 Ok(reply) => last_error = reply.error,
+                Err(error @ TargetError::ProcessExited(_)) => return Err(error),
                 Err(error) => last_error = Some(error.to_string()),
             }
             thread::sleep(Duration::from_millis(50));
@@ -473,6 +474,9 @@ impl FuzzTarget for DevApiTarget {
     }
 
     fn shutdown(&mut self) -> Result<(), TargetError> {
+        if self.child.is_none() {
+            return Ok(());
+        }
         let _ = self.post_reply("/quit", &json!({}), Duration::from_secs(2));
         let Some(mut child) = self.child.take() else {
             return Ok(());
@@ -555,5 +559,44 @@ impl std::fmt::Debug for DevApiTarget {
             .field("run_id", &self.run_id)
             .field("last_snapshot_revision", &self.last_snapshot_revision)
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shutdown_does_not_contact_an_external_target() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let mut target = DevApiTarget::new(DevApiTargetConfig::desktop(None, None)).unwrap();
+        target.base_url = Some(format!("http://{}", listener.local_addr().unwrap()));
+        target.run_id = Some("test-run".into());
+        target.shutdown().unwrap();
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn exited_child_is_reported_immediately_during_startup() {
+        let port = free_loopback_port().unwrap();
+        let mut target = DevApiTarget::new(DevApiTargetConfig::desktop(None, None)).unwrap();
+        target.config.startup_timeout = Duration::from_secs(2);
+        target.base_url = Some(format!("http://127.0.0.1:{port}"));
+        target.run_id = Some("test-run".into());
+        target.child = Some(
+            Command::new("/bin/sh")
+                .args(["-c", "exit 7"])
+                .spawn()
+                .unwrap(),
+        );
+        assert!(matches!(
+            target.wait_until_live(),
+            Err(TargetError::ProcessExited(_))
+        ));
     }
 }

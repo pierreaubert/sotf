@@ -36,8 +36,12 @@ with the last observed value on timeout. It does not substitute engine state
 for the visible UI or modify the application.
 
 ```bash
+# Use the same run ID in both terminals.
+export SOTF_DEV_API_RUN_ID=0123456789abcdef0123456789abcdef
+
 # Terminal 1: launch SotF with the debug-only dev API + an isolated QA config dir.
 QA_DIR=$(mktemp -d)
+export SOTF_QA_DIR="$QA_DIR"
 cargo run -p sotf-gpui --features dev-api --bin sotf-desktop -- --qa "$QA_DIR"
 
 # Terminal 2: drive a scenario.
@@ -51,8 +55,23 @@ process was launched this way — `mktemp -d` per run, deleted after.
 The app refuses to compile `dev-api` in release builds, and even debug builds
 only start the HTTP endpoint when `--qa <dir>` is present.
 
-Override the URL with `--url http://127.0.0.1:9999`. Override the
-server port with `SOTF_DEV_API_PORT=9999`.
+The standalone driver reads `SOTF_DEV_API_RUN_ID` and sends it with each request.
+Use the same value for the app and driver. Override the URL with
+`--url http://127.0.0.1:9999` and the server port with `SOTF_DEV_API_PORT=9999`.
+
+## Verify library persistence
+
+Build the desktop app with `dev-api` and the driver, then run:
+
+```bash
+python3 crates/sotf-dev-driver/scripts/library_persistence.py
+```
+
+The script requires `ffmpeg` and a desktop session. It creates a tagged audio
+fixture and isolated QA directory, imports it through the folder controls,
+searches after restart, and checks the unavailable-folder error and database.
+Artifacts remain under `target/qa-gpui/library-persistence`. It does not start
+playback. The picker result is simulated; the scan and UI actions are real.
 
 ## Run a TUI scenario
 
@@ -152,6 +171,13 @@ instead of launching; pass the run ID it was launched with via `--run-id`
 (requires `--url`). Destructive capabilities stay opt-in:
 `--allow-hardware-audio`, `--allow-network`, `--allow-external-plugins`,
 `--allow-hal-install`, `--allow-physical-device`.
+
+Runs with missing manifest actions report those actions in `summary.json` and
+as skipped coverage in JUnit. They are `partial` when supported actions ran and
+`skipped` when none could run. Both return a nonzero CLI status so a coverage
+gate cannot treat an incomplete run as a pass. An external `--url` target stays
+running when the driver finishes. Adapter or protocol errors are reported
+separately from confirmed target-process exits.
 
 A failing run can be reproduced and reduced:
 

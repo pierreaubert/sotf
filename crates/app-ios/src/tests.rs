@@ -137,7 +137,7 @@ fn ios_xctest_smoke_target_covers_platform_events() {
     assert!(tests.contains("import XCTest"));
     assert!(tests.contains("testDynamicTypeScaleIsMonotonic"));
     assert!(tests.contains("testSafeAreaInsetsAreForwarded"));
-    assert!(tests.contains("testRoutePickerUsesHiddenMpVolumeView"));
+    assert!(tests.contains("testRoutePickerIsVisibleAndDismissible"));
 }
 
 #[test]
@@ -149,7 +149,7 @@ fn ios_airplay_route_picker_is_exposed_to_gpui() {
     );
 
     assert!(app_delegate.contains("@_cdecl(\"sotf_ios_show_route_picker\")"));
-    assert!(app_delegate.contains("MPVolumeView"));
+    assert!(app_delegate.contains("AVRoutePickerView"));
     assert!(audio_settings.contains("show-airplay-route-picker"));
     assert!(audio_settings.contains("sotf_ios_show_route_picker"));
 }

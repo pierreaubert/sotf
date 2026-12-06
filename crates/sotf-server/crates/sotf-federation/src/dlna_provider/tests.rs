@@ -4,7 +4,6 @@ use super::extract::extract_browse_result;
 use super::extract::extract_content_directory_control_url;
 use super::extract::extract_xml_attr;
 use super::extract::extract_xml_text;
-use super::misc::MAX_BROWSE_ITERATIONS;
 use super::misc::mime_to_format_hint;
 use super::parse::parse_didl_containers;
 use super::parse::parse_didl_items;
@@ -188,8 +187,7 @@ impl BrowseSource for StuckBrowseStub {
             .collect();
         Ok(BrowsePage {
             containers,
-            // Server reports TotalMatches as huge so the iteration cap is
-            // the only safeguard left.
+            // A repeated page must not become an authoritative snapshot.
             number_returned: Some(self.page_size),
             total_matches: Some(u32::MAX),
         })
@@ -202,10 +200,8 @@ fn test_paginate_browse_terminates_on_stuck_server() {
         page_size: 100,
         call_count: std::cell::Cell::new(0),
     };
-    let result = paginate_browse(&mut stub, 100).expect("must not error");
-    assert_eq!(stub.call_count.get(), MAX_BROWSE_ITERATIONS);
-    // The cap is what saves us (no per-id dedup at this layer).
-    assert_eq!(result.len() as u32, MAX_BROWSE_ITERATIONS * 100);
+    assert!(paginate_browse(&mut stub, 100).is_err());
+    assert_eq!(stub.call_count.get(), 2);
 }
 
 /// Stub that returns NumberReturned == 0 after the first page.
@@ -224,8 +220,7 @@ impl BrowseSource for ZeroAfterFirstStub {
                 total_matches: Some(4),
             })
         } else {
-            // Server returns containers but NumberReturned == 0 — loop
-            // must trust the count and break.
+            // The zero count contradicts the nonempty page and total.
             Ok(BrowsePage {
                 containers: vec![("ghost".into(), "GHOST".into())],
                 number_returned: Some(0),
@@ -240,8 +235,7 @@ fn test_paginate_browse_terminates_on_number_returned_zero() {
     let mut stub = ZeroAfterFirstStub {
         call_count: std::cell::Cell::new(0),
     };
-    let result = paginate_browse(&mut stub, 2).expect("must not error");
-    assert_eq!(result.len(), 2);
+    assert!(paginate_browse(&mut stub, 2).is_err());
     assert_eq!(stub.call_count.get(), 2);
 }
 
@@ -310,4 +304,137 @@ fn test_paginate_browse_empty_first_page() {
     let mut stub = EmptyStub;
     let result = paginate_browse(&mut stub, 10).expect("must not error");
     assert!(result.is_empty());
+}
+
+#[test]
+fn test_pagination_advances_by_server_count_and_drains_short_pages() {
+    let mut starts = Vec::new();
+    let result = super::browse_source::paginate(
+        100,
+        |start, _| {
+            starts.push(start);
+            match start {
+                0 => Ok((vec!["first"], Some(2), Some(3))),
+                2 => Ok((vec!["last"], Some(1), Some(3))),
+                _ => unreachable!(),
+            }
+        },
+        |item| item.to_string(),
+    )
+    .unwrap();
+    assert_eq!(starts, [0, 2]);
+    assert_eq!(result, ["first", "last"]);
+}
+
+#[test]
+fn test_pagination_rejects_missing_or_changing_total() {
+    assert!(
+        super::browse_source::paginate::<String>(
+            10,
+            |_, _| { Ok((vec![], Some(0), None)) },
+            Clone::clone
+        )
+        .is_err()
+    );
+    assert!(
+        super::browse_source::paginate(
+            10,
+            |start, _| {
+                if start == 0 {
+                    Ok((vec!["a"], Some(1), Some(2)))
+                } else {
+                    Ok((vec!["b"], Some(1), Some(3)))
+                }
+            },
+            |item| item.to_string()
+        )
+        .is_err()
+    );
+}
+
+#[test]
+#[ignore = "requires permission to bind a loopback socket"]
+fn test_http_snapshot_paginates_album_tracks() {
+    check_http_snapshot(false);
+}
+
+#[test]
+#[ignore = "requires permission to bind a loopback socket"]
+fn test_http_snapshot_rejects_changed_update_id() {
+    check_http_snapshot(true);
+}
+
+fn check_http_snapshot(changed: bool) {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::TcpListener;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        for request_index in 0..4 {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut headers = String::new();
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line == "\r\n" {
+                    break;
+                }
+                headers.push_str(&line);
+            }
+            let length = headers
+                .lines()
+                .find_map(|line| {
+                    let (key, value) = line.split_once(':')?;
+                    key.eq_ignore_ascii_case("content-length")
+                        .then(|| value.trim().parse::<usize>().unwrap())
+                })
+                .unwrap_or(0);
+            let mut body = vec![0; length];
+            reader.read_exact(&mut body).unwrap();
+            let request = String::from_utf8(body).unwrap();
+            let response = match request_index {
+                0 => "<service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/control</controlURL></service>".to_string(),
+                1 => {
+                    assert!(request.contains("<ObjectID>0</ObjectID>"));
+                    "<Result><container id=\"album\"><dc:title>Album</dc:title></container></Result><NumberReturned>1</NumberReturned><TotalMatches>1</TotalMatches>".to_string()
+                },
+                2 | 3 => {
+                    assert!(request.contains("<ObjectID>album</ObjectID>"));
+                    let start = request_index - 2;
+                    assert!(request.contains(&format!("<StartingIndex>{start}</StartingIndex>")));
+                    let update = if changed { format!("<UpdateID>{start}</UpdateID>") } else { String::new() };
+                    format!("<Result><item id=\"track-{start}\"><dc:title>Track</dc:title><res protocolInfo=\"http-get:*:audio/flac:*\">http://example.test/{start}</res></item></Result><NumberReturned>1</NumberReturned><TotalMatches>2</TotalMatches>{update}")
+                },
+                _ => unreachable!(),
+            };
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                response.len(),
+                response
+            )
+            .unwrap();
+        }
+    });
+    let result =
+        super::http_browse_source::fetch_all_albums_blocking(&format!("http://{addr}/device"));
+    server.join().unwrap();
+    if changed {
+        assert!(result.is_err());
+        return;
+    }
+    let albums = result.unwrap();
+    assert_eq!(albums.len(), 1);
+    assert_eq!(albums[0].tracks.len(), 2);
+    assert_eq!(albums[0].tracks[1].external_id, "track-1");
+}
+
+#[test]
+fn test_browse_rejects_changed_update_id_even_with_equal_totals() {
+    use super::http_browse_source::check_update_id;
+    let mut expected = None;
+    check_update_id(&mut expected, Some("10".into())).unwrap();
+    check_update_id(&mut expected, None).unwrap();
+    assert!(check_update_id(&mut expected, Some("11".into())).is_err());
 }

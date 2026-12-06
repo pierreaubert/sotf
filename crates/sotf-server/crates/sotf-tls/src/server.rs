@@ -81,13 +81,11 @@ impl rustls::server::danger::ClientCertVerifier for PinnedClientVerifier {
             .map_err(|e| Error::General(format!("fingerprint store lock poisoned: {e}")))?;
 
         if trusted.contains(&fp) {
-            log::debug!("[TLS] Client certificate accepted: {fp}");
+            log::debug!("[TLS] Client certificate accepted");
             Ok(rustls::server::danger::ClientCertVerified::assertion())
         } else {
-            log::warn!("[TLS] Client certificate rejected (unknown fingerprint): {fp}");
-            Err(Error::General(format!(
-                "client certificate not trusted: {fp}"
-            )))
+            log::warn!("[TLS] Client certificate rejected");
+            Err(Error::General("client certificate not trusted".into()))
         }
     }
 

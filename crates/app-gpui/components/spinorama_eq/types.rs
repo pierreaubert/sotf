@@ -1636,7 +1636,16 @@ impl PlayerView {
         let safe_speaker_name = speaker_name.replace([' ', '/', '\\'], "_");
         let default_filename = format!("spinorama_eq_{safe_speaker_name}{extension}");
 
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "This file operation is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let weak_state = self.state.downgrade();
             cx.spawn(async move |_, cx| {

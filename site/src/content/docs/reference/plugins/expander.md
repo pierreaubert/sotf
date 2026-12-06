@@ -13,7 +13,7 @@ Dynamic range expansion with configurable threshold, ratio, attack, release, and
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
 | Threshold | Float | -80 .. 0 | -40 | dB | Level below which expansion starts |
-| Ratio | Float | 1 .. 20 | 2 | :1 | Expansion amount (input:output) |
+| Ratio | Float | 1 .. 20 | 2 | :1 | Output dB change per input dB below threshold |
 | Range | Float | 0 .. 80 | 40 | dB | Max attenuation below threshold |
 | Knee | Float | 0 .. 20 | 6 | dB | Softness of threshold transition |
 | Hysteresis | Float | 0 .. 12 | 4 | dB | Open/close threshold difference |

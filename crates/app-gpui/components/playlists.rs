@@ -838,7 +838,16 @@ impl PlayerView {
     }
 
     fn import_playlist(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "Playlist import is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let text = self.playlist_translations(cx);
             #[cfg(feature = "dev-api")]
@@ -882,7 +891,16 @@ impl PlayerView {
     }
 
     fn export_active_playlist(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "Playlist export is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let text = self.playlist_translations(cx);
             #[cfg(feature = "dev-api")]

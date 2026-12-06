@@ -2500,7 +2500,7 @@ pub(super) fn dispatch_request(req: &HttpRequest, tx: &mpsc::SyncSender<DevComma
             })
         }
         ("GET", "/elements") => {
-            if cfg!(feature = "qa") && std::env::var_os("SOTF_QA_DIR").is_some() {
+            if std::env::var_os("SOTF_QA_DIR").is_some() {
                 super::get::get_qa_elements(tx).map(|body| (200, body))
             } else {
                 Ok((200, list_elements_json(registry::snapshot())))

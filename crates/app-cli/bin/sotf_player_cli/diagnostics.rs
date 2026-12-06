@@ -59,3 +59,31 @@ pub(super) fn run_diagnostics_command(
 
     Ok(())
 }
+pub(super) fn trust_server(
+    url: &str,
+    fingerprint: Option<&str>,
+    replace: Option<&str>,
+) -> Result<(), String> {
+    use sotf_audio_player::sotf_api_client::{
+        ServerCertificateStatus, approve_server_certificate, probe_server_certificate,
+        rotate_server_certificate,
+    };
+    let runtime = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
+    runtime.block_on(async {
+        match (fingerprint, replace) {
+            (Some(new), Some(old)) => rotate_server_certificate(url, old, new).await.map_err(|e| e.to_string())?,
+            (Some(new), None) => approve_server_certificate(url, new).await.map_err(|e| e.to_string())?,
+            (None, None) => {
+                match probe_server_certificate(url).await.map_err(|e| e.to_string())? {
+                    ServerCertificateStatus::Trusted => println!("Certificate is already trusted."),
+                    ServerCertificateStatus::Unknown { fingerprint } => println!("Unknown certificate SHA-256: {fingerprint}\nCompare it with the server, then run: player-cli trust-server <URL> --fingerprint <FINGERPRINT>"),
+                    ServerCertificateStatus::Changed { old_fingerprint, new_fingerprint } => println!("Certificate changed. Trusted SHA-256: {old_fingerprint}\nPresented SHA-256: {new_fingerprint}\nVerify the new value with the server, then run: player-cli trust-server <URL> --fingerprint <NEW> --replace <OLD>"),
+                }
+                return Ok(());
+            }
+            (None, Some(_)) => return Err("--replace requires --fingerprint".into()),
+        }
+        println!("Certificate approved.");
+        Ok(())
+    })
+}

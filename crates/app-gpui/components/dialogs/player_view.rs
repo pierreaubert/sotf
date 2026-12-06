@@ -297,7 +297,7 @@ impl PlayerView {
                     ),
             )
             .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
-                cx.open_url(&url);
+                crate::external_url::open(cx, &url);
             })
     }
 

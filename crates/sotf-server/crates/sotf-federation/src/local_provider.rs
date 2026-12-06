@@ -123,10 +123,11 @@ impl LibraryProvider for LocalFilesProvider {
     }
 
     fn fetch_all_albums(&self) -> ProviderFuture<'_, Result<Vec<ProviderAlbum>, ProviderError>> {
-        // Local library data is loaded by the caller (MusicLibrary) and converted
-        // via albums_from_local(). This method is not used for the local provider
-        // since scanning is handled by LibraryScanner directly.
-        Box::pin(async { Ok(vec![]) })
+        Box::pin(async {
+            Err(ProviderError::Other(
+                "local library snapshots are owned by MusicLibrary".to_string(),
+            ))
+        })
     }
 
     fn fetch_changes_since(

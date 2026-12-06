@@ -25,6 +25,21 @@ use super::misc::{
     sotf_ios_take_imported_files_json, sotf_ios_take_scanned_qr_payload,
 };
 
+#[cfg(target_os = "ios")]
+fn ios_iamf_diagnostics() -> &'static (
+    std::sync::mpsc::Sender<String>,
+    std::sync::Mutex<std::sync::mpsc::Receiver<String>>,
+) {
+    static QUEUE: std::sync::OnceLock<(
+        std::sync::mpsc::Sender<String>,
+        std::sync::Mutex<std::sync::mpsc::Receiver<String>>,
+    )> = std::sync::OnceLock::new();
+    QUEUE.get_or_init(|| {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        (sender, std::sync::Mutex::new(receiver))
+    })
+}
+
 /// Transient command-palette state. This belongs to the view because its
 /// query, highlight, and focus lifetime are all overlay-local UI concerns.
 pub(crate) struct CommandPaletteState {
@@ -480,7 +495,7 @@ impl PlayerView {
                         let mut plugin_update_applied = false;
                         let mut capture_updated = false;
                         view.state.update(cx, |state, cx| {
-                            let (playback_state, was_playing) =
+                            let (playback_state, was_playing, has_snapshot) =
                                 Self::sync_playback_data(state, frame_count, compressor_cache);
 
                             let ear_loop = &state.app.plugin_state.listening_test_state;
@@ -579,7 +594,9 @@ impl PlayerView {
                             }
 
                             Self::handle_engine_state(state, &playback_state, was_playing);
-                            Self::handle_gapless_prequeue(state, &playback_state);
+                            if has_snapshot {
+                                Self::handle_gapless_prequeue(state, &playback_state);
+                            }
                             Self::tick_background_tasks(state);
                             capture_updated = state.app.measurement_state.poll_capture();
                             if Self::finish_pending_audio_apply(state, cx) {
@@ -615,6 +632,8 @@ impl PlayerView {
                             view.load_more_albums(cx);
                         }
 
+                        #[cfg(target_os = "android")]
+                        crate::android_playback::publish_media_state(&view.state.read(cx).app);
                         // Update OS media controls metadata (outside state update)
                         #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
                         if let Some(mc) = view.media_controls.as_mut() {
@@ -838,6 +857,11 @@ impl PlayerView {
 
     #[cfg(target_os = "ios")]
     pub(super) fn drain_ios_remote_commands(state: &mut AppState) {
+        if let Ok(receiver) = ios_iamf_diagnostics().1.lock()
+            && let Ok(message) = receiver.try_recv()
+        {
+            state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(message));
+        }
         for _ in 0..32 {
             // SAFETY: implemented by the iOS crate in the final app binary.
             // It returns one small integer command and never hands out Rust
@@ -869,6 +893,15 @@ impl PlayerView {
                     break;
                 }
             }
+        }
+        if state.app.scan.needs_rescan
+            && !state.app.library_state.scan_in_progress
+            && let Err(err) = state.app.scan_library()
+        {
+            state.app.scan.needs_rescan = false;
+            state.app.ui_state.toast_message = Some(crate::app::ToastMessage::warning(format!(
+                "Could not scan the imported music: {err}"
+            )));
         }
     }
 
@@ -932,41 +965,28 @@ impl PlayerView {
                 return;
             }
         };
-        if paths.is_empty() {
-            return;
-        }
-
-        let mut added = 0usize;
-        for path in paths.iter().map(std::path::PathBuf::from) {
-            let looks_like_file = path.is_file() || path.extension().is_some();
-            let library_path = if looks_like_file {
-                path.parent()
-                    .map(std::path::Path::to_path_buf)
-                    .unwrap_or(path)
-            } else {
-                path
-            };
-            match state.app.library_state.library.add_directory(library_path) {
-                Ok(true) => added += 1,
-                Ok(false) => {}
-                Err(err) => log::debug!("[iOS] imported file library path skipped: {err}"),
-            }
-        }
-
-        if added > 0 {
-            state.app.scan.needs_rescan = true;
-            match state.app.rescan_library() {
-                Ok(()) => {
-                    state.app.ui_state.toast_message = Some(crate::app::ToastMessage::success(
-                        format!("Imported files queued {added} library location(s) for scanning."),
-                    ));
+        // DocumentPicker copies every selected item under the registered Music directory.
+        // Even an existing directory needs a fresh scan after a copy.
+        state.app.scan.needs_rescan |= !paths.is_empty();
+        let iamf_paths: Vec<_> = paths
+            .into_iter()
+            .filter(|path| {
+                std::path::Path::new(path)
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("iamf"))
+            })
+            .collect();
+        if !iamf_paths.is_empty() {
+            let sender = ios_iamf_diagnostics().0.clone();
+            std::thread::spawn(move || {
+                for path in iamf_paths {
+                    if let Err(error @ sotf_audio::AudioDecoderError::UnsupportedCodec(_)) =
+                        sotf_audio::probe_file(path)
+                    {
+                        let _ = sender.send(error.to_string());
+                    }
                 }
-                Err(err) => {
-                    state.app.ui_state.toast_message = Some(crate::app::ToastMessage::warning(
-                        format!("Imported files added, but scan could not start: {err}"),
-                    ));
-                }
-            }
+            });
         }
     }
 
@@ -1141,7 +1161,9 @@ impl PlayerView {
             gpui_design::DesignSystem::platform_default,
             gpui_design::DesignSystem::for_language,
         );
-        cx.set_global(gpui_design::DesignSystemState::with_system(system));
+        cx.set_global(gpui_design::DesignSystemState::with_system(
+            crate::app::theme::platform_design_system(system),
+        ));
         self.state.update(cx, |state, cx| {
             state.app.ui_state.design_language =
                 action.language.map(|language| language.as_str().to_owned());
@@ -1161,7 +1183,9 @@ impl PlayerView {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        cx.set_global(gpui_design::DesignSystemState::with_system(system));
+        cx.set_global(gpui_design::DesignSystemState::with_system(
+            crate::app::theme::platform_design_system(system),
+        ));
         self.state.update(cx, |state, cx| {
             state.app.ui_state.design_language = Some(name.to_string());
             let layout = state.layout.read(cx);
@@ -2043,30 +2067,25 @@ impl PlayerView {
         Self::play_track_at_with_mode(state, source, None, true);
     }
 
-    /// Auto-advance variant: auto-suspends incompatible plugins without showing a dialog.
-    pub(crate) fn play_track_auto_advance(
-        state: &mut AppState,
+    /// Start the next queue entry, suspending incompatible plugins.
+    pub(super) fn play_track_auto_advance_for_app(
+        app: &mut crate::app::App,
+        player: &crate::app::player_handle::PlayerHandle,
         source: sotf_audio::decoder::AudioSource,
     ) {
-        let track_channels = state
-            .app
+        let track_channels = app
             .playback
             .current_queue_index
-            .and_then(|idx| state.app.queue_state.get(idx))
+            .and_then(|idx| app.queue_state.get(idx))
             .and_then(|item| item.current_track())
             .and_then(|track| track.channels)
             .unwrap_or(2) as usize;
 
         // Clear suspensions from previous track
-        state.app.plugin_state.graph.clear_suspensions();
-        state
-            .app
-            .plugin_state
-            .graph
-            .update_channel_dependent_plugins();
+        app.plugin_state.graph.clear_suspensions();
+        app.plugin_state.graph.update_channel_dependent_plugins();
 
-        let conflicts = state
-            .app
+        let conflicts = app
             .plugin_state
             .graph
             .find_channel_conflicts(track_channels);
@@ -2077,15 +2096,11 @@ impl PlayerView {
                 track_channels
             );
             let indices: Vec<usize> = conflicts.iter().map(|c| c.index).collect();
-            state.app.plugin_state.graph.suspend_plugins(&indices);
-            state
-                .app
-                .plugin_state
-                .graph
-                .update_channel_dependent_plugins();
+            app.plugin_state.graph.suspend_plugins(&indices);
+            app.plugin_state.graph.update_channel_dependent_plugins();
         }
 
-        Self::play_track_at_inner(state, source, None, track_channels, false);
+        Self::play_track_at_inner_for_app(app, player, source, None, track_channels, false);
     }
 
     pub(crate) fn play_track_at(
@@ -2156,17 +2171,36 @@ impl PlayerView {
         track_channels: usize,
         prefer_smooth_switch: bool,
     ) {
-        let track_sample_rate = state
-            .app
+        Self::play_track_at_inner_for_app(
+            &mut state.app,
+            &state.player,
+            source,
+            position,
+            track_channels,
+            prefer_smooth_switch,
+        );
+    }
+
+    /// Prepare and play a source with the current queue entry's sample rate.
+    fn play_track_at_inner_for_app(
+        app: &mut crate::app::App,
+        player: &crate::app::player_handle::PlayerHandle,
+        source: sotf_audio::decoder::AudioSource,
+        position: Option<f64>,
+        track_channels: usize,
+        prefer_smooth_switch: bool,
+    ) {
+        let track_sample_rate = app
             .playback
             .current_queue_index
-            .and_then(|idx| state.app.queue_state.get(idx))
+            .and_then(|idx| app.queue_state.get(idx))
             .and_then(|item| item.current_track())
             .and_then(|track| track.sample_rate)
             .unwrap_or(48000);
 
-        Self::play_track_at_inner_with_format(
-            state,
+        Self::play_track_at_inner_with_format_for_app(
+            app,
+            player,
             source,
             position,
             track_channels,
@@ -2219,14 +2253,6 @@ impl PlayerView {
         clippy::too_many_arguments,
         reason = "GPUI rendering and callback interfaces accept the complete UI context"
     )]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Keep the ordered UI workflow and its state updates in one operation"
-    )]
-    #[expect(
-        clippy::float_cmp,
-        reason = "Sample rates are exact integer-valued configuration identities"
-    )]
     fn play_track_at_inner_with_format(
         state: &mut AppState,
         source: sotf_audio::decoder::AudioSource,
@@ -2236,18 +2262,48 @@ impl PlayerView {
         prefer_smooth_switch: bool,
         track_queue_playback: bool,
     ) {
-        let device_name = state
-            .app
-            .audio_device_state
-            .current_output_device_name
-            .clone()
-            .or_else(|| {
-                state
-                    .app
-                    .audio_device_state
+        Self::play_track_at_inner_with_format_for_app(
+            &mut state.app,
+            &state.player,
+            source,
+            position,
+            track_channels,
+            track_sample_rate,
+            prefer_smooth_switch,
+            track_queue_playback,
+        );
+    }
+
+    /// Prepare output, graph, and receipt for a source with an explicit format.
+    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Keep the ordered playback workflow and state updates in one operation"
+    )]
+    #[expect(
+        clippy::float_cmp,
+        reason = "Sample rates are exact integer-valued configuration identities"
+    )]
+    fn play_track_at_inner_with_format_for_app(
+        app: &mut crate::app::App,
+        player: &crate::app::player_handle::PlayerHandle,
+        source: sotf_audio::decoder::AudioSource,
+        position: Option<f64>,
+        track_channels: usize,
+        track_sample_rate: u32,
+        prefer_smooth_switch: bool,
+        track_queue_playback: bool,
+    ) {
+        let devices = &app.audio_device_state;
+        let device_name = if cfg!(target_os = "android") && devices.follow_system_default {
+            None
+        } else {
+            devices.current_output_device_name.clone().or_else(|| {
+                devices
                     .selected_output_device()
-                    .map(|d| d.name.clone())
-            });
+                    .map(|device| device.name.clone())
+            })
+        };
 
         // Determine target sample rate based on track's native rate and device capabilities
         let sample_rate = crate::app::state::audio_device::output_sample_rate_for_track(
@@ -2255,24 +2311,18 @@ impl PlayerView {
             device_name.as_deref(),
         );
 
-        let preview_rate_changed = state
-            .app
+        let preview_rate_changed = app
             .measurement_state
             .headphone_eq_state
             .audition
             .as_ref()
             .is_some_and(|audition| audition.sample_rate_hz != sample_rate);
-        if preview_rate_changed && let Err(error) = state.app.stop_headphone_audition() {
-            state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(error));
+        if preview_rate_changed && let Err(error) = app.stop_headphone_audition() {
+            app.ui_state.toast_message = Some(crate::app::ToastMessage::error(error));
             return;
         }
-        state
-            .app
-            .plugin_state
-            .graph
-            .adapt_matrix_to_input(track_channels);
-        let mut output_channels = state
-            .app
+        app.plugin_state.graph.adapt_matrix_to_input(track_channels);
+        let mut output_channels = app
             .plugin_state
             .graph
             .output_channels_for_input(track_channels);
@@ -2280,7 +2330,7 @@ impl PlayerView {
         // Clamp output channels to device max — the playback thread will
         // downmix automatically when the processing chain outputs more
         // channels than the hardware supports.
-        if let Some(max_ch) = state.app.get_device_max_channels()
+        if let Some(max_ch) = app.get_device_max_channels()
             && output_channels > max_ch
         {
             log::info!(
@@ -2292,32 +2342,25 @@ impl PlayerView {
         // Apply ReplayGain correction to the permanent Gain plugin
         let rg_gain = track_queue_playback
             .then(|| {
-                state
-                    .app
-                    .playback
+                app.playback
                     .current_queue_index
-                    .and_then(|idx| state.app.queue_state.get(idx))
+                    .and_then(|idx| app.queue_state.get(idx))
                     .and_then(|item| item.current_track())
-                    .and_then(|track| state.app.playback.get_replay_gain_adjustment(track))
+                    .and_then(|track| app.playback.get_replay_gain_adjustment(track))
             })
             .flatten();
-        state.app.plugin_state.graph.set_replay_gain(rg_gain);
+        app.plugin_state.graph.set_replay_gain(rg_gain);
 
-        let plugins = state.app.plugin_state.graph.to_plugin_configs(sample_rate);
+        let plugins = app.plugin_state.graph.to_plugin_configs(sample_rate);
 
-        let processing_graph = (!state.app.plugin_state.graph.is_linear()).then(|| {
-            state
-                .app
-                .plugin_state
-                .graph
-                .to_plugin_graph_config(sample_rate)
-        });
+        let processing_graph = (!app.plugin_state.graph.is_linear())
+            .then(|| app.plugin_state.graph.to_plugin_graph_config(sample_rate));
 
         // `AudioSource::ServiceStream` sources are resolved by the engine's
         // decoder thread through the service-stream resolver installed at
         // startup (`install_service_stream_resolver`); failures surface as
         // engine ServiceError playback errors.
-        let play_result = state.player.load_or_switch_source_at_with_receipt(
+        let play_result = player.load_or_switch_source_at_with_receipt(
             source,
             plugins,
             output_channels,
@@ -2327,38 +2370,27 @@ impl PlayerView {
             processing_graph,
         );
 
-        state.app.audio_device_state.audio_apply.last_submission =
-            play_result.as_ref().ok().cloned();
+        app.audio_device_state.audio_apply.last_submission = play_result.as_ref().ok().cloned();
 
-        Self::acknowledge_headphone_audition(state, play_result.is_ok());
+        Self::acknowledge_headphone_audition_for_app(app, player, play_result.is_ok());
         if let Err(e) = play_result {
             log::error!("Failed to play track: {e}");
-            state.app.playback.is_playing = false;
-            state
-                .app
-                .record_playback_error(format!("Play track failed: {e}"));
+            app.playback.is_playing = false;
+            app.record_playback_error(format!("Play track failed: {e}"));
         } else {
-            state.app.playback.is_playing = true;
-            if state
-                .app
-                .plugin_state
-                .update_state
-                .action_topology_unavailable
-            {
-                state.app.plugin_state.update_state.pending_plugin_update =
+            app.playback.is_playing = true;
+            if app.plugin_state.update_state.action_topology_unavailable {
+                app.plugin_state.update_state.pending_plugin_update =
                     Some(crate::app::types::PluginUpdateType::Structural);
             }
-            state.app.audio_device_state.playback_source = crate::app::types::PlaybackSource::File;
-            state.app.audio_device_state.pending_output_restart = None;
+            app.audio_device_state.playback_source = crate::app::types::PlaybackSource::File;
+            app.audio_device_state.pending_output_restart = None;
             if track_queue_playback {
-                if let Some(queue_index) = state.app.playback.current_queue_index {
-                    state.app.record_playback_started(
-                        queue_index,
-                        state.app.queue_state.current_track_path(),
-                    );
+                if let Some(queue_index) = app.playback.current_queue_index {
+                    app.record_playback_started(queue_index, app.queue_state.current_track_path());
                 }
-                if let Some(path) = state.app.queue_state.current_track_path() {
-                    state.app.start_track_tracking(path);
+                if let Some(path) = app.queue_state.current_track_path() {
+                    app.start_track_tracking(path);
                 }
             }
         }
@@ -2424,13 +2456,65 @@ impl PlayerView {
         cx.notify();
     }
 
+    #[cfg(target_os = "android")]
+    fn choose_android_plugin_resource(
+        &mut self,
+        plugin_idx: usize,
+        param_idx: usize,
+        folder: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(target) = self
+            .state
+            .read(cx)
+            .app
+            .plugin_state
+            .resource_target(plugin_idx)
+        else {
+            return;
+        };
+        let state = self.state.downgrade();
+        cx.spawn(async move |_, cx| {
+            let result = if folder {
+                crate::android_files::choose_folder().await
+            } else {
+                crate::android_files::choose_resource().await
+            };
+            let Some(state) = state.upgrade() else { return };
+            state.update(cx, |state, cx| {
+                match result {
+                    Ok(Some(path)) if target.matches(&state.app.plugin_state) => {
+                        if let Err(error) = state.app.set_plugin_param_string(
+                            plugin_idx,
+                            param_idx,
+                            path.to_string_lossy().into_owned(),
+                        ) {
+                            state.app.ui_state.toast_message =
+                                Some(crate::app::ToastMessage::error(error));
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(error) => {
+                        state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                            format!("Could not import plugin file: {error}"),
+                        ))
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     pub(crate) fn on_open_sofa_file(
         &mut self,
         action: &OpenSofaFile,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        self.choose_android_plugin_resource(action.plugin_idx, action.param_idx, false, cx);
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let plugin_idx = action.plugin_idx;
             let param_idx = action.param_idx;
@@ -2483,7 +2567,9 @@ impl PlayerView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        self.choose_android_plugin_resource(action.plugin_idx, action.param_idx, true, cx);
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let plugin_idx = action.plugin_idx;
             let param_idx = action.param_idx;
@@ -2535,7 +2621,9 @@ impl PlayerView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        self.choose_android_plugin_resource(action.plugin_idx, action.param_idx, false, cx);
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let plugin_idx = action.plugin_idx;
             let param_idx = action.param_idx;
@@ -2633,15 +2721,36 @@ impl PlayerView {
                     log::info!("AB Compare QA: selected fixture {}", path.display());
                     path
                 } else {
-                    let Some(file) = rfd::AsyncFileDialog::new()
-                        .add_filter("JSON Config Files", &["json"])
-                        .set_title("Select Config File")
-                        .pick_file()
-                        .await
-                    else {
-                        return;
-                    };
-                    file.path().to_path_buf()
+                    #[cfg(target_os = "android")]
+                    {
+                        match crate::android_files::choose_resource().await {
+                            Ok(Some(path)) => path,
+                            Ok(None) => return,
+                            Err(error) => {
+                                if let Some(entity) = weak_state.upgrade() {
+                                    entity.update(cx, |state, cx| {
+                                        state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                                            format!("Could not import config: {error}"),
+                                        ));
+                                        cx.notify();
+                                    });
+                                }
+                                return;
+                            }
+                        }
+                    }
+                    #[cfg(not(target_os = "android"))]
+                    {
+                        let Some(file) = rfd::AsyncFileDialog::new()
+                            .add_filter("JSON Config Files", &["json"])
+                            .set_title("Select Config File")
+                            .pick_file()
+                            .await
+                        else {
+                            return;
+                        };
+                        file.path().to_path_buf()
+                    }
                 };
 
                 {

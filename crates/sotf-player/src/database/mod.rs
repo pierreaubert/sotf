@@ -12,6 +12,7 @@ mod schema;
 mod search;
 
 mod misc;
+mod mobile_paths;
 mod music_database;
 mod split;
 #[cfg(test)]

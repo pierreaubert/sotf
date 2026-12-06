@@ -51,6 +51,22 @@ fn valid_fingerprint() -> String {
     (0..32).map(|_| "AA").collect::<Vec<_>>().join(":")
 }
 
+#[test]
+fn mpd_rejects_unprotected_authentication() {
+    let (_dir, trusted_clients) = empty_trusted_client_store();
+    let mut config = ServerConfig::default();
+    config.mpd.enabled = true;
+    config.mpd.tls_enabled = false;
+    config.mpd.auth_mode = federation_config::MpdAuthMode::Certificate;
+    assert!(validate_server_mode_config(&config, &trusted_clients).is_err());
+
+    config.mpd.auth_mode = federation_config::MpdAuthMode::Password;
+    config.mpd.password = None;
+    assert!(validate_server_mode_config(&config, &trusted_clients).is_err());
+    config.mpd.password = Some("test-password".into());
+    assert!(validate_server_mode_config(&config, &trusted_clients).is_ok());
+}
+
 static PLAINTEXT_LAN_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 struct PlaintextLanEnvGuard {

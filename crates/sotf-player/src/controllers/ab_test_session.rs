@@ -382,6 +382,20 @@ enum TrialAssignment {
     Abx { unknown: PathSelection },
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum AssignmentScheme {
+    #[default]
+    LegacyPaired,
+    Independent,
+}
+
+impl AssignmentScheme {
+    fn is_legacy(&self) -> bool {
+        *self == Self::LegacyPaired
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TrialResult {
     Preference(PathSelection),
@@ -397,6 +411,8 @@ pub struct TrialRecord {
     pub result: TrialResult,
     pub confidence: Option<u8>,
     pub notes: Option<String>,
+    #[serde(default, skip_serializing_if = "AssignmentScheme::is_legacy")]
+    assignment_scheme: AssignmentScheme,
     assignment: TrialAssignment,
 }
 
@@ -474,7 +490,12 @@ impl AbTestSession {
         self.pending = Some(PendingTrial {
             index,
             mode,
-            assignment: assignment_for(self.assignment_seed, index, mode),
+            assignment: assignment_for(
+                self.assignment_seed,
+                index,
+                mode,
+                AssignmentScheme::Independent,
+            ),
         });
         Ok(index)
     }
@@ -539,6 +560,7 @@ impl AbTestSession {
             result,
             confidence,
             notes: notes.filter(|note| !note.trim().is_empty()),
+            assignment_scheme: AssignmentScheme::Independent,
             assignment: pending.assignment,
         });
         let record_index = self.trials.len() - 1;
@@ -586,7 +608,13 @@ impl AbTestSession {
         self.setup.validate()?;
         for (expected, trial) in self.trials.iter().enumerate() {
             if trial.index as usize != expected
-                || trial.assignment != assignment_for(self.assignment_seed, trial.index, trial.mode)
+                || trial.assignment
+                    != assignment_for(
+                        self.assignment_seed,
+                        trial.index,
+                        trial.mode,
+                        trial.assignment_scheme,
+                    )
                 || result_for(trial.assignment, trial.answer)? != trial.result
             {
                 return Err(AbTestError::InvalidTrialRecord);
@@ -775,13 +803,19 @@ fn hash_path_config(config: &PathConfig) -> Result<String, AbTestError> {
     }))
 }
 
-fn assignment_for(seed: u64, index: u32, mode: TrialMode) -> TrialAssignment {
-    // Randomize the first trial in each pair, then invert the second. This is
-    // deterministic and keeps assignments balanced over every complete pair.
-    let pair = index / 2;
+fn assignment_for(
+    seed: u64,
+    index: u32,
+    mode: TrialMode,
+    scheme: AssignmentScheme,
+) -> TrialAssignment {
     let mut hasher = Sha256::new();
     hasher.update(seed.to_le_bytes());
-    hasher.update(pair.to_le_bytes());
+    let draw = match scheme {
+        AssignmentScheme::LegacyPaired => index / 2,
+        AssignmentScheme::Independent => index,
+    };
+    hasher.update(draw.to_le_bytes());
     hasher.update([match mode {
         TrialMode::BlindAb => 0,
         TrialMode::Abx => 1,
@@ -791,10 +825,10 @@ fn assignment_for(seed: u64, index: u32, mode: TrialMode) -> TrialAssignment {
     } else {
         PathSelection::B
     };
-    let selected = if index.is_multiple_of(2) {
-        first
-    } else {
+    let selected = if scheme == AssignmentScheme::LegacyPaired && !index.is_multiple_of(2) {
         first.opposite()
+    } else {
+        first
     };
     match mode {
         TrialMode::BlindAb => TrialAssignment::BlindAb { first: selected },
@@ -986,13 +1020,64 @@ mod tests {
     }
 
     #[test]
-    fn assignments_are_balanced_and_repeatable() {
+    fn independent_assignments_do_not_force_the_next_trial_to_flip() {
         for mode in [TrialMode::BlindAb, TrialMode::Abx] {
-            let a0 = assignment_for(42, 0, mode);
-            let a1 = assignment_for(42, 1, mode);
-            assert_eq!(a0, assignment_for(42, 0, mode));
-            assert_ne!(a0, a1);
+            let mut same = 0;
+            let mut different = 0;
+            for seed in 0..128 {
+                let a0 = assignment_for(seed, 0, mode, AssignmentScheme::Independent);
+                let a1 = assignment_for(seed, 1, mode, AssignmentScheme::Independent);
+                assert_eq!(
+                    a0,
+                    assignment_for(seed, 0, mode, AssignmentScheme::Independent)
+                );
+                if a0 == a1 {
+                    same += 1;
+                } else {
+                    different += 1;
+                }
+            }
+            assert!(same > 0 && different > 0);
         }
+    }
+
+    #[test]
+    fn legacy_committed_trials_validate_and_resume_with_independent_assignments() {
+        let mut session = AbTestSession::new("legacy", setup(), 42).unwrap();
+        let assignment = assignment_for(42, 0, TrialMode::Abx, AssignmentScheme::LegacyPaired);
+        session.trials.push(TrialRecord {
+            index: 0,
+            mode: TrialMode::Abx,
+            answer: TrialAnswer::A,
+            result: result_for(assignment, TrialAnswer::A).unwrap(),
+            confidence: None,
+            notes: None,
+            assignment_scheme: AssignmentScheme::LegacyPaired,
+            assignment,
+        });
+        let saved = serde_json::to_value(&session).unwrap();
+        assert!(saved["trials"][0].get("assignment_scheme").is_none());
+        let mut resumed: AbTestSession = serde_json::from_value(saved).unwrap();
+        resumed.validate().unwrap();
+        let original = resumed.trials[0].clone();
+        resumed.start_trial(TrialMode::Abx).unwrap();
+        let expected = assignment_for(42, 1, TrialMode::Abx, AssignmentScheme::Independent);
+        assert_eq!(
+            resumed.path_for_pending_cue(TrialCue::Unknown).unwrap(),
+            route_for_assignment(expected, TrialCue::Unknown).unwrap()
+        );
+        resumed.commit_trial(TrialAnswer::A, None, None).unwrap();
+        assert_eq!(resumed.trials[0], original);
+        assert_eq!(
+            resumed.trials[1].assignment_scheme,
+            AssignmentScheme::Independent
+        );
+        resumed.validate().unwrap();
+        let saved = serde_json::to_value(&resumed).unwrap();
+        assert_eq!(saved["trials"][1]["assignment_scheme"], "independent");
+        let restored: AbTestSession = serde_json::from_value(saved).unwrap();
+        restored.validate().unwrap();
+        assert_eq!(restored.trials, resumed.trials);
     }
 
     #[test]

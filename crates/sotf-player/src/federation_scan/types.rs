@@ -53,8 +53,8 @@ pub fn merge_albums_to_db(
 /// Merge fetched albums into the provided database connection.
 ///
 /// This is the core merge engine used by the sync scheduler and tests. It
-/// performs a full source refresh: old rows for the source are detached first,
-/// then the latest provider snapshot is smart-merged into local albums/tracks.
+/// atomically replaces the source snapshot while preserving other sources.
+/// Cancellation or any database error leaves the previous snapshot intact.
 pub fn merge_albums_into_db(
     db: &MusicDatabase,
     source_id: &str,
@@ -62,57 +62,62 @@ pub fn merge_albums_into_db(
     cancel: &AtomicBool,
     on_progress: Option<&ScanProgressFn>,
 ) -> FederationScanResult {
+    let failure = |error: String| FederationScanResult {
+        source_id: source_id.to_string(),
+        albums: 0,
+        tracks: 0,
+        error: Some(error),
+    };
+    if source_id == "local" {
+        return failure("local library snapshots are owned by MusicLibrary".to_string());
+    }
     if cancel.load(Ordering::Relaxed) {
-        return FederationScanResult {
-            source_id: source_id.to_string(),
-            albums: 0,
-            tracks: 0,
-            error: Some("cancelled".to_string()),
-        };
+        return failure("cancelled".to_string());
     }
 
-    // Full resync starts by unmerging only this source. Local tracks and tracks
-    // mirrored by other sources stay attached; synthetic tracks exclusive to the
-    // source are removed before the fresh provider snapshot is merged.
-    if let Err(e) = db.unmerge_federation_source(source_id) {
-        log::warn!("Failed to unmerge previous federation data for {source_id}: {e}");
+    let transaction = match db.conn.unchecked_transaction() {
+        Ok(transaction) => transaction,
+        Err(error) => return failure(format!("begin federation refresh: {error}")),
+    };
+    match db.get_federation_source_db_id(source_id) {
+        Ok(Some(_)) => {}
+        Ok(None) => return failure(format!("source not found: {source_id}")),
+        Err(error) => return failure(error),
+    }
+    if let Err(error) = db.unmerge_federation_source(source_id) {
+        return failure(format!("unmerge previous source data: {error}"));
     }
 
     let mut album_count = 0;
     let mut track_count = 0;
-
     for album in albums {
         if cancel.load(Ordering::Relaxed) {
-            return FederationScanResult {
-                source_id: source_id.to_string(),
-                albums: album_count,
-                tracks: track_count,
-                error: Some("cancelled".to_string()),
-            };
+            return failure("cancelled".to_string());
         }
-
-        match db.merge_federation_album(source_id, album) {
-            Ok(album_id) => {
-                album_count += 1;
-                for track in &album.tracks {
-                    match db.merge_federation_track(source_id, album_id, track) {
-                        Ok(_) => track_count += 1,
-                        Err(e) => log::warn!("Failed to merge track '{}': {e}", track.title),
-                    }
-                }
+        let album_id = match db.merge_federation_album(source_id, album) {
+            Ok(id) => id,
+            Err(error) => return failure(format!("merge album '{}': {error}", album.title)),
+        };
+        album_count += 1;
+        for track in &album.tracks {
+            if cancel.load(Ordering::Relaxed) {
+                return failure("cancelled".to_string());
             }
-            Err(e) => log::warn!("Failed to merge album '{}': {e}", album.title),
+            if let Err(error) = db.merge_federation_track(source_id, album_id, track) {
+                return failure(format!("merge track '{}': {error}", track.title));
+            }
+            track_count += 1;
         }
-
-        if let Some(cb) = on_progress {
-            cb(album_count, track_count);
+        if let Some(callback) = on_progress {
+            callback(album_count, track_count);
         }
     }
-
-    log::info!(
-        "Federation scan of '{source_id}' complete: {album_count} albums, {track_count} tracks merged"
-    );
-
+    if cancel.load(Ordering::Relaxed) {
+        return failure("cancelled".to_string());
+    }
+    if let Err(error) = transaction.commit() {
+        return failure(format!("commit federation refresh: {error}"));
+    }
     FederationScanResult {
         source_id: source_id.to_string(),
         albums: album_count,
@@ -282,5 +287,233 @@ mod tests {
         assert_eq!(library.len(), 1);
         assert_eq!(library[0].title, "The Wall");
         assert_eq!(library[0].tracks.len(), 1);
+    }
+    #[test]
+    fn cancellation_during_refresh_preserves_persisted_snapshot() {
+        use std::sync::Arc;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("music.sqlite");
+        let db = MusicDatabase::open_for_testing(&path).unwrap();
+        let source = source();
+        db.save_federation_source(&source).unwrap();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let old = album(&["old-a", "old-b"]);
+        assert!(
+            merge_albums_into_db(&db, &source.source_id, &[old], &cancel, None)
+                .error
+                .is_none()
+        );
+        let mut next = album(&["new-b"]);
+        next.external_id = "album-2".to_string();
+        next.title = "Another Album".to_string();
+        let flag = Arc::clone(&cancel);
+        let progress: ScanProgressFn = Box::new(move |_, _| flag.store(true, Ordering::Relaxed));
+        let result = merge_albums_into_db(
+            &db,
+            &source.source_id,
+            &[album(&["new-a"]), next],
+            &cancel,
+            Some(&progress),
+        );
+        assert_eq!(result.error.as_deref(), Some("cancelled"));
+        drop(db);
+        let reopened = MusicDatabase::open_for_testing(&path).unwrap();
+        let library = reopened.load_library().unwrap();
+        assert_eq!(library.len(), 1);
+        assert_eq!(library[0].tracks.len(), 2);
+    }
+
+    #[test]
+    fn deleting_source_removes_only_its_exclusive_tracks_and_readding_resyncs() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("music.sqlite");
+        let db = MusicDatabase::open_for_testing(&path).unwrap();
+        let first = source();
+        let mut second = source();
+        second.source_id = "peer:other".into();
+        db.save_federation_source(&first).unwrap();
+        db.save_federation_source(&second).unwrap();
+        let cancel = AtomicBool::new(false);
+        assert!(
+            merge_albums_into_db(&db, &first.source_id, &[album(&["a", "b"])], &cancel, None)
+                .error
+                .is_none()
+        );
+        let mut other_album = album(&["c"]);
+        other_album.external_id = "other-album".into();
+        other_album.title = "Other Album".into();
+        assert!(
+            merge_albums_into_db(&db, &second.source_id, &[other_album], &cancel, None)
+                .error
+                .is_none()
+        );
+        assert!(db.delete_federation_source(&first.source_id).unwrap());
+        drop(db);
+        let reopened = MusicDatabase::open_for_testing(&path).unwrap();
+        let library = reopened.load_library().unwrap();
+        assert_eq!(library.len(), 1, "{library:?}");
+        assert_eq!(library[0].title, "Other Album");
+        reopened.save_federation_source(&first).unwrap();
+        assert!(
+            merge_albums_into_db(&reopened, &first.source_id, &[album(&["a"])], &cancel, None)
+                .error
+                .is_none()
+        );
+        assert_eq!(reopened.load_library().unwrap().len(), 2);
+    }
+    #[test]
+    fn local_scan_preserves_remote_tracks_through_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().join("music");
+        std::fs::create_dir(&music).unwrap();
+        let wav_path = music.join("local.wav");
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 44_100,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut writer = hound::WavWriter::create(&wav_path, spec).unwrap();
+        for _ in 0..128 {
+            writer.write_sample(0_i16).unwrap();
+        }
+        writer.finalize().unwrap();
+        let db_path = dir.path().join("music.sqlite");
+        let mut library =
+            crate::library::MusicLibrary::with_custom_database_for_testing(&db_path).unwrap();
+        library.add_directory(music).unwrap();
+        library.scan_incremental(false).unwrap();
+        let db = library.get_database().unwrap();
+        let source = source();
+        db.save_federation_source(&source).unwrap();
+        assert!(
+            merge_albums_into_db(
+                db,
+                &source.source_id,
+                &[album(&["remote"])],
+                &AtomicBool::new(false),
+                None
+            )
+            .error
+            .is_none()
+        );
+        assert_eq!(
+            db.load_library()
+                .unwrap()
+                .iter()
+                .map(|a| a.tracks.len())
+                .sum::<usize>(),
+            2
+        );
+        library.scan_incremental(false).unwrap();
+        library
+            .get_database_mut()
+            .unwrap()
+            .clean_missing_files()
+            .unwrap();
+        drop(library);
+        let db = MusicDatabase::open_for_testing(&db_path).unwrap();
+        let loaded = db.load_library().unwrap();
+        assert_eq!(
+            loaded.iter().map(|a| a.tracks.len()).sum::<usize>(),
+            2,
+            "{loaded:?}"
+        );
+        assert!(
+            loaded
+                .iter()
+                .flat_map(|a| &a.tracks)
+                .any(|t| t.path == wav_path)
+        );
+        assert!(loaded.iter().any(|a| a.title == "Remote Album"));
+    }
+    #[test]
+    fn failed_track_write_rolls_back_full_refresh() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("music.sqlite");
+        let db = MusicDatabase::open_for_testing(&path).unwrap();
+        let source = source();
+        db.save_federation_source(&source).unwrap();
+        let cancel = AtomicBool::new(false);
+        assert!(
+            merge_albums_into_db(
+                &db,
+                &source.source_id,
+                &[album(&["old-a", "old-b"])],
+                &cancel,
+                None
+            )
+            .error
+            .is_none()
+        );
+        db.conn.execute_batch("CREATE TRIGGER fail_track_insert BEFORE INSERT ON track_sources BEGIN SELECT RAISE(ABORT, 'injected write failure'); END;").unwrap();
+        let result =
+            merge_albums_into_db(&db, &source.source_id, &[album(&["new"])], &cancel, None);
+        assert!(
+            result
+                .error
+                .as_deref()
+                .is_some_and(|e| e.contains("injected write failure")),
+            "{result:?}"
+        );
+        drop(db);
+        let reopened = MusicDatabase::open_for_testing(&path).unwrap();
+        let library = reopened.load_library().unwrap();
+        assert_eq!(library.len(), 1);
+        assert_eq!(library[0].tracks.len(), 2);
+    }
+    #[test]
+    fn federation_refresh_rejects_local_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = MusicDatabase::open_for_testing(dir.path().join("music.sqlite")).unwrap();
+        let result = merge_albums_into_db(&db, "local", &[], &AtomicBool::new(false), None);
+        assert!(
+            result
+                .error
+                .as_deref()
+                .is_some_and(|error| error.contains("owned by MusicLibrary"))
+        );
+    }
+    #[test]
+    fn deleting_one_source_preserves_shared_track_and_other_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("music.sqlite");
+        let db = MusicDatabase::open_for_testing(&path).unwrap();
+        let first = source();
+        let mut second = source();
+        second.source_id = "peer:other".into();
+        db.save_federation_source(&first).unwrap();
+        db.save_federation_source(&second).unwrap();
+        let cancel = AtomicBool::new(false);
+        for source in [&first, &second] {
+            assert!(
+                merge_albums_into_db(&db, &source.source_id, &[album(&["shared"])], &cancel, None)
+                    .error
+                    .is_none()
+            );
+        }
+        db.delete_federation_source(&first.source_id).unwrap();
+        drop(db);
+        let reopened = MusicDatabase::open_for_testing(&path).unwrap();
+        let library = reopened.load_library().unwrap();
+        assert_eq!(library.len(), 1);
+        assert_eq!(library[0].tracks.len(), 1);
+        assert!(library[0].tracks[0].source.is_some());
+        reopened
+            .delete_federation_source(&second.source_id)
+            .unwrap();
+        assert!(reopened.load_library().unwrap().is_empty());
+    }
+    #[test]
+    fn removed_source_cannot_commit_an_empty_refresh() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = MusicDatabase::open_for_testing(dir.path().join("music.sqlite")).unwrap();
+        let result = merge_albums_into_db(&db, "peer:removed", &[], &AtomicBool::new(false), None);
+        assert!(
+            result
+                .error
+                .as_deref()
+                .is_some_and(|error| error.contains("source not found"))
+        );
     }
 }

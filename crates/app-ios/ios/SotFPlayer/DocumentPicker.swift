@@ -26,6 +26,7 @@ class DocumentPicker: NSObject, UIDocumentPickerDelegate {
             UTType("public.flac") ?? .audio,
             UTType("org.xiph.ogg-vorbis") ?? .audio,
             UTType("com.microsoft.waveform-audio") ?? .audio,
+            UTType("org.aomedia.iamf") ?? .audio,
             .folder
         ]
 
@@ -33,8 +34,11 @@ class DocumentPicker: NSObject, UIDocumentPickerDelegate {
         picker.delegate = self
         picker.allowsMultipleSelection = true
 
-        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let rootVC = windowScene.windows.first?.rootViewController else {
+        guard let windowScene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }),
+              let rootVC = windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController,
+              rootVC.presentedViewController == nil else {
             NSLog("[DocumentPicker] No root view controller to present from")
             return
         }
@@ -44,24 +48,32 @@ class DocumentPicker: NSObject, UIDocumentPickerDelegate {
 
     // MARK: - UIDocumentPickerDelegate
 
+    /// Move a picker-owned copy into the library, reusing identical imports.
+    static func importItem(at source: URL, into directory: URL) throws -> URL {
+        let files = FileManager.default
+        let name = source.lastPathComponent
+        let stem = source.deletingPathExtension().lastPathComponent
+        let suffix = source.pathExtension.isEmpty ? "" : "." + source.pathExtension
+        var destination = directory.appendingPathComponent(name)
+        var copyNumber = 2
+        while files.fileExists(atPath: destination.path) {
+            if files.contentsEqual(atPath: source.path, andPath: destination.path) {
+                return destination
+            }
+            destination = directory.appendingPathComponent("\(stem) (\(copyNumber))\(suffix)")
+            copyNumber += 1
+        }
+        try files.moveItem(at: source, to: destination)
+        return destination
+    }
+
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         let musicDir = DocumentPicker.musicDirectory
         var importedPaths: [String] = []
 
         for url in urls {
-            let destination = musicDir.appendingPathComponent(url.lastPathComponent)
-
-            // Skip if file already exists at destination
-            if FileManager.default.fileExists(atPath: destination.path) {
-                NSLog("[DocumentPicker] File already exists, skipping: \(url.lastPathComponent)")
-                importedPaths.append(destination.path)
-                continue
-            }
-
             do {
-                // asCopy: true means the file is already copied to a temp location.
-                // Move it to our Music directory.
-                try FileManager.default.moveItem(at: url, to: destination)
+                let destination = try DocumentPicker.importItem(at: url, into: musicDir)
                 importedPaths.append(destination.path)
                 NSLog("[DocumentPicker] Imported: \(destination.lastPathComponent)")
             } catch {

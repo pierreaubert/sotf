@@ -31,7 +31,44 @@ use std::rc::Rc;
 impl PlayerView {
     /// Load a custom target curve from a JSON file
     pub(super) fn load_custom_target_curve(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            let state = self.state.clone();
+            cx.spawn(async move |_, cx| {
+                let result = match crate::android_files::choose_resource().await {
+                    Ok(Some(path)) => std::fs::read_to_string(path)
+                        .map_err(|error| error.to_string())
+                        .and_then(|json| {
+                            serde_json::from_str::<CustomTargetCurve>(&json)
+                                .map_err(|error| error.to_string())
+                        })
+                        .map(Some),
+                    Ok(None) => Ok(None),
+                    Err(error) => Err(error),
+                };
+                state.update(cx, |state, cx| {
+                    match result {
+                        Ok(Some(curve)) => {
+                            state
+                                .app
+                                .measurement_state
+                                .room_eq_state
+                                .custom_target_curve = curve
+                        }
+                        Ok(None) => {}
+                        Err(error) => {
+                            state.app.ui_state.toast_message =
+                                Some(crate::app::ToastMessage::error(format!(
+                                    "Could not load target curve: {error}"
+                                )))
+                        }
+                    }
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let state_entity = self.state.clone();
             cx.spawn(async move |_, cx| {
@@ -71,7 +108,56 @@ impl PlayerView {
 
     /// Save the current custom target curve to a JSON file
     pub(super) fn save_custom_target_curve(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            let curve = self
+                .state
+                .read(cx)
+                .app
+                .measurement_state
+                .room_eq_state
+                .custom_target_curve
+                .clone();
+            let state = self.state.clone();
+            cx.spawn(async move |_, cx| {
+                let result = match crate::android_files::choose_export("target_curve.json").await {
+                    Ok(Some(path)) => {
+                        let write = serde_json::to_vec_pretty(&curve)
+                            .map_err(|error| error.to_string())
+                            .and_then(|json| {
+                                std::fs::write(path, json).map_err(|error| error.to_string())
+                            });
+                        match write {
+                            Ok(()) => crate::android_files::publish_export().await.map(|()| true),
+                            Err(error) => {
+                                let _ = crate::android_files::cancel_export();
+                                Err(error)
+                            }
+                        }
+                    }
+                    Ok(None) => Ok(false),
+                    Err(error) => Err(error),
+                };
+                state.update(cx, |state, cx| {
+                    match result {
+                        Ok(true) => {
+                            state.app.ui_state.toast_message =
+                                Some(crate::app::ToastMessage::success("Target curve saved"))
+                        }
+                        Ok(false) => {}
+                        Err(error) => {
+                            state.app.ui_state.toast_message =
+                                Some(crate::app::ToastMessage::error(format!(
+                                    "Could not save target curve: {error}"
+                                )))
+                        }
+                    }
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let state = self.state.read(cx);
             let curve = state

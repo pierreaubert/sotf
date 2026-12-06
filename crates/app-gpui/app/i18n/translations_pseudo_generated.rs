@@ -3,7 +3,7 @@
 
 #[rustfmt::skip]
 mod pseudo_generated {
-use super::{MultiCaptureTranslations, pseudo_static, RoomEqEasyTranslations, Language, HeadphoneEasyTranslations, HeadphoneEqTranslations, HeadphoneEqDeliveryDescriptions, StreamsTranslations, PlaylistTranslations, PluginRackTranslations, TutorialTranslations, ENGLISH_TUTORIAL_SCREENS, MetadataEditorTranslations, MetadataFieldTranslations, FileDialogTranslations, WorkflowTranslations, WizardNavigationTranslations, RoomEqWorkflowTranslations, EqDiscoveryTranslations, RecordingWorkflowTranslations, RecordingRepeatTranslations, ContextMenuTranslations, DialogTranslations, DialogAboutTranslations, ServerSettingsTranslations, PhoneTranslations, PhoneToolTranslations, PhoneLibraryTranslations, RoomEqReportTranslations, RoomEqChartTranslations, RoomEqOverviewTranslations, LevelMeterTranslations, EqViewTranslations, EqBandActionTranslations, AppearanceTranslations, SpeakerGraphTranslations, HeadphoneGraphTranslations, KeybindingTranslations, SidebarTranslations, FooterTranslations, AudioDeviceTranslations, RecordingTranslations, FederationTranslations, ABCompareTranslations, SpectrumTranslations, CastTranslations, PlaybackApplyTranslations, PluginCommonTranslations, SpatialPluginTranslations, UpmixerSummaryTranslations, MultibandPresetTranslations, ExternalPluginSettingsTranslations, ExternalPluginWorkerTranslations, LibraryFolderTranslations, SettingsSurfaceTranslations, PluginGraphNodeTranslations, PluginGraphTranslations, AutoEqSectionTranslations, AutoEqBlockTranslations, AutoEqParameterTranslations, AutoEqFormTranslations, Translations, ListeningTestTranslations, EqTrainingTranslations, EqTrainingComparisonTranslations, EqTrainingLearningTranslations, ListeningTestSetupTranslations, ListeningTestLevelTranslations, ListeningTestTrialTranslations, ListeningTestStatusTranslations};
+use super::*;
 
 impl MultiCaptureTranslations {
     pub(super) fn pseudo() -> Self {
@@ -362,7 +362,7 @@ impl RecordingWorkflowTranslations {
                 language: Language::Pseudo,
                 sweep_frequency_range_only: pseudo_static("Frequency-range configuration is available only for sweep signals."),
                 no_channels_configured: pseudo_static("No channels configured. Go back and configure your devices."),
-                spl_calibration_instructions: pseudo_static("Play a 1 kHz reference tone, read the dB SPL shown by your handheld meter at the listening position, and enter it below. GD-Opt v2 uses this offset to target sweep levels deterministically without driving the subwoofer into phase-contaminating harmonic distortion."),
+                spl_calibration_instructions: pseudo_static("Play a 1 kHz reference tone, read the dB SPL shown by your handheld meter at the listening position, and enter it below. This offset is used to target sweep levels deterministically without driving the subwoofer into phase-contaminating harmonic distortion."),
                 timestamped_subdirectory: pseudo_static("A timestamped subdirectory is created for each recording session."),
                 bass_precision_description: pseudo_static("Increase bass precision to improve group-delay accuracy below 100 Hz. Higher settings require longer recordings."),
                 bass_anchor_description: pseudo_static("Plays a low-frequency tone burst per channel so GD-Opt v2 can anchor the first bass bin of the sweep-derived phase. This step is optional; use Next if the system cannot play the selected bass frequency."),
@@ -578,6 +578,7 @@ impl PhoneToolTranslations {
 impl PhoneLibraryTranslations {
     pub(super) fn pseudo() -> Self {
         Self {
+                import_music: pseudo_static("Import Music"),
                 year: pseudo_static("Year"),
                 genre: pseudo_static("Genre"),
                 artist: pseudo_static("Artist"),
@@ -1342,7 +1343,6 @@ impl AutoEqFormTranslations {
 }
 
 impl Translations {
-    #[expect(clippy::too_many_lines, reason = "Keep the complete translation table together for each language") ]
     pub(super) fn pseudo() -> Self {
         Self {
             autoeq_form: AutoEqFormTranslations::for_language(Language::Pseudo),

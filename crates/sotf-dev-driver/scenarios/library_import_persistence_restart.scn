@@ -1,0 +1,14 @@
+# Run with scripts/library_persistence.py after its clean restart.
+sleep 2s
+wait_idle 2s
+focus library
+resize 1200 850
+wait_until library.album_count > 0 timeout=10s
+click library.tab.search
+click library.search_input
+assert library.search_query == ""
+wait_idle 1s
+type "QA Needle Album"
+wait_until library.search_query == "QA Needle Album" timeout=5s
+assert library.filtered_album_count == 1
+screenshot library-after-restart

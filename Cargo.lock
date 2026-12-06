@@ -33,7 +33,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f3da8f27636015191b2264ee1df681503170a632cafd832fdc1edfdd4e3a2fd3"
 dependencies = [
  "accesskit",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
@@ -44,7 +44,7 @@ checksum = "123828ceeec755b05255e3976cb0852993202de98a0626c97dd8d34246991f84"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "objc2 0.5.3",
  "objc2-app-kit 0.2.2",
  "objc2-foundation 0.2.2",
@@ -113,13 +113,15 @@ dependencies = [
 
 [[package]]
 name = "ahash"
-version = "0.8.12"
+version = "0.8.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a15f179cd60c4584b8a8c596927aadc462e27f2ca70c04e0071964a73ba7a75"
+checksum = "df3ca8d1551af9c10613a1d38022524dc2ea76206f87b36e9d273bbe8e3e8d05"
 dependencies = [
  "cfg-if",
  "const-random",
+ "getrandom 0.4.3",
  "once_cell",
+ "serde",
  "version_check",
  "zerocopy",
 ]
@@ -162,9 +164,9 @@ dependencies = [
 
 [[package]]
 name = "allocator-api2"
-version = "0.2.21"
+version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
+checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "alsa"
@@ -241,9 +243,9 @@ dependencies = [
 
 [[package]]
 name = "android_system_properties"
-version = "0.1.6"
+version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae221649c9976a6f6c56ae1facf410f3ddb33cc661c4b7b61020a912d4237fbc"
+checksum = "204ddd8b860c1ff4b89d3cef1d23180caa4d0c34d34c9c2b009bc441ffb94d0f"
 dependencies = [
  "libc",
 ]
@@ -266,9 +268,9 @@ dependencies = [
 
 [[package]]
 name = "anstream"
-version = "1.0.0"
+version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "824a212faf96e9acacdbd09febd34438f8f711fb84e09a8916013cd7815ca28d"
+checksum = "85c097ce94629611e0a15ef1078a2fe2ce3b4a0f4b44708e85eeb09dd5f188eb"
 dependencies = [
  "anstyle",
  "anstyle-parse",
@@ -281,44 +283,44 @@ dependencies = [
 
 [[package]]
 name = "anstyle"
-version = "1.0.14"
+version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "940b3a0ca603d1eade50a4846a2afffd5ef57a9feac2c0e2ec2e14f9ead76000"
+checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
 name = "anstyle-parse"
-version = "1.0.0"
+version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52ce7f38b242319f7cabaa6813055467063ecdc9d355bbb4ce0c68908cd8130e"
+checksum = "a0571a23d2188b4aae7adc1df454cc81d6232cf37674fa717ac119f6c74d0dc1"
 dependencies = [
  "utf8parse",
 ]
 
 [[package]]
 name = "anstyle-query"
-version = "1.1.5"
+version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
+checksum = "76a5cf9d05ffa9c878c447b33b069605e890ebcd36d2761f86367873c2ecaa7f"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "anstyle-wincon"
-version = "3.0.11"
+version = "3.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
+checksum = "2c2d00c1b2d84cef823d89d4da02ad8ff1e76c969e029da990b40f16dc834221"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "anyhow"
-version = "1.0.104"
+version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
+checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "anymap3"
@@ -364,6 +366,7 @@ dependencies = [
  "sotf-rubato",
  "sotf-test",
  "sotf-testkit",
+ "sotf-tls",
  "symphonia",
  "symphonia-bundle-flac",
  "symphonia-bundle-mp3",
@@ -378,8 +381,9 @@ dependencies = [
  "symphonia-metadata",
  "tempfile",
  "tokio",
+ "tokio-rustls 0.26.6",
  "walkdir",
- "which 8.0.6",
+ "which 8.0.7",
 ]
 
 [[package]]
@@ -440,9 +444,9 @@ checksum = "76a2e8124351fda1ef8aaaa3bbd7ebbcb486bbcd4225aca0aa0d84bb2db8fecb"
 
 [[package]]
 name = "arrayvec"
-version = "0.7.8"
+version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
+checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
 name = "as-raw-xcb-connection"
@@ -465,7 +469,7 @@ version = "0.38.0+1.3.281"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0bb44936d800fea8f016d7f2311c6a4f97aebd5dc86f09906139ec848cf3a46f"
 dependencies = [
- "libloading 0.8.9",
+ "libloading",
 ]
 
 [[package]]
@@ -566,9 +570,9 @@ dependencies = [
 
 [[package]]
 name = "async-compression"
-version = "0.4.52"
+version = "0.4.54"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ad47a740fb906fffdd891e8b6d5fde2511600f7bfaebd68939fa08a14999459"
+checksum = "0c31224bd2c09447484a1143f2fc1d871eb405789859c8e5470a3e7f95f40a18"
 dependencies = [
  "compression-codecs",
  "compression-core",
@@ -592,9 +596,9 @@ dependencies = [
 
 [[package]]
 name = "async-fs"
-version = "2.2.0"
+version = "2.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8034a681df4aed8b8edbd7fbe472401ecf009251c8b40556b304567052e294c5"
+checksum = "2f319ad0f5af5f8636ef319f7402fabb05ebb7aedcefe74dc62364280c24a7a6"
 dependencies = [
  "async-lock",
  "blocking",
@@ -643,9 +647,9 @@ dependencies = [
 
 [[package]]
 name = "async-process"
-version = "2.5.0"
+version = "2.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc50921ec0055cdd8a16de48773bfeec5c972598674347252c0399676be7da75"
+checksum = "9d70bec07044e0c42fcd4189783da1f378c3664e63145570fe43599b76a7dfba"
 dependencies = [
  "async-channel",
  "async-io",
@@ -672,9 +676,9 @@ dependencies = [
 
 [[package]]
 name = "async-signal"
-version = "0.2.14"
+version = "0.2.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52b5aaafa020cf5053a01f2a60e8ff5dccf550f0f77ec54a4e47285ac2bab485"
+checksum = "779776577c3b472c39320a898d999b19e3d31f416bfb5818df71c2f50dc5b17b"
 dependencies = [
  "async-io",
  "async-lock",
@@ -685,14 +689,14 @@ dependencies = [
  "rustix 1.1.6",
  "signal-hook-registry",
  "slab",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "async-task"
-version = "4.7.1"
+version = "4.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b75356056920673b02621b35afd0f7dda9306d03c79a30f5c56c44cf256e3de"
+checksum = "ba73fde82d895a41b0f864a3657264424d9804474e343edc5ca2a4a804218736"
 
 [[package]]
 name = "async-trait"
@@ -829,13 +833,15 @@ name = "autoeq-artifacts"
 version = "0.5.2"
 dependencies = [
  "autoeq-core",
- "sha2 0.11.1",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
  "tempfile",
 ]
 
 [[package]]
 name = "autoeq-core"
-version = "0.5.14"
+version = "0.5.15"
 dependencies = [
  "libm",
  "log",
@@ -846,7 +852,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
 ]
 
@@ -864,7 +870,7 @@ dependencies = [
 
 [[package]]
 name = "autoeq-measurements"
-version = "0.5.6"
+version = "0.5.7"
 dependencies = [
  "async-trait",
  "autoeq-core",
@@ -876,7 +882,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "strsim",
  "thiserror 2.0.21",
  "tokio",
@@ -885,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "autoeq-objective"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "autoeq-core",
  "autoeq-measurements",
@@ -898,12 +904,12 @@ dependencies = [
  "rayon",
  "schemars",
  "serde",
- "sha2 0.11.1",
+ "sha2 0.11.3",
 ]
 
 [[package]]
 name = "autoeq-optim"
-version = "0.5.67"
+version = "0.5.68"
 dependencies = [
  "autoeq-core",
  "autoeq-measurements",
@@ -912,7 +918,7 @@ dependencies = [
  "log",
  "math-dsp",
  "math-iir-fir",
- "math-optimisation 0.5.16",
+ "math-optimisation 0.6.0",
  "ndarray",
  "num-complex",
  "num_cpus",
@@ -921,7 +927,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sotf-metaheuristics-nature",
 ]
 
@@ -940,7 +946,7 @@ version = "0.5.0"
 dependencies = [
  "autoeq-report-wasm",
  "console_error_panic_hook",
- "gpui-ui-kit",
+ "gpui-ui-kit 0.11.1",
  "js-sys",
  "serde",
  "serde_json",
@@ -963,19 +969,19 @@ dependencies = [
  "roomeq-workflow",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tempfile",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "autoeq-report-wasm"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "autoeq-core",
  "base64 0.23.1",
  "csv",
- "gpui-d3rs",
+ "gpui-d3rs 0.11.3 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
  "rustfft",
  "serde",
  "serde_json",
@@ -983,7 +989,7 @@ dependencies = [
 
 [[package]]
 name = "autoeq-workflow"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "autoeq-core",
  "autoeq-measurements",
@@ -996,7 +1002,7 @@ dependencies = [
  "num_cpus",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tempfile",
  "urlencoding",
 ]
@@ -1379,9 +1385,9 @@ dependencies = [
 
 [[package]]
 name = "bstr"
-version = "1.13.1"
+version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6bb31b46c14244e20ee9984b11bf5c992b91fb6939fea616e3512c8baecdbe5f"
+checksum = "a680398c10c7bc0488067c4612226ea905a85f607134b69f3068d505d58c4214"
 dependencies = [
  "memchr",
  "regex-automata",
@@ -1428,9 +1434,9 @@ dependencies = [
 
 [[package]]
 name = "byteorder"
-version = "1.5.0"
+version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
+checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "byteorder-lite"
@@ -1440,9 +1446,9 @@ checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
 
 [[package]]
 name = "bytes"
-version = "1.12.1"
+version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
+checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "cairo-rs"
@@ -1537,9 +1543,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.11.2"
+version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33ef9e3e8154a45c7a95cff4c1299702106ad94062d7bb85fdc5d3a5afd91d45"
+checksum = "53b4e5299ae8fd0d9e848f3efafd5b4feed729b8c731df9d62375cb1efdc3f4e"
 dependencies = [
  "find-msvc-tools",
  "jobserver",
@@ -1671,14 +1677,14 @@ checksum = "157a8ba7b480713b56f4c09fd13fc3e0a22a5dfab8097ba61cbc5feef950788a"
 dependencies = [
  "glob",
  "libc",
- "libloading 0.8.9",
+ "libloading",
 ]
 
 [[package]]
 name = "clap"
-version = "4.6.8"
+version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac230478587d0269d8d6998b82ae69ea51509d55df66d9e92edd1f986904cd4a"
+checksum = "50066ca966813ca8957ee15361752f19424a8ff620dbe9c8993d9f99d99b04b3"
 dependencies = [
  "clap_builder",
  "clap_derive",
@@ -1686,9 +1692,9 @@ dependencies = [
 
 [[package]]
 name = "clap_builder"
-version = "4.6.7"
+version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec0797fb7aeb1406c84efac526901f7ec3ead2124f946b494e72879d4b54704d"
+checksum = "a0ed97c96ef4efb3cc84e09fa388df4463e7cc3224ec38d7b1d9e45749333590"
 dependencies = [
  "anstream",
  "anstyle",
@@ -1698,9 +1704,9 @@ dependencies = [
 
 [[package]]
 name = "clap_derive"
-version = "4.6.8"
+version = "4.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "895c9d8d2ac2dd8b8a29f3724a14e72aaaa6debcf8c38c82f97305c6a172767a"
+checksum = "b4c174f11f949b9ca8c60580925e282b9cbd5454750e506f08648b2038080cd7"
 dependencies = [
  "heck 0.5.0",
  "proc-macro2",
@@ -1816,9 +1822,9 @@ checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
 
 [[package]]
 name = "colorchoice"
-version = "1.0.5"
+version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
+checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 
 [[package]]
 name = "combine"
@@ -1856,9 +1862,9 @@ dependencies = [
 
 [[package]]
 name = "compression-codecs"
-version = "0.4.47"
+version = "0.4.49"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "84f840cff84d10085260e460023934d0af699e71212b09b2a41452e8bd9cda43"
+checksum = "f938fc0d88fbe2c8d6f0e1ba96ba1165d89ff698e98468cd019d92cff2ecd367"
 dependencies = [
  "compression-core",
  "deflate64",
@@ -1882,13 +1888,13 @@ dependencies = [
 
 [[package]]
 name = "console"
-version = "0.16.6"
+version = "0.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e96a4956774c13c126a8b5af4daa79384f4d826534c95a02d76afb39e2ab64e3"
+checksum = "c6d7d7104419e9f286686dbf55e39bcd6671b36c3e3d65eab354be7941b0d03e"
 dependencies = [
  "encode_unicode",
  "libc",
- "windows-sys 0.61.2",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -1915,29 +1921,28 @@ checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
 name = "const-random"
-version = "0.1.18"
+version = "0.1.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87e00182fe74b066627d63b85fd550ac2998d4b0bd86bfed477a0ae4c7c71359"
+checksum = "d38d4bb3e79c716fd0330d8da84171b0135e59e01076e99f22b75a64c56e952c"
 dependencies = [
  "const-random-macro",
 ]
 
 [[package]]
 name = "const-random-macro"
-version = "0.1.16"
+version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9d839f2a20b0aee515dc581a6172f2321f96cab76c1a38a4c584a194955390e"
+checksum = "d66bb491e9fc48cb3fed9d57df886880a751d540d645ebc86b6d9d35b8fa8457"
 dependencies = [
- "getrandom 0.2.17",
- "once_cell",
+ "getrandom 0.4.3",
  "tiny-keccak",
 ]
 
 [[package]]
 name = "constant_time_eq"
-version = "0.6.1"
+version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9eb6feb175df65d0a3ccd3e73484e940d0ac664e8034f0519fd49a93db3071d9"
+checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
 dependencies = [
  "rustversion",
 ]
@@ -1971,9 +1976,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.18.2"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a373e3602691c3cdea496d2f0ee5935151e6168fe87739483c463db1b2f2f87"
+checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
 dependencies = [
  "time",
  "version_check",
@@ -2192,9 +2197,9 @@ dependencies = [
 
 [[package]]
 name = "crc32fast"
-version = "1.5.5"
+version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b929dd2a135771f40afabd1073f85eed59c800b7c61901e5c254270497dad64"
+checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
 dependencies = [
  "cfg-if",
 ]
@@ -2425,12 +2430,12 @@ dependencies = [
 
 [[package]]
 name = "ctrlc"
-version = "3.5.2"
+version = "3.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0b1fab2ae45819af2d0731d60f2afe17227ebb1a1538a236da84c93e9a60162"
+checksum = "9e3856ec917bc75acd6f710368fe26b352b5d274c20642d2c0a3ee620e27f818"
 dependencies = [
  "dispatch2",
- "nix 0.31.4",
+ "nix 0.32.0",
  "windows-sys 0.61.2",
 ]
 
@@ -2736,7 +2741,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -2774,7 +2779,7 @@ version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ab8ecd87370524b461f8557c119c405552c396ed91fc0a8eec68679eab26f94a"
 dependencies = [
- "libloading 0.8.9",
+ "libloading",
 ]
 
 [[package]]
@@ -2798,9 +2803,9 @@ dependencies = [
 
 [[package]]
 name = "dom_query"
-version = "0.29.0"
+version = "0.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "498c698ac51127148a3984450e51fca7f01805a91d7a1f7a24af0a5f761e3385"
+checksum = "b35b4f772a1a8b88e5545a67c2d3a62a93d4edccc5a68f2145fe52e39c96d275"
 dependencies = [
  "bit-set 0.11.1",
  "cssparser",
@@ -2850,7 +2855,7 @@ dependencies = [
  "memmap2",
  "rand 0.10.4",
  "rustix 1.1.6",
- "sha2 0.11.1",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2913,7 +2918,7 @@ dependencies = [
  "cc",
  "memchr",
  "rustc_version",
- "toml 1.2.1+spec-1.1.0",
+ "toml 1.2.3+spec-1.1.0",
  "vswhom",
  "winreg",
 ]
@@ -2988,9 +2993,9 @@ dependencies = [
 
 [[package]]
 name = "env_filter"
-version = "2.0.0"
+version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "900d271a03799a1ee8d1ca9b19893b48ca674a9284fefcfb85f05e74ed314217"
+checksum = "288efae2d67fb0418d01f837feb55c7a9cdc4c5db38d3dee91324a1c7ec6fd31"
 dependencies = [
  "log",
  "regex",
@@ -2998,13 +3003,13 @@ dependencies = [
 
 [[package]]
 name = "env_logger"
-version = "0.11.11"
+version = "0.11.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de671bd27a75a797dc9ae289ba1e77276e75e2026408aab65185384e2d5cd3f6"
+checksum = "82bdfc6e01c305a3ea46ed815b06ac0b379d7c5eac588fa4464048d731c4dcdf"
 dependencies = [
  "anstream",
  "anstyle",
- "env_filter 2.0.0",
+ "env_filter 2.1.0",
  "jiff",
  "log",
 ]
@@ -3058,9 +3063,9 @@ dependencies = [
 
 [[package]]
 name = "etagere"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7ecb5c40d5683a270e077688f53a99eac51c1cb1ae5ba63b55590370cb3536bf"
+checksum = "482e9b9608874cd691324c61fcc7cc796cf3f7d309b4a6ba4291e240e158fc6f"
 dependencies = [
  "euclid",
 ]
@@ -3198,9 +3203,9 @@ dependencies = [
 
 [[package]]
 name = "find-msvc-tools"
-version = "0.1.15"
+version = "0.1.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
+checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
 
 [[package]]
 name = "finl_unicode"
@@ -3296,11 +3301,11 @@ dependencies = [
 
 [[package]]
 name = "fontconfig-parser"
-version = "0.5.8"
+version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbc773e24e02d4ddd8395fd30dc147524273a83e54e0f312d986ea30de5f5646"
+checksum = "371ed091fc542446597d799cc6fe2839f763edd49b89208b4cad2973674452dd"
 dependencies = [
- "roxmltree 0.20.0",
+ "roxmltree",
 ]
 
 [[package]]
@@ -3332,7 +3337,7 @@ version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbf1df16263783918b7da396077521f92b729ef7c429444dfcf03581f1448b77"
 dependencies = [
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "linebender_resource_handle",
  "memmap2",
  "parlance",
@@ -3384,9 +3389,9 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "form_urlencoded"
-version = "1.2.2"
+version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
 ]
@@ -3488,9 +3493,9 @@ checksum = "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed"
 
 [[package]]
 name = "futures-lite"
-version = "2.6.1"
+version = "2.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f78e10609fe0e0b3f4157ffab1876319b5b0db102a2c60dc4626306dc46b44ad"
+checksum = "28aadd44bf60a243dd4f49b467a5ff30fee9e4dbaed326795d433ffa8a561730"
 dependencies = [
  "fastrand",
  "futures-core",
@@ -3810,7 +3815,7 @@ checksum = "9f1218dedd5348c1b166ec3b8b3cbca49d2f527bd43b3fa072ea5123c523ed3f"
 dependencies = [
  "bytemuck",
  "foldhash 0.2.0",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "log",
  "peniko",
  "png",
@@ -3827,9 +3832,9 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "globset"
-version = "0.4.21"
+version = "0.4.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f98b0d85522dc0a824cfebbc9594ff4a9b289c568bea0370319dfbdf20ccdd2d"
+checksum = "71217a07f20b48b4938c14203b77b610f8a7fa6762c3f75394a10c5f31e5aee0"
 dependencies = [
  "aho-corasick",
  "bstr",
@@ -3933,7 +3938,7 @@ dependencies = [
  "android_logger",
  "anyhow",
  "futures",
- "gpui-foreign-parent",
+ "gpui-foreign-parent 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
  "jni 0.22.4",
  "jni-sys 0.3.1",
  "libc",
@@ -3943,7 +3948,35 @@ dependencies = [
  "ndk-sys",
  "parking_lot 0.13.0",
  "raw-window-handle",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
+ "serde_json",
+ "smallvec",
+ "sotf-gpui-toolkit-gpui",
+ "sotf-gpui-toolkit-gpui-wgpu",
+ "uuid",
+]
+
+[[package]]
+name = "gpui-android"
+version = "0.11.1"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "accesskit",
+ "android-activity",
+ "android_logger",
+ "anyhow",
+ "futures",
+ "gpui-foreign-parent 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "jni 0.22.4",
+ "jni-sys 0.3.1",
+ "libc",
+ "log",
+ "ndk",
+ "ndk-context",
+ "ndk-sys",
+ "parking_lot 0.13.0",
+ "raw-window-handle",
+ "rustc-hash 2.1.4",
  "serde_json",
  "smallvec",
  "sotf-gpui-toolkit-gpui",
@@ -3956,9 +3989,9 @@ name = "gpui-audio-kit"
 version = "0.11.0"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 dependencies = [
- "gpui-d3rs",
- "gpui-design",
- "gpui-ui-kit",
+ "gpui-d3rs 0.11.3 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-ui-kit 0.11.1",
  "sotf-gpui-toolkit-gpui",
  "web-time",
 ]
@@ -3968,7 +4001,16 @@ name = "gpui-builder"
 version = "0.11.1"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 dependencies = [
- "gpui-pretext",
+ "gpui-pretext 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "serde",
+]
+
+[[package]]
+name = "gpui-builder"
+version = "0.11.1"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "gpui-pretext 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
  "serde",
 ]
 
@@ -3982,8 +4024,44 @@ dependencies = [
  "fontdue",
  "fontique",
  "glam",
- "gpui-design",
- "gpui-profiler",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-profiler 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "image",
+ "kurbo",
+ "log",
+ "math-delaunay",
+ "metal",
+ "parley",
+ "peniko",
+ "pollster",
+ "regex",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "smol",
+ "sotf-gpui-toolkit-gpui",
+ "sotf-gpui-toolkit-gpui-macos",
+ "sotf-gpui-toolkit-gpui-wgpu",
+ "sotf-vello",
+ "sotf-wgpu",
+ "thiserror 2.0.21",
+ "vello_cpu",
+ "wasm-bindgen-futures",
+ "web-time",
+]
+
+[[package]]
+name = "gpui-d3rs"
+version = "0.11.3"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "bytemuck",
+ "delaunator",
+ "fontdue",
+ "fontique",
+ "glam",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-profiler 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
  "image",
  "kurbo",
  "log",
@@ -4018,13 +4096,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-design"
+version = "0.11.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "serde",
+ "sotf-gpui-toolkit-gpui",
+]
+
+[[package]]
 name = "gpui-design-tools"
 version = "0.11.0"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 dependencies = [
  "anyhow",
  "clap",
- "gpui-design",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
  "serde",
  "serde_json",
  "tempfile",
@@ -4034,6 +4121,14 @@ dependencies = [
 name = "gpui-foreign-parent"
 version = "0.11.1"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
+dependencies = [
+ "web-time",
+]
+
+[[package]]
+name = "gpui-foreign-parent"
+version = "0.11.1"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
 dependencies = [
  "web-time",
 ]
@@ -4050,7 +4145,34 @@ dependencies = [
  "core-graphics 0.25.0",
  "core-text",
  "futures",
- "gpui-foreign-parent",
+ "gpui-foreign-parent 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "log",
+ "parking_lot 0.13.0",
+ "pathfinder_geometry",
+ "raw-window-handle",
+ "serde_json",
+ "smallvec",
+ "sotf-gpui-toolkit-gpui",
+ "sotf-gpui-toolkit-gpui-wgpu",
+ "sotf-objc",
+ "sotf-wgpu",
+ "sotf-zed-font-kit",
+ "uuid",
+]
+
+[[package]]
+name = "gpui-ios"
+version = "0.11.1"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "accesskit",
+ "anyhow",
+ "block2 0.6.2",
+ "core-foundation 0.10.1",
+ "core-graphics 0.25.0",
+ "core-text",
+ "futures",
+ "gpui-foreign-parent 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
  "log",
  "parking_lot 0.13.0",
  "pathfinder_geometry",
@@ -4081,16 +4203,42 @@ version = "0.11.1"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 
 [[package]]
+name = "gpui-layout-expr"
+version = "0.11.1"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+
+[[package]]
 name = "gpui-miniapp"
 version = "0.11.0"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 dependencies = [
  "console_error_panic_hook",
- "gpui-android",
- "gpui-builder",
- "gpui-design",
- "gpui-ios",
- "gpui-ui-kit",
+ "gpui-android 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-builder 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-ios 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-ui-kit 0.11.1",
+ "libsqlite3-sys",
+ "sotf-gpui-toolkit-gpui",
+ "sotf-gpui-toolkit-gpui-linux",
+ "sotf-gpui-toolkit-gpui-macos",
+ "sotf-gpui-toolkit-gpui-web",
+ "sotf-gpui-toolkit-gpui-windows",
+ "web-sys",
+ "web-time",
+]
+
+[[package]]
+name = "gpui-miniapp"
+version = "0.11.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "console_error_panic_hook",
+ "gpui-android 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-builder 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-ios 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-ui-kit 0.11.2",
  "libsqlite3-sys",
  "sotf-gpui-toolkit-gpui",
  "sotf-gpui-toolkit-gpui-linux",
@@ -4106,7 +4254,17 @@ name = "gpui-pretext"
 version = "0.11.1"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 dependencies = [
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
+ "unicode-bidi",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "gpui-pretext"
+version = "0.11.1"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "hashbrown 0.17.2",
  "unicode-bidi",
  "unicode-segmentation",
 ]
@@ -4117,16 +4275,39 @@ version = "0.11.0"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 
 [[package]]
+name = "gpui-profiler"
+version = "0.11.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+
+[[package]]
 name = "gpui-px"
 version = "0.11.1"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 dependencies = [
  "glam",
- "gpui-builder",
- "gpui-d3rs",
- "gpui-design",
- "gpui-miniapp",
- "gpui-ui-kit",
+ "gpui-builder 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-d3rs 0.11.3 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-miniapp 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-ui-kit 0.11.1",
+ "image",
+ "sotf-gpui-toolkit-gpui",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+ "web-time",
+]
+
+[[package]]
+name = "gpui-px"
+version = "0.11.1"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "glam",
+ "gpui-builder 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-d3rs 0.11.3 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-miniapp 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-ui-kit 0.11.2",
  "image",
  "sotf-gpui-toolkit-gpui",
  "thiserror 2.0.21",
@@ -4139,9 +4320,22 @@ name = "gpui-themes"
 version = "0.11.0"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 dependencies = [
- "gpui-design",
- "gpui-miniapp",
- "gpui-ui-kit",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-miniapp 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-ui-kit 0.11.1",
+ "serde",
+ "serde_json",
+ "sotf-gpui-toolkit-gpui",
+]
+
+[[package]]
+name = "gpui-themes"
+version = "0.11.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-miniapp 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-ui-kit 0.11.2",
  "serde",
  "serde_json",
  "sotf-gpui-toolkit-gpui",
@@ -4152,10 +4346,32 @@ name = "gpui-ui-kit"
 version = "0.11.1"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 dependencies = [
- "gpui-builder",
- "gpui-d3rs",
- "gpui-design",
- "gpui-ui-kit-macros",
+ "gpui-builder 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-d3rs 0.11.3 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-ui-kit-macros 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "image",
+ "libm",
+ "pulldown-cmark",
+ "qrcode",
+ "serde",
+ "serde_json",
+ "smol",
+ "sotf-gpui-toolkit-gpui",
+ "unicode-segmentation",
+ "uuid",
+ "web-time",
+]
+
+[[package]]
+name = "gpui-ui-kit"
+version = "0.11.2"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "gpui-builder 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-d3rs 0.11.3 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-ui-kit-macros 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
  "image",
  "libm",
  "pulldown-cmark",
@@ -4174,7 +4390,18 @@ name = "gpui-ui-kit-macros"
 version = "0.11.0"
 source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e#36bb357e8d17667c6dc0bce7c2443223c9b9070e"
 dependencies = [
- "gpui-layout-expr",
+ "gpui-layout-expr 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "gpui-ui-kit-macros"
+version = "0.11.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0#9caac53b1e2198e2ffff386a01e7de948d97f0a0"
+dependencies = [
+ "gpui-layout-expr 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -4244,9 +4471,9 @@ dependencies = [
 
 [[package]]
 name = "h2"
-version = "0.4.20"
+version = "0.4.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d29020232d6aa3fb1daca64c1127cf662cf97f254ae16c18c05b8ab635fc118"
+checksum = "b634322c4924093fe6a6e05ecbe5717cd3c6014934455f4ae8e5cf14ba3264a8"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -4338,9 +4565,9 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
-version = "0.17.1"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
  "allocator-api2",
  "equivalent",
@@ -4353,7 +4580,7 @@ version = "0.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a596f1b20ed2cc5ecac41a164aaebc7258057060f06c0cf7a2ba3991ee7990fb"
 dependencies = [
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
@@ -4396,9 +4623,9 @@ dependencies = [
 
 [[package]]
 name = "heapless"
-version = "0.9.3"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25ba4bd83f9415b58b4ed8dc5714c76e626a105be4646c02630ad730ad3b5aa4"
+checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
 dependencies = [
  "hash32",
  "stable_deref_trait",
@@ -4490,9 +4717,9 @@ dependencies = [
 
 [[package]]
 name = "http"
-version = "1.5.0"
+version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "918d3568bebf352712bc2ef3d46a8bcf1a75b373be6539de198e9105cbbf9ce0"
+checksum = "a07dc2d082802d1782faa5b3c8ac252f3a4fc89f51e76c3f37dc2d1a5b857c05"
 dependencies = [
  "bytes",
  "itoa",
@@ -4545,9 +4772,9 @@ dependencies = [
 
 [[package]]
 name = "hyper"
-version = "1.12.0"
+version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c3e324da4c95177d6291d4c8730197c0d1822f8a9766814a4a44fa5ab797c9c"
+checksum = "229c6ff5584df4c6becbfe00567128bac768c8cd32ebc8a8366bd81ed072e8f3"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -4575,13 +4802,37 @@ dependencies = [
  "headers",
  "http",
  "hyper",
+ "hyper-rustls 0.26.0",
  "hyper-tls",
  "hyper-util",
  "native-tls",
  "pin-project-lite",
  "tokio",
  "tokio-native-tls",
+ "tokio-rustls 0.25.0",
  "tower-service",
+ "webpki",
+ "webpki-roots 0.26.11",
+]
+
+[[package]]
+name = "hyper-rustls"
+version = "0.26.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0bea761b46ae2b24eb4aef630d8d1c398157b6fc29e6350ecf090a0b70c952c"
+dependencies = [
+ "futures-util",
+ "http",
+ "hyper",
+ "hyper-util",
+ "log",
+ "rustls 0.22.4",
+ "rustls-native-certs 0.7.3",
+ "rustls-pki-types",
+ "tokio",
+ "tokio-rustls 0.25.0",
+ "tower-service",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]
@@ -4593,10 +4844,11 @@ dependencies = [
  "http",
  "hyper",
  "hyper-util",
- "rustls",
+ "rustls 0.23.48",
  "tokio",
- "tokio-rustls",
+ "tokio-rustls 0.26.6",
  "tower-service",
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]
@@ -4806,9 +5058,9 @@ dependencies = [
 
 [[package]]
 name = "id3"
-version = "1.17.3"
+version = "1.17.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33cf1819f31542d9f81db9caa644f91bcf8a375f6de0ce649e4596778b955ab7"
+checksum = "44febd8f23d10b940f3d1e90bc197696e5b2f585fff76083129f98b114cf1f08"
 dependencies = [
  "bitflags 2.13.2",
  "byteorder",
@@ -4868,9 +5120,9 @@ dependencies = [
 
 [[package]]
 name = "image-webp"
-version = "0.2.4"
+version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "525e9ff3e1a4be2fbea1fdf0e98686a6d98b4d8f937e1bf7402245af1909e8c3"
+checksum = "7c8d2831f3eb9706eeac62164959a288f12c047a3c53b353c6c00d5d60eb5c7f"
 dependencies = [
  "byteorder-lite",
  "quick-error 2.0.1",
@@ -4928,7 +5180,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "serde",
  "serde_core",
 ]
@@ -5020,9 +5272,9 @@ dependencies = [
 
 [[package]]
 name = "ipnet"
-version = "2.12.2"
+version = "2.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
+checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
 name = "is-docker"
@@ -5093,9 +5345,9 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "java-locator"
-version = "0.1.9"
+version = "0.1.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09c46c1fe465c59b1474e665e85e1256c3893dd00927b8d55f63b09044c1e64f"
+checksum = "1877fd0f6d8ba62e01ef5d8df00c9c61c4d568f771d0d607b9d4797b5073b281"
 dependencies = [
  "glob",
 ]
@@ -5125,9 +5377,9 @@ dependencies = [
 
 [[package]]
 name = "jiff"
-version = "0.2.46"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "175dc66334db3b9ab9985bf8b61cfed50dc16d20964bb47f9e479adcae984a7f"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
 dependencies = [
  "jiff-core",
  "jiff-static",
@@ -5139,23 +5391,23 @@ dependencies = [
 
 [[package]]
 name = "jiff-core"
-version = "0.1.8"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e599b80292e597019b8b3e392de3f4bea2959ddfb8c7dff60e035e9e311a2c1b"
+checksum = "0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79"
 dependencies = [
  "log",
 ]
 
 [[package]]
 name = "jiff-static"
-version = "0.2.46"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7b1af7547d47354bc438d797e3854601bde8f8d185780c5ba4ab27afa54f1ba"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
 dependencies = [
  "jiff-core",
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -5167,9 +5419,7 @@ dependencies = [
  "cesu8",
  "cfg-if",
  "combine",
- "java-locator",
  "jni-sys 0.3.1",
- "libloading 0.7.4",
  "log",
  "thiserror 1.0.69",
  "walkdir",
@@ -5184,8 +5434,10 @@ checksum = "5efd9a482cf3a427f00d6b35f14332adc7902ce91efb778580e180ff90fa3498"
 dependencies = [
  "cfg-if",
  "combine",
+ "java-locator",
  "jni-macros",
  "jni-sys 0.4.1",
+ "libloading",
  "log",
  "simd_cesu8",
  "thiserror 2.0.21",
@@ -5208,13 +5460,13 @@ dependencies = [
 
 [[package]]
 name = "jni-min-helper"
-version = "0.3.4"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "913370a00ba1851b0f3369b49d0f3e745da2d20d3f15ecc296a64234ccda45f7"
+checksum = "b183b1cbb7b8e7f0b2a104d6514410d85c53a4a3b5f7224844669f5169bdd8a5"
 dependencies = [
  "android-build",
  "dlopen2",
- "jni 0.21.1",
+ "jni 0.22.4",
  "libc",
  "log",
  "ndk-context",
@@ -5276,7 +5528,7 @@ version = "0.4.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72f14c90e40a6133f4805b83542a7ed7364f56070b447f56e7f4e90297122209"
 dependencies = [
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "portable-atomic",
  "thiserror 2.0.21",
 ]
@@ -5288,7 +5540,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6aae1df220ece3c0ada96b8153459b67eebe9ae9212258bb0134ae60416fdf76"
 dependencies = [
  "libc",
- "libloading 0.8.9",
+ "libloading",
  "pkg-config",
 ]
 
@@ -5395,16 +5647,6 @@ checksum = "a9fd2f41a1cba099f79a0b6b6c35656cf7c03351a7bae8ff0f28f25270f929d2"
 dependencies = [
  "arbitrary",
  "cc",
-]
-
-[[package]]
-name = "libloading"
-version = "0.7.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b67380fd3b2fbe7527a606e18729d21c6f3951633d0500574c4dc22d2d638b9f"
-dependencies = [
- "cfg-if",
- "winapi",
 ]
 
 [[package]]
@@ -5528,9 +5770,9 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "litrs"
-version = "1.0.1"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
+checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 
 [[package]]
 name = "lock_api"
@@ -5601,7 +5843,7 @@ version = "0.18.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ef9ac18847474e638e3702b76c65d4eb93428471a74778ef0f1be711717f89b5"
 dependencies = [
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
@@ -5688,11 +5930,11 @@ dependencies = [
 
 [[package]]
 name = "mac_address"
-version = "1.2.1"
+version = "1.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3d0581a75c45969c63afd2bb87b1d8b25cfcc556c7a918cf9bb13b0fe8d2381"
+checksum = "dc044e573034e3d1f65e0fcee4467a6dc5720951cdb7ac2d16a32301ca9b4a29"
 dependencies = [
- "nix 0.31.4",
+ "nix 0.32.0",
  "windows-sys 0.61.2",
 ]
 
@@ -5772,7 +6014,7 @@ dependencies = [
  "rustfft",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sotf-nalgebra",
 ]
 
@@ -5807,26 +6049,26 @@ dependencies = [
  "rand 0.10.4",
  "rayon",
  "serde",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sotf-nalgebra",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "math-optimisation"
-version = "0.5.16"
-source = "git+https://github.com/pierreaubert/math-audio?rev=d974e7fa65368fdc436713c73e997ea63a416cc9#d974e7fa65368fdc436713c73e997ea63a416cc9"
+version = "0.6.0"
+source = "git+https://github.com/pierreaubert/math-audio?rev=39487574616e2a8f6a54d41056f101c81e06d7aa#39487574616e2a8f6a54d41056f101c81e06d7aa"
 dependencies = [
  "chacha20",
  "clap",
  "directories",
- "math-test-functions 0.5.4 (git+https://github.com/pierreaubert/math-audio?rev=d974e7fa65368fdc436713c73e997ea63a416cc9)",
+ "math-test-functions 0.5.4 (git+https://github.com/pierreaubert/math-audio?rev=39487574616e2a8f6a54d41056f101c81e06d7aa)",
  "ndarray",
  "oxiblas-ndarray",
  "rand 0.10.4",
  "rayon",
  "serde",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sotf-nalgebra",
  "thiserror 2.0.21",
 ]
@@ -5843,10 +6085,9 @@ dependencies = [
 [[package]]
 name = "math-test-functions"
 version = "0.5.4"
-source = "git+https://github.com/pierreaubert/math-audio?rev=d974e7fa65368fdc436713c73e997ea63a416cc9#d974e7fa65368fdc436713c73e997ea63a416cc9"
+source = "git+https://github.com/pierreaubert/math-audio?rev=39487574616e2a8f6a54d41056f101c81e06d7aa#39487574616e2a8f6a54d41056f101c81e06d7aa"
 dependencies = [
  "clap",
- "directories",
  "ndarray",
 ]
 
@@ -5892,9 +6133,9 @@ dependencies = [
 
 [[package]]
 name = "memchr"
-version = "2.8.3"
+version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "memmap2"
@@ -5953,14 +6194,14 @@ dependencies = [
 
 [[package]]
 name = "midir"
-version = "0.11.1"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fea58b9250a667b032ff61fb1bf77aed74873152563f5cd613016dce4c821832"
+checksum = "f1d7867621fb3e33315798ea01fd3bcffbc880635572b268ab43edca2899ad5e"
 dependencies = [
  "alsa",
  "cc",
  "coremidi",
- "jni 0.21.1",
+ "jni 0.22.4",
  "jni-min-helper",
  "js-sys",
  "libc",
@@ -6130,10 +6371,10 @@ dependencies = [
  "libc",
  "log",
  "openssl",
- "openssl-probe",
+ "openssl-probe 0.2.2",
  "openssl-sys",
  "schannel",
- "security-framework",
+ "security-framework 3.7.0",
  "security-framework-sys",
  "tempfile",
 ]
@@ -6224,7 +6465,6 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
- "memoffset",
 ]
 
 [[package]]
@@ -6237,6 +6477,7 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
+ "memoffset",
 ]
 
 [[package]]
@@ -6324,7 +6565,7 @@ dependencies = [
  "mac-notification-sys",
  "serde",
  "tauri-winrt-notification",
- "zbus 6.3.0",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -7084,6 +7325,12 @@ dependencies = [
 
 [[package]]
 name = "openssl-probe"
+version = "0.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d05e27ee213611ffe7d6348b942e8f942b37114c00cc03cec254295a4a17852e"
+
+[[package]]
+name = "openssl-probe"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
@@ -7153,15 +7400,15 @@ checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
 
 [[package]]
 name = "owo-colors"
-version = "4.4.0"
+version = "4.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13c45bb4a6ae1280ec0803b1ef9d3455eb50f01efbbe1447ab020f1d54fba9d8"
+checksum = "87951d615e539b79093477ecd12fd25e8870d41a7f842dfb76bbda747f971117"
 
 [[package]]
 name = "oxiblas-blas"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40afab6524d1878eb4a43eaa6be2865461fbfe7a87b71588cf302a54a3beb0c0"
+checksum = "3da58b0fe0df24ebc99e09cb37ca4d8335099a9acf835740d6e67c49c88ff16a"
 dependencies = [
  "bytemuck",
  "num-complex",
@@ -7172,9 +7419,9 @@ dependencies = [
 
 [[package]]
 name = "oxiblas-core"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48de696fe1d22b9c57bd89188f1a1e6b4c395d197c3a1439ad93d63779191929"
+checksum = "a9084c549d133a9d6c00af5a527d76423e0c44cc8f36b81e096a13988e521676"
 dependencies = [
  "bytemuck",
  "half",
@@ -7186,9 +7433,9 @@ dependencies = [
 
 [[package]]
 name = "oxiblas-lapack"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3676e827cf86e104d3b4fbf27536a664281f500b7448b92356d8c27b407da48"
+checksum = "7c2d0a7b2a89bff745360f2d55874ffd78725e9f149269fa6231f793b0340835"
 dependencies = [
  "bytemuck",
  "num-complex",
@@ -7200,9 +7447,9 @@ dependencies = [
 
 [[package]]
 name = "oxiblas-matrix"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eaa46d38c1f2357880bca0bb71a6f72e5aab5e6184b0fba7b02d2e7c8a9f4e0f"
+checksum = "bc02832df310ed50cb20a024aec65ff1ea3859da9a643e83fa6902d98a1ce3f5"
 dependencies = [
  "bytemuck",
  "num-complex",
@@ -7212,9 +7459,9 @@ dependencies = [
 
 [[package]]
 name = "oxiblas-ndarray"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a65316cc2c163357a99b9904cc7b74576ab06ca8442659ba3124cd581e38e8a"
+checksum = "1408ea90fa29085309c4e358aa4af0c8acf47ee407b92bc66ec30048fb8514d7"
 dependencies = [
  "bytemuck",
  "ndarray",
@@ -7350,9 +7597,9 @@ dependencies = [
 
 [[package]]
 name = "parlance"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73072a9470554c8e794778acece2312661218aaabb635600957d952cf01c716e"
+checksum = "d4dcf6494b3c3efb17296ea83ed6b0040d857785b2806e66d61ef3f73f5e03ef"
 
 [[package]]
 name = "parley"
@@ -7361,7 +7608,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "61bd0c0c1737f0b3d3726dc06b225083af213b61913e4fbae1670613a106c6ce"
 dependencies = [
  "fontique",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "linebender_resource_handle",
  "parlance",
  "parley_engine",
@@ -7392,7 +7639,7 @@ checksum = "b74c0d373e462e504ad4436710a39f099e18e848e1ee711f70cd2dcd5a69b290"
 dependencies = [
  "fontique",
  "harfrust 0.12.0",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "icu_locale_core",
  "icu_normalizer",
  "icu_properties",
@@ -7434,9 +7681,9 @@ dependencies = [
 
 [[package]]
 name = "pathfinder_simd"
-version = "0.5.6"
+version = "0.5.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4500030c302e4af1d423f36f3b958d1aecb6c04184356ed5a833bf6b60435777"
+checksum = "866282e66a5609f51217181eecb81cf4f2bf78c79d41b662f9cf711e0fcb60ff"
 dependencies = [
  "rustc_version",
 ]
@@ -7491,9 +7738,9 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "pest"
-version = "2.9.6"
+version = "2.9.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ec53fd1d256900a9a771bf2720d42cef6f8bc91b4e25065fbd291e3e7222576"
+checksum = "44cf434b793f79ab490e99ae3b2f9acce4ef02cdac3eee541a69de78c1aadd7c"
 dependencies = [
  "memchr",
  "pest_stack_guard",
@@ -7502,9 +7749,9 @@ dependencies = [
 
 [[package]]
 name = "pest_derive"
-version = "2.9.6"
+version = "2.9.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adcf794fd301ddc20818a6b4de85ed507f4b45300245cec948982e69e12e3bd7"
+checksum = "082f5f21b49230a02b9ee78a8a39d5771fd0ed6dc4d88ecc9fd583cb781e5751"
 dependencies = [
  "pest",
  "pest_generator",
@@ -7512,9 +7759,9 @@ dependencies = [
 
 [[package]]
 name = "pest_generator"
-version = "2.9.6"
+version = "2.9.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3073afae5db334c25dea9fc3e230a4f191e920c1df080cb9c0b37c9ce1dbb41"
+checksum = "5e4725db179c5bc5ea719d3312ce518f4b70d368139d630f4c9309d9117a3ac1"
 dependencies = [
  "pest",
  "pest_meta",
@@ -7525,9 +7772,9 @@ dependencies = [
 
 [[package]]
 name = "pest_meta"
-version = "2.9.6"
+version = "2.9.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7bc7f614b3742541642af1685faaa910bf6333e3cd3729c2cccd118146a57327"
+checksum = "8363b5d48f0960fc3db68b1c8aa0bdc1a370d465a8c74287172ed5093a4cf293"
 dependencies = [
  "pest",
 ]
@@ -7667,29 +7914,29 @@ checksum = "5be167a7af36ee22fe3115051bc51f6e6c7054c9348e28deb4f49bd6f705a315"
 
 [[package]]
 name = "pin-project"
-version = "1.1.13"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2466b2336ed02bcdca6b294417127b90ec92038d1d5c4fbeac971a922e0e0924"
+checksum = "a6c2123f4708bbd422630a6dae7c03f678b1ce1f1c99e4c4b3beac69c8174cc9"
 dependencies = [
  "pin-project-internal",
 ]
 
 [[package]]
 name = "pin-project-internal"
-version = "1.1.13"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c96395f0a926bc13b1c17622aaddda1ecb55d49c8f1bf9777e4d877800a43f8b"
+checksum = "358938fd6df944c1e44bb328b60fb275f13c804aac47ba26a1165d45a3f87756"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "piper"
@@ -7799,8 +8046,8 @@ name = "plugins-gpui"
 version = "0.5.4"
 dependencies = [
  "gpui-audio-kit",
- "gpui-design",
- "gpui-ui-kit",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-ui-kit 0.11.1",
  "math-iir-fir",
  "sotf-gpui-toolkit-gpui",
  "sotf-host",
@@ -7839,23 +8086,23 @@ dependencies = [
 
 [[package]]
 name = "polling"
-version = "3.11.0"
+version = "3.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d0e4f59085d47d8241c88ead0f274e8a0cb551f3625263c05eb8dd897c34218"
+checksum = "7ef68681b8567f8908e84dbaf3e0ca8d6200671d9c4b6b791b6ced20341465bb"
 dependencies = [
  "cfg-if",
  "concurrent-queue",
  "hermit-abi",
  "pin-project-lite",
  "rustix 1.1.6",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "pollster"
-version = "1.0.2"
+version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c2c80c4e3afbec8224b9d3e641fbf3a5690cc7595b887b0a27a926bb357ed5c"
+checksum = "7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab"
 
 [[package]]
 name = "poly1305"
@@ -8012,7 +8259,7 @@ version = "3.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f"
 dependencies = [
- "toml_edit 0.25.19+spec-1.1.0",
+ "toml_edit 0.25.21+spec-1.1.0",
 ]
 
 [[package]]
@@ -8313,8 +8560,8 @@ dependencies = [
  "pin-project-lite",
  "quinn-proto",
  "quinn-udp",
- "rustc-hash 2.1.3",
- "rustls",
+ "rustc-hash 2.1.4",
+ "rustls 0.23.48",
  "socket2",
  "thiserror 2.0.21",
  "tokio",
@@ -8335,8 +8582,8 @@ dependencies = [
  "rand 0.10.4",
  "rand_pcg",
  "ring",
- "rustc-hash 2.1.3",
- "rustls",
+ "rustc-hash 2.1.4",
+ "rustls 0.23.48",
  "rustls-pki-types",
  "slab",
  "thiserror 2.0.21",
@@ -8484,9 +8731,9 @@ dependencies = [
 
 [[package]]
 name = "rand_pcg"
-version = "0.10.2"
+version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "caa0f4137e1c0a72f4c651489402276c8e8e1cf081f3b0ba156d2cbeef09e86a"
+checksum = "eb95882a1e14462c69aea9984bb261293ccfe6022ef8de0eda18bd5afb0052df"
 dependencies = [
  "rand_core 0.10.1",
 ]
@@ -8502,9 +8749,9 @@ dependencies = [
 
 [[package]]
 name = "rand_xoshiro"
-version = "0.8.1"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "662effc7698e08ea324d3acccf8d9d7f7bf79b9785e270a174ea36e56900c91d"
+checksum = "905ba3ffb2d41441ed3382287a8c9d7cde1bdf49c33db808956e9f01ebb13436"
 dependencies = [
  "rand_core 0.10.1",
 ]
@@ -8517,9 +8764,9 @@ checksum = "ca45419789ae5a7899559e9512e58ca889e41f04f1f2445e9f4b290ceccd1d08"
 
 [[package]]
 name = "rangemap"
-version = "1.8.0"
+version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a611d15b50743feb4c76b7d03edcb0e64f399c26961e4efe6975bc398be6aa3d"
+checksum = "f2d43a8c8c74056248124068fde0df374d1ddf9039e747d190f01c36faeaab08"
 
 [[package]]
 name = "rapidhash"
@@ -8565,7 +8812,7 @@ dependencies = [
  "bitflags 2.13.2",
  "compact_str",
  "critical-section",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "itertools 0.14.0",
  "kasuari",
  "lru",
@@ -8647,7 +8894,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "66e3d19bcc9130ca376277d93b60767ff121ace3be06f5f95f81dd68956407d1"
 dependencies = [
  "bitflags 2.13.2",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "indoc",
  "instability",
  "itertools 0.14.0",
@@ -8756,9 +9003,9 @@ dependencies = [
 
 [[package]]
 name = "rcgen"
-version = "0.14.10"
+version = "0.14.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8774e05a7d0de114588e6a28fe7e71694b82614ed569d86d8b389dfbc98b8ad8"
+checksum = "83cc7c8e8367375810f3aaec74e67c1eeecbd2a32efabeaaa7fd210dc61f0ceb"
 dependencies = [
  "pem",
  "ring",
@@ -8849,9 +9096,9 @@ dependencies = [
 
 [[package]]
 name = "regex"
-version = "1.13.1"
+version = "1.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f020237b6c8eed93db2e2cb53c00c60a8e1bc73da7d073199a1180401450218d"
+checksum = "9807af0e638c12e753aa1b4e601791bf2a8f71274023c8bbeec12fc149950857"
 dependencies = [
  "aho-corasick",
  "memchr",
@@ -8861,9 +9108,9 @@ dependencies = [
 
 [[package]]
 name = "regex-automata"
-version = "0.4.18"
+version = "0.4.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad8553b9b26413251cbf30e620595c7a41b3887f03da04579c0e6b0d6a06b4b2"
+checksum = "41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158"
 dependencies = [
  "aho-corasick",
  "memchr",
@@ -8878,9 +9125,9 @@ checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
 name = "regex-syntax"
-version = "0.8.11"
+version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
+checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "renderdoc-sys"
@@ -8905,7 +9152,7 @@ dependencies = [
  "http-body",
  "http-body-util",
  "hyper",
- "hyper-rustls",
+ "hyper-rustls 0.27.10",
  "hyper-tls",
  "hyper-util",
  "js-sys",
@@ -8915,7 +9162,7 @@ dependencies = [
  "percent-encoding",
  "pin-project-lite",
  "quinn",
- "rustls",
+ "rustls 0.23.48",
  "rustls-pki-types",
  "rustls-platform-verifier",
  "serde",
@@ -8924,7 +9171,7 @@ dependencies = [
  "sync_wrapper",
  "tokio",
  "tokio-native-tls",
- "tokio-rustls",
+ "tokio-rustls 0.26.6",
  "tower",
  "tower-http",
  "tower-service",
@@ -8989,7 +9236,7 @@ checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
 
 [[package]]
 name = "roomeq-analysis"
-version = "0.5.11"
+version = "0.5.12"
 dependencies = [
  "autoeq-core",
  "hound",
@@ -9019,7 +9266,7 @@ dependencies = [
 
 [[package]]
 name = "roomeq-engine"
-version = "0.5.86"
+version = "0.5.87"
 dependencies = [
  "autoeq-core",
  "autoeq-fir",
@@ -9028,7 +9275,7 @@ dependencies = [
  "log",
  "math-dsp",
  "math-iir-fir",
- "math-optimisation 0.5.16",
+ "math-optimisation 0.6.0",
  "math-rir",
  "ndarray",
  "num-complex",
@@ -9044,13 +9291,13 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sotf-nalgebra",
 ]
 
 [[package]]
 name = "roomeq-export"
-version = "0.5.10"
+version = "0.5.11"
 dependencies = [
  "anyhow",
  "autoeq-core",
@@ -9066,17 +9313,16 @@ dependencies = [
 
 [[package]]
 name = "roomeq-model"
-version = "0.5.18"
+version = "0.5.19"
 dependencies = [
  "autoeq-core",
  "autoeq-optim-types",
  "log",
  "ndarray",
- "num_cpus",
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -9084,7 +9330,6 @@ name = "roomeq-quality"
 version = "0.5.63"
 dependencies = [
  "autoeq-core",
- "hound",
  "math-iir-fir",
  "ndarray",
  "num-complex",
@@ -9093,12 +9338,12 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
 ]
 
 [[package]]
 name = "roomeq-workflow"
-version = "0.5.38"
+version = "0.5.39"
 dependencies = [
  "anyhow",
  "autoeq-artifacts",
@@ -9125,17 +9370,11 @@ dependencies = [
  "serde",
  "serde_ignored",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sofa-reader",
  "tempfile",
  "tokio",
 ]
-
-[[package]]
-name = "roxmltree"
-version = "0.20.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
 
 [[package]]
 name = "roxmltree"
@@ -9241,7 +9480,7 @@ checksum = "915e33dccbe7deb2b8a342dc4c517503fe85e0230ddbae40a4fb0220493dad9b"
 dependencies = [
  "globset",
  "include-flate",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "walkdir",
 ]
 
@@ -9259,9 +9498,9 @@ checksum = "08d43f7aa6b08d49f382cde6a7982047c3426db949b1424bc4b7ec9ae12c6ce2"
 
 [[package]]
 name = "rustc-hash"
-version = "2.1.3"
+version = "2.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d"
+checksum = "ca420ddf5554e546a707e0ecb8bd311d505ee00b40982a7064b8bdc48aa59336"
 
 [[package]]
 name = "rustc_version"
@@ -9323,17 +9562,45 @@ dependencies = [
 
 [[package]]
 name = "rustls"
-version = "0.23.46"
+version = "0.22.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
+checksum = "bf4ef73721ac7bcd79b2b315da7779d8fc09718c6b3d2d1b2d94850eb8c18432"
+dependencies = [
+ "log",
+ "ring",
+ "rustls-pki-types",
+ "rustls-webpki 0.102.8",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "rustls"
+version = "0.23.48"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8"
 dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
+ "ring",
  "rustls-pki-types",
- "rustls-webpki",
+ "rustls-webpki 0.103.17",
  "subtle",
  "zeroize",
+]
+
+[[package]]
+name = "rustls-native-certs"
+version = "0.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5bfb394eeed242e909609f56089eecfe5fda225042e8b171791b9c95f5931e5"
+dependencies = [
+ "openssl-probe 0.1.6",
+ "rustls-pemfile",
+ "rustls-pki-types",
+ "schannel",
+ "security-framework 2.11.1",
 ]
 
 [[package]]
@@ -9342,10 +9609,19 @@ version = "0.8.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a073f5dc7469f984c52ad2752b63b0807745133b6de880b7b64c1ac4c48aec4"
 dependencies = [
- "openssl-probe",
+ "openssl-probe 0.2.2",
  "rustls-pki-types",
  "schannel",
- "security-framework",
+ "security-framework 3.7.0",
+]
+
+[[package]]
+name = "rustls-pemfile"
+version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dce314e5fee3f39953d46bb63bb8a46d40c2f8fb7cc5a3b6cab2bde9721d6e50"
+dependencies = [
+ "rustls-pki-types",
 ]
 
 [[package]]
@@ -9369,11 +9645,11 @@ dependencies = [
  "jni 0.22.4",
  "log",
  "once_cell",
- "rustls",
- "rustls-native-certs",
+ "rustls 0.23.48",
+ "rustls-native-certs 0.8.5",
  "rustls-platform-verifier-android",
- "rustls-webpki",
- "security-framework",
+ "rustls-webpki 0.103.17",
+ "security-framework 3.7.0",
  "security-framework-sys",
  "webpki-root-certs",
  "windows-sys 0.61.2",
@@ -9384,6 +9660,17 @@ name = "rustls-platform-verifier-android"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eec689c0bc40ff2458a5977b6619cb718087084a18e02a131c599b62d05e1a5f"
+
+[[package]]
+name = "rustls-webpki"
+version = "0.102.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "64ca1bc8749bd4cf37b5ce386cc146580777b4e8572c7b97baf22c83f444bee9"
+dependencies = [
+ "ring",
+ "rustls-pki-types",
+ "untrusted",
+]
 
 [[package]]
 name = "rustls-webpki"
@@ -9517,6 +9804,19 @@ checksum = "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b"
 
 [[package]]
 name = "security-framework"
+version = "2.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "897b2245f0b511c87893af39b033e5ca9cce68824c4d7e7630b5a1d339658d02"
+dependencies = [
+ "bitflags 2.13.2",
+ "core-foundation 0.9.4",
+ "core-foundation-sys",
+ "libc",
+ "security-framework-sys",
+]
+
+[[package]]
+name = "security-framework"
 version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b7f4bc775c73d9a02cde8bf7b2ec4c9d12743edf609006c7facc23998404cd1d"
@@ -9550,7 +9850,7 @@ dependencies = [
  "log",
  "new_debug_unreachable",
  "precomputed-hash",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "servo_arc",
  "smallvec",
 ]
@@ -9784,9 +10084,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -9853,9 +10153,9 @@ dependencies = [
 
 [[package]]
 name = "signal-hook-registry"
-version = "1.4.8"
+version = "1.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
+checksum = "e8688983a5d291cd2220e0f2823aa7b29a2c221ae7066b5815408ea3a3808a34"
 dependencies = [
  "errno",
  "libc",
@@ -9901,12 +10201,9 @@ dependencies = [
 
 [[package]]
 name = "simd_helpers"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95890f873bec569a0362c235787f3aca6e1e887302ba4840839bcc6459c42da6"
-dependencies = [
- "quote",
-]
+checksum = "f48ea32978b7ad365bd1ecce83827746d5d50dc006a8c85112b7acc3c716e3e7"
 
 [[package]]
 name = "simdutf8"
@@ -9972,9 +10269,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "1.16.5"
+version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "149309498a5f7334b12ddae0cad8aba81ce785fe91755068867e017cf98fee46"
+checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "smol"
@@ -10016,7 +10313,7 @@ dependencies = [
 [[package]]
 name = "sofa-reader"
 version = "0.2.2"
-source = "git+https://github.com/pierreaubert/sofa-reader#682221a8fafdd190172d25688485dc40e28da9a8"
+source = "git+https://github.com/pierreaubert/sofa-reader#8e6926b1bd90fcdd88c172cf30fda09588c8b4f7"
 dependencies = [
  "anyhow",
  "bincode",
@@ -10027,6 +10324,22 @@ dependencies = [
  "rusqlite",
  "serde",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sotf-android"
+version = "0.7.19"
+dependencies = [
+ "android-activity",
+ "android_logger",
+ "anyhow",
+ "gpui-android 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "log",
+ "rust-embed",
+ "sotf-gpui",
+ "sotf-gpui-toolkit-gpui",
+ "sotf-player",
 ]
 
 [[package]]
@@ -10057,7 +10370,7 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sotf-rubato",
  "tempfile",
  "thiserror 2.0.21",
@@ -10070,7 +10383,7 @@ version = "0.8.2"
 dependencies = [
  "env_logger",
  "log",
- "rustls",
+ "rustls 0.23.48",
  "serde_json",
  "sotf-tls",
  "tempfile",
@@ -10080,17 +10393,17 @@ dependencies = [
 [[package]]
 name = "sotf-collections"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "indexmap",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "sotf-gpui_util",
 ]
 
 [[package]]
 name = "sotf-coreaudio-rs"
 version = "0.14.2"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "bitflags 2.13.2",
  "libc",
@@ -10103,7 +10416,7 @@ dependencies = [
 [[package]]
 name = "sotf-cosmic-text"
 version = "0.19.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "bitflags 2.13.2",
  "fontdb",
@@ -10111,7 +10424,7 @@ dependencies = [
  "linebender_resource_handle",
  "log",
  "rangemap",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "self_cell",
  "skrifa 0.40.0",
  "smol_str",
@@ -10126,7 +10439,7 @@ dependencies = [
 [[package]]
 name = "sotf-derive_more"
 version = "2.1.2"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "sotf-derive_more-impl",
 ]
@@ -10134,7 +10447,7 @@ dependencies = [
 [[package]]
 name = "sotf-derive_more-impl"
 version = "2.1.2"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "convert_case 0.11.0",
  "proc-macro2",
@@ -10147,7 +10460,7 @@ dependencies = [
 [[package]]
 name = "sotf-derive_refineable"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -10161,7 +10474,7 @@ dependencies = [
  "hex",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
 ]
 
@@ -10176,12 +10489,12 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sotf-dev-api",
  "sysinfo",
  "tempfile",
  "thiserror 2.0.21",
- "toml 1.2.1+spec-1.1.0",
+ "toml 1.2.3+spec-1.1.0",
  "uuid",
 ]
 
@@ -10261,7 +10574,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "walkdir",
- "which 8.0.6",
+ "which 8.0.7",
 ]
 
 [[package]]
@@ -10303,19 +10616,23 @@ dependencies = [
  "driver-hal",
  "env_logger",
  "glam",
+ "gpui-android 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
  "gpui-audio-kit",
- "gpui-builder",
- "gpui-d3rs",
- "gpui-design",
+ "gpui-builder 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-d3rs 0.11.3 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
  "gpui-design-tools",
- "gpui-ios",
+ "gpui-ios 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
  "gpui-keybinding",
- "gpui-px",
- "gpui-themes",
- "gpui-ui-kit",
+ "gpui-px 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-px 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-themes 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-themes 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=9caac53b1e2198e2ffff386a01e7de948d97f0a0)",
+ "gpui-ui-kit 0.11.1",
  "hound",
  "id3",
  "image",
+ "jni 0.22.4",
  "log",
  "math-iir-fir",
  "math-optimisation 0.5.15",
@@ -10337,7 +10654,7 @@ dependencies = [
  "rustfft",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "signal-hook 0.4.6",
  "smol",
  "sotf-cast",
@@ -10381,7 +10698,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-gpui"
 version = "0.2.4"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -10447,7 +10764,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-gpui-apple"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "anyhow",
  "async-task",
@@ -10488,7 +10805,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-gpui-linux"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -10533,7 +10850,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-gpui-macos"
 version = "0.1.2"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -10572,7 +10889,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-gpui-macros"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "heck 0.5.0",
  "proc-macro2",
@@ -10583,7 +10900,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-gpui-web"
 version = "0.1.1"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -10612,7 +10929,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-gpui-wgpu"
 version = "0.1.3"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -10642,7 +10959,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-gpui-windows"
 version = "0.1.2"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "anyhow",
  "etagere",
@@ -10668,7 +10985,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-http-client"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "anyhow",
  "bytes",
@@ -10686,7 +11003,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-path"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "anyhow",
  "dunce",
@@ -10697,7 +11014,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-scheduler"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "async-channel",
  "async-task",
@@ -10713,7 +11030,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-sum-tree"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "heapless",
  "rayon",
@@ -10723,7 +11040,7 @@ dependencies = [
 [[package]]
 name = "sotf-gpui-toolkit-util"
 version = "0.1.1"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "anyhow",
  "async-fs",
@@ -10755,14 +11072,14 @@ dependencies = [
  "unicase",
  "url",
  "walkdir",
- "which 8.0.6",
+ "which 8.0.7",
  "windows 0.62.2",
 ]
 
 [[package]]
 name = "sotf-gpui_shared_string"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "schemars",
  "serde",
@@ -10772,11 +11089,11 @@ dependencies = [
 [[package]]
 name = "sotf-gpui_util"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "anyhow",
  "log",
- "which 8.0.6",
+ "which 8.0.7",
 ]
 
 [[package]]
@@ -10785,10 +11102,11 @@ version = "0.6.0"
 dependencies = [
  "arc-swap",
  "audioadapter-buffers",
+ "bytemuck",
  "chrono",
  "clap",
- "gpui-builder",
- "gpui-design",
+ "gpui-builder 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
  "libc",
  "log",
  "math-dsp",
@@ -10821,6 +11139,7 @@ dependencies = [
  "sotf-plugin-ambisonics",
  "symphonia-bundle-flac",
  "symphonia-codec-aac",
+ "symphonia-common",
  "symphonia-core",
  "symphonia-iamf-core",
  "thiserror 2.0.21",
@@ -10832,7 +11151,7 @@ version = "0.7.15"
 dependencies = [
  "anyhow",
  "crossbeam",
- "gpui-ios",
+ "gpui-ios 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
  "log",
  "oslog",
  "parking_lot 0.13.0",
@@ -10847,7 +11166,7 @@ dependencies = [
 [[package]]
 name = "sotf-librespot-audio"
 version = "0.8.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "aes",
  "bytes",
@@ -10866,7 +11185,7 @@ dependencies = [
 [[package]]
 name = "sotf-librespot-core"
 version = "0.8.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -10884,6 +11203,7 @@ dependencies = [
  "httparse",
  "hyper",
  "hyper-proxy2",
+ "hyper-rustls 0.27.10",
  "hyper-tls",
  "hyper-util",
  "log",
@@ -10921,7 +11241,7 @@ dependencies = [
 [[package]]
 name = "sotf-librespot-metadata"
 version = "0.8.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "async-trait",
  "bytes",
@@ -10938,21 +11258,23 @@ dependencies = [
 [[package]]
 name = "sotf-librespot-oauth"
 version = "0.8.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "http",
  "log",
  "oauth2",
  "open",
  "reqwest",
+ "rustls 0.23.48",
  "thiserror 2.0.21",
  "url",
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]
 name = "sotf-librespot-playback"
 version = "0.8.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "form_urlencoded",
  "futures-util",
@@ -10973,7 +11295,7 @@ dependencies = [
 [[package]]
 name = "sotf-librespot-protocol"
 version = "0.8.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "protobuf",
  "protobuf-codegen",
@@ -10997,7 +11319,7 @@ dependencies = [
 [[package]]
 name = "sotf-metaheuristics-nature"
 version = "10.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "getrandom 0.4.3",
  "num-traits",
@@ -11033,13 +11355,13 @@ dependencies = [
  "proptest",
  "sotf-tls",
  "tokio",
- "tokio-rustls",
+ "tokio-rustls 0.26.6",
 ]
 
 [[package]]
 name = "sotf-naga"
 version = "29.0.3"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "arrayvec",
  "bit-set 0.9.1",
@@ -11064,7 +11386,7 @@ dependencies = [
 [[package]]
 name = "sotf-nalgebra"
 version = "0.35.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "approx",
  "glam",
@@ -11079,7 +11401,7 @@ dependencies = [
 [[package]]
 name = "sotf-nnnoiseless"
 version = "0.1.1"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "num-complex",
  "once_cell",
@@ -11089,7 +11411,7 @@ dependencies = [
 [[package]]
 name = "sotf-objc"
 version = "0.2.7"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "malloc_buf",
 ]
@@ -11097,7 +11419,7 @@ dependencies = [
 [[package]]
 name = "sotf-oo7"
 version = "0.7.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "aes",
  "ashpd",
@@ -11120,7 +11442,7 @@ dependencies = [
  "pbkdf2",
  "serde",
  "serde_bytes",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "subtle",
  "zbus 5.19.0",
  "zbus_macros 5.19.0",
@@ -11166,7 +11488,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "socket2",
  "sotf-capture",
  "sotf-dlna",
@@ -11197,7 +11519,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "tokio-rustls",
+ "tokio-rustls 0.26.6",
  "unicode-normalization",
  "url",
  "uuid",
@@ -11211,7 +11533,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sotf-host",
 ]
 
@@ -11807,16 +12129,16 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "toml 1.2.1+spec-1.1.0",
+ "toml 1.2.3+spec-1.1.0",
  "tract-onnx",
  "walkdir",
- "which 8.0.6",
+ "which 8.0.7",
 ]
 
 [[package]]
 name = "sotf-predicates"
 version = "3.1.5"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "anstyle",
  "difflib",
@@ -11829,7 +12151,7 @@ dependencies = [
 [[package]]
 name = "sotf-refineable"
 version = "0.1.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "sotf-derive_refineable",
 ]
@@ -11844,7 +12166,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tempfile",
  "url",
  "uuid",
@@ -11853,7 +12175,7 @@ dependencies = [
 [[package]]
 name = "sotf-rfd"
 version = "0.17.2"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "block2 0.6.2",
  "dispatch2",
@@ -11890,7 +12212,7 @@ dependencies = [
 [[package]]
 name = "sotf-rubato"
 version = "5.0.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "audioadapter",
  "audioadapter-buffers",
@@ -11971,13 +12293,13 @@ dependencies = [
  "chrono",
  "log",
  "rcgen",
- "rustls",
+ "rustls 0.23.48",
  "serde",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tempfile",
  "tokio",
- "tokio-rustls",
- "toml 1.2.1+spec-1.1.0",
+ "tokio-rustls 0.26.6",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
@@ -12044,8 +12366,9 @@ name = "sotf-tvos"
 version = "0.5.4"
 dependencies = [
  "anyhow",
- "gpui-ios",
- "gpui-ui-kit",
+ "gpui-design 0.11.0 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-ios 0.11.1 (git+https://github.com/pierreaubert/gpui-toolkit?rev=36bb357e8d17667c6dc0bce7c2443223c9b9070e)",
+ "gpui-ui-kit 0.11.1",
  "log",
  "oslog",
  "parking_lot 0.13.0",
@@ -12060,7 +12383,7 @@ dependencies = [
 [[package]]
 name = "sotf-vello"
 version = "0.10.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "bytemuck",
  "futures-intrusive",
@@ -12078,7 +12401,7 @@ dependencies = [
 [[package]]
 name = "sotf-wgpu"
 version = "29.0.3"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "arrayvec",
  "bitflags 2.13.2",
@@ -12107,7 +12430,7 @@ dependencies = [
 [[package]]
 name = "sotf-wgpu-core"
 version = "29.0.3"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "arrayvec",
  "bit-set 0.9.1",
@@ -12139,7 +12462,7 @@ dependencies = [
 [[package]]
 name = "sotf-wgpu-core-deps-apple"
 version = "29.0.3"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "sotf-wgpu-hal",
 ]
@@ -12147,7 +12470,7 @@ dependencies = [
 [[package]]
 name = "sotf-wgpu-core-deps-emscripten"
 version = "29.0.3"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "sotf-wgpu-hal",
 ]
@@ -12155,7 +12478,7 @@ dependencies = [
 [[package]]
 name = "sotf-wgpu-core-deps-windows-linux-android"
 version = "29.0.3"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "sotf-wgpu-hal",
 ]
@@ -12163,7 +12486,7 @@ dependencies = [
 [[package]]
 name = "sotf-wgpu-hal"
 version = "29.0.3"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -12182,7 +12505,7 @@ dependencies = [
  "js-sys",
  "khronos-egl",
  "libc",
- "libloading 0.8.9",
+ "libloading",
  "log",
  "ndk-sys",
  "objc2 0.6.5",
@@ -12216,7 +12539,7 @@ dependencies = [
 [[package]]
 name = "sotf-wgpu-naga-bridge"
 version = "29.0.3"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "sotf-naga",
  "sotf-wgpu-types",
@@ -12225,7 +12548,7 @@ dependencies = [
 [[package]]
 name = "sotf-wgpu-types"
 version = "29.0.3"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -12238,7 +12561,7 @@ dependencies = [
 [[package]]
 name = "sotf-xim-ctext"
 version = "0.3.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "encoding_rs",
 ]
@@ -12246,7 +12569,7 @@ dependencies = [
 [[package]]
 name = "sotf-xim-parser"
 version = "0.2.1"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "bitflags 2.13.2",
 ]
@@ -12254,7 +12577,7 @@ dependencies = [
 [[package]]
 name = "sotf-zed-font-kit"
 version = "0.14.1-zed"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "bitflags 2.13.2",
  "byteorder",
@@ -12278,7 +12601,7 @@ dependencies = [
 [[package]]
 name = "sotf-zed-scap"
 version = "0.0.8-zed"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "anyhow",
  "cocoa 0.25.0",
@@ -12299,7 +12622,7 @@ dependencies = [
 [[package]]
 name = "sotf-zed-xim"
 version = "0.4.0-zed"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#af5a6f6d5c198a909bea22da3976ac5dceb0d57c"
+source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
 dependencies = [
  "ahash",
  "hashbrown 0.14.5",
@@ -12800,9 +13123,9 @@ dependencies = [
 
 [[package]]
 name = "sync_wrapper"
-version = "1.0.2"
+version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263"
+checksum = "38e2e59f9899319b8392d162b49e5c1aa92bea310f46378de43eba6e47f5aebb"
 dependencies = [
  "futures-core",
 ]
@@ -12840,9 +13163,9 @@ dependencies = [
 
 [[package]]
 name = "sysinfo"
-version = "0.40.4"
+version = "0.40.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e80749408e2d8bec0ffa303012cf4e1b3b355f4a09087b4fdf7473680f6a2de"
+checksum = "0ebe31c61260d7bc4bfc204a2d096c428a4c9ef59ca48bfa693d17fec4f129ad"
 dependencies = [
  "libc",
  "memchr",
@@ -13002,7 +13325,7 @@ dependencies = [
  "parking_lot 0.12.5",
  "rustix 1.1.6",
  "signal-hook 0.3.18",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -13261,11 +13584,22 @@ dependencies = [
 
 [[package]]
 name = "tokio-rustls"
+version = "0.25.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "775e0c0f0adb3a2f22a00c4745d728b479985fc15ee7ca6a2608388c5569860f"
+dependencies = [
+ "rustls 0.22.4",
+ "rustls-pki-types",
+ "tokio",
+]
+
+[[package]]
+name = "tokio-rustls"
 version = "0.26.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db"
 dependencies = [
- "rustls",
+ "rustls 0.23.48",
  "tokio",
 ]
 
@@ -13289,9 +13623,13 @@ dependencies = [
  "futures-util",
  "log",
  "native-tls",
+ "rustls 0.23.48",
+ "rustls-pki-types",
  "tokio",
  "tokio-native-tls",
+ "tokio-rustls 0.26.6",
  "tungstenite",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]
@@ -13337,9 +13675,9 @@ dependencies = [
 
 [[package]]
 name = "toml"
-version = "1.2.1+spec-1.1.0"
+version = "1.2.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5755c51863cdac711f1956baf8eb9588e060755f7d3c4c979e70ea1e1f32cd7"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
 dependencies = [
  "indexmap",
  "serde_core",
@@ -13403,9 +13741,9 @@ dependencies = [
 
 [[package]]
 name = "toml_edit"
-version = "0.25.19+spec-1.1.0"
+version = "0.25.21+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd43688c4858d7264ae1cf9a9f874a67c3feb74a883b1cd7bebd6a4ea8307218"
+checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
 dependencies = [
  "indexmap",
  "toml_datetime 1.1.3+spec-1.1.0",
@@ -13415,9 +13753,9 @@ dependencies = [
 
 [[package]]
 name = "toml_parser"
-version = "1.1.5+spec-1.1.0"
+version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow 1.0.5",
 ]
@@ -13723,6 +14061,8 @@ dependencies = [
  "log",
  "native-tls",
  "rand 0.10.4",
+ "rustls 0.23.48",
+ "rustls-pki-types",
  "sha1 0.11.0",
  "thiserror 2.0.21",
 ]
@@ -13758,9 +14098,9 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "ucd-trie"
-version = "0.1.7"
+version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2896d95c02a80c6d6a5d6e953d479f5ddf2dfdb6a244441010e373ac0fb88971"
+checksum = "8f20bdbfc9915686faa18fb5bbe8b4552778505defbf9f12289beefbc44092a6"
 
 [[package]]
 name = "uds_windows"
@@ -13895,9 +14235,9 @@ checksum = "6d49784317cd0d1ee7ec5c716dd598ec5b4483ea832a2dced265471cc0f690ae"
 
 [[package]]
 name = "url"
-version = "2.5.8"
+version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
+checksum = "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
 dependencies = [
  "form_urlencoded",
  "idna",
@@ -13926,7 +14266,7 @@ dependencies = [
  "kurbo",
  "log",
  "pico-args",
- "roxmltree 0.21.2",
+ "roxmltree",
  "simplecss",
  "siphasher",
  "skrifa 0.44.0",
@@ -14050,7 +14390,7 @@ checksum = "ed1fec424fbba6acf6cbc78bb526447eb77590d95f40419d598870fe37535212"
 dependencies = [
  "bytemuck",
  "glifo",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "png",
  "vello_common",
 ]
@@ -14095,29 +14435,29 @@ dependencies = [
 
 [[package]]
 name = "vergen"
-version = "10.0.3"
+version = "10.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7081a999aada4e01c8ee04d32254e021e317dd051a250169305fbf2acf21824"
+checksum = "a1e657ec41dc2e06c78ab6f8228914c6e8c4b604b485d8f7436f4081e8565938"
 dependencies = [
  "anyhow",
  "bon",
  "rustversion",
  "time",
- "vergen-lib 10.0.3",
+ "vergen-lib 10.1.0",
 ]
 
 [[package]]
 name = "vergen-gitcl"
-version = "10.0.3"
+version = "10.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "55d813ef078c9e739ebe9a121b8319964e1a03cc9e3d2fe30c6cf812d4c57289"
+checksum = "bba5b498f5696afbfd29ce13648e32e11777c50ed63712714990249fa9d68770"
 dependencies = [
  "anyhow",
  "bon",
  "rustversion",
  "time",
- "vergen 10.0.3",
- "vergen-lib 10.0.3",
+ "vergen 10.1.0",
+ "vergen-lib 10.1.0",
 ]
 
 [[package]]
@@ -14133,9 +14473,9 @@ dependencies = [
 
 [[package]]
 name = "vergen-lib"
-version = "10.0.3"
+version = "10.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1343066736be577e40cf72914ecd68b369f7033ce0f7db6b25a6d6f7fbb3ed70"
+checksum = "d7693a14090017adc8eac3c3af50fa3b502b567e85b9f524ee089be122021d50"
 dependencies = [
  "anyhow",
  "bon",
@@ -14223,9 +14563,9 @@ checksum = "317211a0dc0ceedd78fb2ca9a44aed3d7b9b26f81870d485c07122b4350673b7"
 
 [[package]]
 name = "walkdir"
-version = "2.5.0"
+version = "2.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29790946404f91d9c5d06f9874efddea1dc06c5efe94541a7d6863108e3a5e4b"
+checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
 dependencies = [
  "same-file",
  "winapi-util",
@@ -14497,10 +14837,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "webpki"
+version = "0.22.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed63aea5ce73d0ff405984102c42de94fc55a6b75765d621c65262469b3c9b53"
+dependencies = [
+ "ring",
+ "untrusted",
+]
+
+[[package]]
 name = "webpki-root-certs"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "293198dcebfb821155b5092ab94b5a82ff180eddd7241df3bd6e66a4ffd1a585"
+dependencies = [
+ "rustls-pki-types",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "0.26.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "521bc38abb08001b01866da9f51eb7c5d647a19260e00054a8c7fd5f9e57f7a9"
+dependencies = [
+ "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "1.0.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
 dependencies = [
  "rustls-pki-types",
 ]
@@ -14631,9 +14999,9 @@ dependencies = [
 
 [[package]]
 name = "which"
-version = "8.0.6"
+version = "8.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bae2f2b2b816647a1cab1acc91f5bd20812d53cb344382635ec2181940c8034f"
+checksum = "02dcfab1bfc27ac683a5d3575510a6790986484b7ff56ccfc0aece0ec490f7db"
 dependencies = [
  "libc",
 ]
@@ -14872,6 +15240,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
 
 [[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
 name = "windows-numerics"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -14991,6 +15365,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -15181,7 +15564,7 @@ version = "0.1.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2bc6d36480b829272a5bdabf08e6dca8004761c1da7e35efef800540c66221b"
 dependencies = [
- "toml 1.2.1+spec-1.1.0",
+ "toml 1.2.3+spec-1.1.0",
  "version_check",
 ]
 
@@ -15208,9 +15591,9 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "wry"
-version = "0.57.2"
+version = "0.57.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a490119196d02a51d0871df7b9119a1f3e46d75b7e90053a801454d5c6b3491c"
+checksum = "2c7bdc0b007462dd8a6cdb598e131e6899efa7eec16afdab4ee94b33f344c705"
 dependencies = [
  "base64 0.23.1",
  "block2 0.6.2",
@@ -15328,9 +15711,9 @@ dependencies = [
 
 [[package]]
 name = "xcursor"
-version = "0.3.11"
+version = "0.3.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "163b33ed8786455e2fa5d72f554057ce3f3182425434f756cd39c99839d88e23"
+checksum = "083a6e8d274c0502e7dc9b37f9bc26fdaf666efc9002c38815ea50d19a179aac"
 
 [[package]]
 name = "xkbcommon"
@@ -15395,9 +15778,9 @@ checksum = "ac366ea532fa8ee6a992cec9dea525b1dc284e69702f36c2ab5fbebadc81ec86"
 
 [[package]]
 name = "yeslogic-fontconfig-sys"
-version = "6.0.1"
+version = "6.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d8b8abf912b9a29ff112e1671c97c33636903d13a69712037190e6805af4f76"
+checksum = "b2232035104db97d8ded0e24a20d6ba61a0f904e5830d437f411d9a499336224"
 dependencies = [
  "dlib",
  "once_cell",
@@ -15464,9 +15847,9 @@ dependencies = [
 
 [[package]]
 name = "zbus"
-version = "6.3.0"
+version = "6.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b4aae740b23927ceabed962431abab2cdefb9f7f885e5bbab062da09bf580e4"
+checksum = "1e0ea2f1a9da0558d47969ca08a4bb5397aa0a2d1e700e599c72f2064b2c0abe"
 dependencies = [
  "async-trait",
  "bitflags 2.13.2",
@@ -15483,7 +15866,7 @@ dependencies = [
  "uuid",
  "windows-sys 0.61.2",
  "winnow 1.0.5",
- "zbus_macros 6.3.0",
+ "zbus_macros 6.6.0",
  "zbus_utils",
  "zcheapstr",
  "zruntime",
@@ -15530,9 +15913,9 @@ dependencies = [
 
 [[package]]
 name = "zbus_macros"
-version = "6.3.0"
+version = "6.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37c9dd4beaf145c16fcb2902862f50da86e54aed13dd368ddf64a1d17e6b8529"
+checksum = "f6101224e3a5ff01f23f19510837e30aae926060869781b79f7b230203420c26"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -15553,9 +15936,9 @@ dependencies = [
 
 [[package]]
 name = "zbus_utils"
-version = "6.1.0"
+version = "6.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af55e52da295311b368c45bcae221f020e28e97a2420360170ce389218e76ec7"
+checksum = "7b180774785a9d3ae6695dbf0d0baac91eb4facef62f7be0007d3e3965d86fc6"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -15578,9 +15961,9 @@ dependencies = [
 
 [[package]]
 name = "zcheapstr"
-version = "1.2.0"
+version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "939f186d9ecebe044315a5cb6d6f78568bbc21152adc954d5a0c2f58bdbc9920"
+checksum = "2da34e7164b75d803c3197b86e6cf61b874106fbd472c5082575a8bc5fbd0907"
 dependencies = [
  "serde",
 ]
@@ -15593,18 +15976,18 @@ checksum = "6df3dc4292935e51816d896edcd52aa30bc297907c26167fec31e2b0c6a32524"
 
 [[package]]
 name = "zerocopy"
-version = "0.8.63"
+version = "0.8.66"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5fe1f8f1b06191a00962174c61aa5005e0bb391a6d80d07e24d115c01a92ed8"
+checksum = "cba8a86aee14fc8cc6c208af60854b3d4ab7185a9a369a12c648faa2716ff42a"
 dependencies = [
  "zerocopy-derive",
 ]
 
 [[package]]
 name = "zerocopy-derive"
-version = "0.8.63"
+version = "0.8.66"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "863ad3ac83293fb4d740aedbfdc9240dd8d1a50c1099acd76ce80ce7c7230c7f"
+checksum = "f89bca3b96ceb3cfcb4572790402f977442270d252b9a8504ebc258760c55f94"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -15689,9 +16072,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.6.1"
+version = "9.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "953a376f4930ed5af88e1e65948385f76866b45e7f75b21ac275327d0eeb9b46"
+checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
@@ -15707,9 +16090,9 @@ dependencies = [
 
 [[package]]
 name = "zlib-rs"
-version = "0.6.8"
+version = "0.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b268e58e7c693d7c271f93ffc4ba3b380412554231c85bf61ca7af91042a4112"
+checksum = "aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac"
 
 [[package]]
 name = "zmij"
@@ -15719,9 +16102,9 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zruntime"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce6a55d4f521760475a30f7b96779508fe8c40dc834478709454dd1d5f0ebc72"
+checksum = "ac67096b97c00742108c4674db6bb6178adb78c4b66a506b0e4a7a9593aa5d9e"
 dependencies = [
  "futures-core",
  "futures-io",
@@ -15732,27 +16115,27 @@ dependencies = [
 
 [[package]]
 name = "zstd"
-version = "0.14.4"
+version = "0.14.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad5020ab8f27bfc0024ad0a07aed6bf022a16208f479686fbed4fdd0c85eb0b3"
+checksum = "465cb081cac3a28a84ef547702dba1fe0f4a9f22e4e57a0b675ceee028c2af80"
 dependencies = [
  "zstd-safe",
 ]
 
 [[package]]
 name = "zstd-safe"
-version = "8.3.0"
+version = "8.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a9ea9cc2576c2fcc104e9cec04f46e3ede564f4fbc206831e4ef7e859a4140d"
+checksum = "9b09bddd92c53b91833f4df03e0ea07e02d8367cfcd15a3b9acda94fc273f793"
 dependencies = [
  "zstd-sys",
 ]
 
 [[package]]
 name = "zstd-sys"
-version = "2.1.3+zstd.1.5.7"
+version = "2.2.0+zstd.1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f729a06d0257428fd9d997ac8db7e1407bd0262ab016b085b36bc52957c0052d"
+checksum = "c3f4089cda6dda4dc43c43dd9f8964140064fd2f752f3da46c3a483c3c175160"
 dependencies = [
  "cc",
  "pkg-config",
@@ -15760,9 +16143,9 @@ dependencies = [
 
 [[package]]
 name = "zune-core"
-version = "0.5.3"
+version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d56377fd46368984a170bc5aac5567e52ca5da874caa60bea39fcbca78fb658b"
+checksum = "c1a65ee146f41cb456b005bc898af3ab1495ded4ee61ac3637103f40ccacac18"
 
 [[package]]
 name = "zune-inflate"

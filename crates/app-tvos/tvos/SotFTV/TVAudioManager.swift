@@ -8,6 +8,17 @@ import UIKit
 /// - No MPNowPlayingInfoCenter (no lock screen / Control Center metadata)
 /// - Audio session uses .duckOthers to play alongside system sounds
 class TVAudioManager: NSObject {
+    private let activateSession: () throws -> Void
+    private let notifyInterruption: (Bool, Bool, Bool) -> Void
+
+    init(
+        activateSession: @escaping () throws -> Void = { try AVAudioSession.sharedInstance().setActive(true) },
+        notifyInterruption: @escaping (Bool, Bool, Bool) -> Void = sotf_tvos_audio_interrupted
+    ) {
+        self.activateSession = activateSession
+        self.notifyInterruption = notifyInterruption
+        super.init()
+    }
 
     /// Configure the AVAudioSession for media playback.
     func configureAudioSession() {
@@ -29,7 +40,7 @@ class TVAudioManager: NSObject {
         )
     }
 
-    @objc private func handleInterruption(notification: Notification) {
+    @objc func handleInterruption(notification: Notification) {
         guard let info = notification.userInfo,
               let typeValue = info[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: typeValue) else {
@@ -38,20 +49,23 @@ class TVAudioManager: NSObject {
 
         switch type {
         case .began:
-            sotf_tvos_audio_interrupted(true)
+            notifyInterruption(true, false, false)
         case .ended:
-            // Only resume when the system indicates playback should continue.
-            // Without this gate every transient interruption (Siri, system
-            // sound) would restart playback the user had deliberately paused —
-            // same contract as iOS AudioManager.handleInterruption.
+            var mayResume = false
+            var activationFailed = false
             if let optionsValue = info[AVAudioSessionInterruptionOptionKey] as? UInt {
                 let options = AVAudioSession.InterruptionOptions(rawValue: optionsValue)
                 if options.contains(.shouldResume) {
-                    // Re-activate the audio session before resuming
-                    try? AVAudioSession.sharedInstance().setActive(true)
-                    sotf_tvos_audio_interrupted(false)
+                    do {
+                        try activateSession()
+                        mayResume = true
+                    } catch {
+                        activationFailed = true
+                        print("[tvOS Audio] Failed to reactivate session: \(error)")
+                    }
                 }
             }
+            notifyInterruption(false, mayResume, activationFailed)
         @unknown default:
             break
         }

@@ -98,9 +98,6 @@ impl CertStore {
         #[cfg(unix)]
         Self::restrict_permissions(&key_path)?;
 
-        let fp = cert_gen::fingerprint(&cert);
-        log::info!("[TLS] Certificate fingerprint: {fp}");
-
         Ok(Self {
             tls_dir: tls_dir.to_path_buf(),
             cert,

@@ -154,7 +154,9 @@ pub trait LibraryProvider: Send + Sync {
     fn capabilities(&self) -> ProviderCapabilities;
 
     /// Fetch all albums (full sync). Used on first connect or when
-    /// incremental sync is not available.
+    /// incremental sync is not available. A successful empty result means the
+    /// authoritative source library is empty. Providers without access to a
+    /// complete snapshot must return an error.
     fn fetch_all_albums(&self) -> ProviderFuture<'_, Result<Vec<ProviderAlbum>, ProviderError>>;
 
     /// Fetch albums changed since a given timestamp (incremental sync).

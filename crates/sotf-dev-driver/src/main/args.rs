@@ -76,12 +76,24 @@ pub(super) fn run(args: &Args) -> Result<()> {
                     result.summary.steps,
                     result.run_dir.display()
                 );
+                if !result.summary.missing_manifest_actions.is_empty() {
+                    println!(
+                        "  unavailable manifest actions: {}",
+                        result.summary.missing_manifest_actions.join(", ")
+                    );
+                }
             }
-            if failed.is_empty() {
-                Ok(())
-            } else {
+            if !failed.is_empty() {
                 bail!("{} fuzz worker(s) found failures", failed.len())
             }
+            let incomplete = results
+                .iter()
+                .filter(|result| result.summary.outcome != "passed")
+                .count();
+            if incomplete > 0 {
+                bail!("{incomplete} fuzz worker(s) were partial or skipped");
+            }
+            Ok(())
         }
         Some(Command::Replay {
             replay,

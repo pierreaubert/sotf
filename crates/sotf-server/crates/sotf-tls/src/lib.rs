@@ -8,6 +8,7 @@ pub mod trusted_clients;
 
 pub use cert_gen::fingerprint;
 pub use cert_store::CertStore;
+#[allow(deprecated)]
 pub use client::{
     AutoAcceptTofuVerifier, TofuVerifier, build_auto_accept_client_tls_config_for_port,
     build_client_tls_config, build_client_tls_config_with_cert,

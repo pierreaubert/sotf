@@ -131,6 +131,12 @@ pub(super) fn compute_body_len(file_len: u64, start: u64, end: u64) -> u64 {
     }
 }
 
+pub(super) fn applicable_range<'a>(method: &str, range: Option<&'a str>) -> Option<&'a str> {
+    range.filter(|value| {
+        method == "GET" && value.trim().starts_with("bytes=") && !value.contains(',')
+    })
+}
+
 pub(super) async fn handle_media(
     writer: &mut tokio::net::tcp::OwnedWriteHalf,
     method: &str,
@@ -187,6 +193,9 @@ pub(super) async fn handle_media(
     };
     let file_len = metadata.len();
 
+    // Range applies only to GET; unknown units and multi-range requests can
+    // be served as complete representations when multipart is unsupported.
+    let range_header = applicable_range(method, range_header);
     let Ok(range) = parse_range_header(range_header, file_len) else {
         let header = format!(
             "HTTP/1.1 416 Range Not Satisfiable\r\n\

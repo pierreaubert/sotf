@@ -77,6 +77,22 @@ fn main() {
     }
 
     match cli.command {
+        Commands::TrustServer {
+            url,
+            fingerprint,
+            replace,
+            config_dir,
+        } => {
+            if let Some(dir) = config_dir {
+                sotf_audio_player::config::set_config_dir_override(dir);
+            }
+            if let Err(error) =
+                diagnostics::trust_server(&url, fingerprint.as_deref(), replace.as_deref())
+            {
+                eprintln!("Certificate trust failed: {error}");
+                std::process::exit(1);
+            }
+        }
         Commands::Devices => {
             if let Err(e) = list_devices() {
                 let e = redact_secrets(&e.clone());

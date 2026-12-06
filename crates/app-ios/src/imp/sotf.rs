@@ -1,3 +1,4 @@
+use super::consts::AUDIO_INTERRUPTION;
 use super::consts::GLOBAL_PLAYER;
 use super::misc::ffi_guard;
 use super::pending::pending_dynamic_type_scales;
@@ -245,10 +246,8 @@ pub extern "C" fn sotf_ios_start() {
                         let mut app = temp_app;
                         app.load_audio_devices();
 
-                        // Auto-add the iOS sandbox Music directory to the library
                         if let Some(music_dir) = get_ios_music_directory() {
-                            log::info!("Adding iOS music directory: {}", music_dir.display());
-                            app.add_directory_quiet(music_dir);
+                            app.configure_mobile_music_directory(music_dir);
                         }
 
                         app.start_remote_server_discovery();
@@ -260,7 +259,13 @@ pub extern "C" fn sotf_ios_start() {
                         }
                     });
 
-                    cx.new(|cx| ui::PlayerView::new(app_state.clone(), cx))
+                    let view = cx.new(|cx| ui::PlayerView::new(app_state.clone(), cx));
+                    let mut now_playing = super::update::NowPlayingPublisher::default();
+                    cx.observe(&view, move |_, cx| {
+                        now_playing.sync(&app_state.read(cx).app);
+                    })
+                    .detach();
+                    view
                 },
             );
 
@@ -366,20 +371,37 @@ pub extern "C" fn sotf_ios_qr_scanned(payload: *const std::ffi::c_char) {
 }
 
 /// Called when an audio interruption begins or ends (phone call, alarm, Siri).
-/// `began` = true means pause, false means resume.
+/// `may_resume` is true only after the audio session is reactivated.
 #[unsafe(no_mangle)]
-pub extern "C" fn sotf_ios_audio_interrupted(began: bool) {
+pub extern "C" fn sotf_ios_audio_interrupted(
+    began: bool,
+    may_resume: bool,
+    activation_failed: bool,
+) {
     ffi_guard(|| {
         let Some(player) = GLOBAL_PLAYER.get() else {
             return;
         };
 
+        if activation_failed {
+            player.report_failure(
+                "audio session",
+                "Could not activate audio. Try playing again.".into(),
+            );
+        }
+
+        let mut interruption = AUDIO_INTERRUPTION.lock().unwrap_or_else(|e| e.into_inner());
         if began {
-            log::info!("[iOS] Audio interrupted — pausing");
-            let _ = player.pause();
-        } else {
-            log::info!("[iOS] Audio interruption ended — resuming");
-            let _ = player.resume();
+            if interruption.is_none() {
+                match player.begin_interruption() {
+                    Ok(pause) => *interruption = Some(pause),
+                    Err(error) => log::warn!("[iOS] Failed to pause for interruption: {error}"),
+                }
+            }
+        } else if let Some(pause) = interruption.take()
+            && let Err(error) = player.end_interruption(pause, may_resume)
+        {
+            log::warn!("[iOS] Failed to finish interruption: {error}");
         }
     })
 }

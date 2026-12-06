@@ -48,6 +48,7 @@ use gpui_ui_kit::{
     SliderSize, Text,
 };
 use math_audio_iir_fir::BiquadFilterType;
+use plugins_gpui::{EqCurveRenderCache, EqCurveRenderData, eq_frequency_points};
 use sotf_audio::plugins::EqFilterTopology;
 use sotf_audio_player::{EQFilter, PluginSettings};
 use sotf_audio_player_midi::mapping::MidiOverlay;
@@ -56,7 +57,7 @@ use sotf_plugins::param_specs::{
 };
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct EqBandIndexing {
@@ -202,30 +203,6 @@ fn apply_eq_chart_nudge(
 }
 
 #[expect(
-    clippy::cast_precision_loss,
-    reason = "UI controls and graph coordinates use approximate floating-point parameter values"
-)]
-fn eq_frequency_points() -> &'static [f64] {
-    static EQ_FREQUENCY_POINTS: OnceLock<Vec<f64>> = OnceLock::new();
-    EQ_FREQUENCY_POINTS
-        .get_or_init(|| {
-            const NUM_POINTS: usize = 240;
-            let min_freq = 20.0_f64;
-            let max_freq = 20000.0_f64;
-            let log_min = min_freq.ln();
-            let log_max = max_freq.ln();
-
-            (0..NUM_POINTS)
-                .map(|i| {
-                    let t = i as f64 / (NUM_POINTS - 1) as f64;
-                    (log_min + t * (log_max - log_min)).exp()
-                })
-                .collect()
-        })
-        .as_slice()
-}
-
-#[expect(
     clippy::cast_possible_truncation,
     reason = "UI controls and graph coordinates use approximate floating-point parameter values"
 )]
@@ -245,10 +222,7 @@ pub(crate) fn render_analog_eq_graph(
         EQFilter::new(BiquadFilterType::Highshelf, value(8), 0.71, value(9)),
     ];
     let points = eq_frequency_points();
-    let curve = eq_curve_cache()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get_or_build(&filters, points, sample_rate);
+    let curve = cached_eq_curves(&filters, points, sample_rate);
     let (min_db, max_db) = calculate_dynamic_y_range(&filters);
     let transparent = gpui::rgba(0x0000_0000);
     let chart_theme = ChartTheme {
@@ -317,97 +291,25 @@ pub(crate) fn render_analog_eq_graph(
         .into_any_element()
 }
 
-#[derive(Clone)]
-struct EqCurveRenderData {
-    combined_response: Vec<f64>,
-    band_responses: Vec<Vec<f64>>,
-}
-
-struct EqCurveRenderCache {
-    signature: String,
-    data: EqCurveRenderData,
-}
-
-impl EqCurveRenderCache {
-    fn empty() -> Self {
-        Self {
-            signature: String::new(),
-            data: EqCurveRenderData {
-                combined_response: Vec::new(),
-                band_responses: Vec::new(),
+fn cached_eq_curves(
+    filters: &[EQFilter],
+    frequencies: &[f64],
+    sample_rate: f64,
+) -> Arc<EqCurveRenderData> {
+    static CURVES: OnceLock<Mutex<EqCurveRenderCache<EQFilter>>> = OnceLock::new();
+    CURVES
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .for_bands(
+            filters,
+            Some(sample_rate),
+            frequencies,
+            |frequency| calculate_response_at_rate(filters, frequency, sample_rate),
+            |band, frequency| {
+                calculate_band_response_at_rate(&filters[band], frequency, sample_rate)
             },
-        }
-    }
-
-    fn get_or_build(
-        &mut self,
-        filters: &[EQFilter],
-        freq_points: &[f64],
-        sample_rate: f64,
-    ) -> EqCurveRenderData {
-        let signature = format!(
-            "{}:{:x}",
-            eq_curve_signature(filters, freq_points.len()),
-            sample_rate.to_bits()
-        );
-        if self.signature != signature {
-            self.data = EqCurveRenderData {
-                combined_response: freq_points
-                    .iter()
-                    .map(|&freq| calculate_response_at_rate(filters, freq, sample_rate))
-                    .collect(),
-                band_responses: filters
-                    .iter()
-                    .map(|filter| {
-                        freq_points
-                            .iter()
-                            .map(|&freq| calculate_band_response_at_rate(filter, freq, sample_rate))
-                            .collect()
-                    })
-                    .collect(),
-            };
-            self.signature = signature;
-        }
-        self.data.clone()
-    }
-}
-
-fn eq_curve_cache() -> &'static Mutex<EqCurveRenderCache> {
-    static EQ_CURVE_RENDER_CACHE: OnceLock<Mutex<EqCurveRenderCache>> = OnceLock::new();
-    EQ_CURVE_RENDER_CACHE.get_or_init(|| Mutex::new(EqCurveRenderCache::empty()))
-}
-
-fn eq_curve_signature(filters: &[EQFilter], freq_count: usize) -> String {
-    let mut signature = String::with_capacity(filters.len() * 64);
-    signature.push_str(&freq_count.to_string());
-    for filter in filters {
-        use std::fmt::Write;
-        let _ = write!(
-            signature,
-            "|{:?}:{:x}:{:x}:{:x}:{}:{}:{:?}:{}:{}",
-            filter.filter_type,
-            filter.frequency.to_bits(),
-            filter.q.to_bits(),
-            filter.gain_db.to_bits(),
-            filter.muted,
-            filter.solo,
-            filter.topology,
-            filter.order,
-            filter
-                .lambda
-                .map_or_default(|lambda| lambda.to_bits().to_string())
-        );
-        for section in &filter.kautz_sections {
-            let _ = write!(
-                signature,
-                ":k{:x},{:x},{:x}",
-                section.pole_freq.to_bits(),
-                section.q.to_bits(),
-                section.gain.to_bits()
-            );
-        }
-    }
-    signature
+        )
 }
 
 #[expect(
@@ -1665,12 +1567,7 @@ pub(crate) fn render_eq_visualization_sized(
 
     let freq_points = eq_frequency_points();
 
-    let curve_data = {
-        let mut cache = eq_curve_cache()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        cache.get_or_build(filters, freq_points, sample_rate)
-    };
+    let curve_data = cached_eq_curves(filters, freq_points, sample_rate);
 
     // Create chart theme from app theme
     let chart_theme = ChartTheme {
@@ -3330,6 +3227,7 @@ pub(crate) fn render_eq_header_controls(
         .iter()
         .chain(channel_filters.iter().flatten().flatten())
         .all(|filter| filter.order == 2);
+    let svf_active = *topology == 1.0;
     for (menu, label, value, choices) in [
         (
             0,
@@ -3340,10 +3238,11 @@ pub(crate) fn render_eq_header_controls(
         (
             1,
             "Oversampling",
-            *oversampling,
+            if svf_active { 1.0 } else { *oversampling },
             vec![(1.0, "1×"), (2.0, "2×"), (4.0, "4×")],
         ),
     ] {
+        let enabled = menu == 0 || !svf_active;
         let selected = choices
             .iter()
             .position(|(candidate, _)| *candidate == value)
@@ -3357,6 +3256,7 @@ pub(crate) fn render_eq_header_controls(
         let select = Select::new(("eq-header-select", plugin_idx * 2 + menu))
             .size(SelectSize::Xs)
             .aria_label(label)
+            .disabled(!enabled)
             .selected(choices[selected].0.to_string())
             .options(
                 choices
@@ -3367,7 +3267,7 @@ pub(crate) fn render_eq_header_controls(
                     })
                     .collect(),
             )
-            .is_open(open_menu == Some(menu))
+            .is_open(enabled && open_menu == Some(menu))
             .highlighted_index(if open_menu == Some(menu) {
                 highlight
             } else {
@@ -3412,14 +3312,16 @@ pub(crate) fn render_eq_header_controls(
                 }
             });
         #[cfg(feature = "dev-api")]
-        let select = select.dev_track(format!(
-            "eq.header.{}",
+        let select = select.dev_track_with_state(
             if menu == 0 {
-                "topology"
+                "eq.header.topology"
             } else {
-                "oversampling"
-            }
-        ));
+                "eq.header.oversampling"
+            },
+            crate::app::dev_api::DevElementState::default()
+                .enabled(enabled)
+                .text(choices[selected].1),
+        );
         row = row.child(
             div()
                 .flex()
@@ -3512,9 +3414,13 @@ pub(crate) fn adjust_eq_global_control(
                 *auto_gain_enabled = !*auto_gain_enabled;
             }
             (
-                PluginSettings::EQ { oversampling, .. },
+                PluginSettings::EQ {
+                    topology,
+                    oversampling,
+                    ..
+                },
                 EqGlobalControl::StandardOversampling(factor),
-            ) => {
+            ) if *topology != 1.0 => {
                 *oversampling = factor;
             }
             (PluginSettings::LinearPhaseEq { num_filters, .. }, EqGlobalControl::LpNumFilters) => {

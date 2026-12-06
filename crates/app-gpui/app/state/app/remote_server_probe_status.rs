@@ -1,6 +1,7 @@
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RemoteServerProbeStatus {
     Testing,
+    AwaitingCertificateApproval(String),
     Reachable {
         friendly_name: String,
         version: String,
@@ -17,6 +18,16 @@ impl RemoteServerProbeStatus {
     pub fn label(&self) -> String {
         match self {
             Self::Testing => "testing".to_string(),
+            Self::AwaitingCertificateApproval(fingerprint) => {
+                let mut grouped = String::with_capacity(fingerprint.len() + 3);
+                for (index, character) in fingerprint.chars().enumerate() {
+                    if index > 0 && index % 24 == 0 {
+                        grouped.push(' ');
+                    }
+                    grouped.push(character);
+                }
+                format!("Verify this SHA-256 fingerprint with the server, then approve: {grouped}")
+            }
             Self::Reachable {
                 version,
                 auth_required,

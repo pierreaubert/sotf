@@ -923,7 +923,16 @@ impl PlayerView {
 
     /// Open directory dialog to select recording output directory
     pub(crate) fn browse_recording_directory(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "This file operation is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let weak_state = self.state.downgrade();
 
@@ -2409,7 +2418,16 @@ impl PlayerView {
         channel_idx: usize,
         cx: &mut Context<Self>,
     ) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "This file operation is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let weak_state = self.state.downgrade();
 

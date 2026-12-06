@@ -90,7 +90,12 @@ impl PlayerView {
             }
         }
 
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.choose_android_music_folder(cx);
+        }
+
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             if self.state.read(cx).app.settings.library.picker_open {
                 return;
@@ -111,6 +116,40 @@ impl PlayerView {
             })
             .detach();
         }
+    }
+
+    #[cfg(target_os = "android")]
+    fn choose_android_music_folder(&mut self, cx: &mut Context<Self>) {
+        if self.state.read(cx).app.settings.library.picker_open {
+            return;
+        }
+        self.state.update(cx, |state, _| {
+            state.app.settings.library.picker_open = true;
+        });
+        cx.spawn(async move |view: WeakEntity<PlayerView>, cx| {
+            let result = crate::android_files::choose_music().await;
+            let _ = view.update(cx, |view, cx| {
+                view.state.update(cx, |state, _| {
+                    state.app.settings.library.picker_open = false;
+                });
+                match result {
+                    Ok(None) => {}
+                    Ok(Some(path)) => {
+                        view.commit_library_settings_directory(path, cx);
+                    }
+                    Err(message) => {
+                        view.state.update(cx, |state, _| {
+                            state.app.ui_state.toast_message =
+                                Some(crate::app::ToastMessage::error(format!(
+                                    "Could not import music: {message}"
+                                )));
+                        });
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn confirm_remove_library_settings_directory(&mut self, index: usize, cx: &mut Context<Self>) {

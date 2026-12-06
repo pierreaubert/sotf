@@ -5,7 +5,9 @@
 # It detects the target architecture from PLATFORM_NAME/ARCHS (set by Xcode)
 # or defaults to the tvOS simulator.
 #
-# tvOS is a Tier 3 Rust target, so this script uses nightly + -Zbuild-std.
+# Use the installed target standard library when available. Otherwise nightly
+# builds the standard library from rust-src. Set SOTF_TVOS_TOOLCHAIN to select
+# another installed toolchain.
 #
 # Output: $SOTF_TVOS_RUST_LIB_DIR/libsotf_tvos.a, or Xcode's DERIVED_FILE_DIR/rust.
 
@@ -21,6 +23,7 @@ echo "  tvOS dir:  $TVOS_DIR"
 
 CARGO_BIN="${CARGO:-}"
 RUSTUP_BIN="${RUSTUP:-}"
+TVOS_TOOLCHAIN="${SOTF_TVOS_TOOLCHAIN:-nightly}"
 if [ -z "$CARGO_BIN" ] || [ -z "$RUSTUP_BIN" ]; then
     if command -v rustup >/dev/null 2>&1; then
         RUSTUP_BIN="$(command -v rustup)"
@@ -31,7 +34,7 @@ if [ -z "$CARGO_BIN" ] || [ -z "$RUSTUP_BIN" ]; then
         echo "       Install Rust or set RUSTUP=/path/to/rustup before running this script." >&2
         exit 127
     fi
-    CARGO_BIN="${CARGO:-$($RUSTUP_BIN which cargo --toolchain nightly 2>/dev/null || true)}"
+    CARGO_BIN="${CARGO:-$($RUSTUP_BIN which cargo --toolchain "$TVOS_TOOLCHAIN" 2>/dev/null || true)}"
 fi
 if [ -z "$CARGO_BIN" ] || [ ! -x "$CARGO_BIN" ]; then
     if command -v cargo >/dev/null 2>&1; then
@@ -62,15 +65,19 @@ echo "  Target:    $RUST_TARGET"
 echo "  Profile:   $PROFILE"
 echo "  Cargo:     $CARGO_BIN"
 
-# Build the static library. tvOS is Tier 3, so we need nightly + build-std.
+# Build the static library using an installed target or build-std.
 cd "$WORKSPACE_ROOT"
+BUILD_STD_ARG=""
+if ! "$RUSTUP_BIN" target list --installed --toolchain "$TVOS_TOOLCHAIN" | grep -Fxq "$RUST_TARGET"; then
+    BUILD_STD_ARG="-Zbuild-std"
+fi
 
 if [ "$PROFILE" = "release" ]; then
-    "$CARGO_BIN" +nightly build -p sotf-tvos --target "$RUST_TARGET" --release -Zbuild-std
-    LIB_DIR="target/$RUST_TARGET/release"
+    "$RUSTUP_BIN" run "$TVOS_TOOLCHAIN" "$CARGO_BIN" build -p sotf-tvos --target "$RUST_TARGET" --release ${BUILD_STD_ARG:+"$BUILD_STD_ARG"}
+    LIB_DIR="${CARGO_TARGET_DIR:-target}/$RUST_TARGET/release"
 else
-    "$CARGO_BIN" +nightly build -p sotf-tvos --target "$RUST_TARGET" -Zbuild-std
-    LIB_DIR="target/$RUST_TARGET/debug"
+    "$RUSTUP_BIN" run "$TVOS_TOOLCHAIN" "$CARGO_BIN" build -p sotf-tvos --target "$RUST_TARGET" ${BUILD_STD_ARG:+"$BUILD_STD_ARG"}
+    LIB_DIR="${CARGO_TARGET_DIR:-target}/$RUST_TARGET/debug"
 fi
 
 # Copy the .a file to Xcode's derived-file area so build outputs never land in

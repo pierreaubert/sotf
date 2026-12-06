@@ -213,13 +213,22 @@ async fn fetch_sotf_peer_albums(
     const PAGE_LIMIT: usize = 250;
     let mut offset = 0;
     let mut albums = Vec::new();
+    let mut snapshot = None;
+    let mut seen_ids = std::collections::HashSet::new();
 
     loop {
         let page = client
             .library_albums_page(offset, PAGE_LIMIT, None, Some("artist_title"))
             .await?;
         let page_len = page.albums.len();
+        validate_peer_page(&page, offset, &mut snapshot)?;
         for album in page.albums {
+            if !seen_ids.insert(album.id.clone()) {
+                return Err(SotfApiClientError::Api {
+                    status: 200,
+                    message: "peer returned a duplicate album in its library snapshot".to_string(),
+                });
+            }
             let tracks = client.album_tracks(&album.id).await?;
             albums.push(sotf_api_album_to_provider_album(client, album, tracks)?);
         }
@@ -229,7 +238,31 @@ async fn fetch_sotf_peer_albums(
         }
     }
 
+    let final_page = client
+        .library_albums_page(0, 1, None, Some("artist_title"))
+        .await?;
+    validate_peer_page(&final_page, 0, &mut snapshot)?;
     Ok(albums)
+}
+
+fn validate_peer_page(
+    page: &crate::sotf_api_client::SotfApiAlbumList,
+    offset: usize,
+    snapshot: &mut Option<(usize, u64)>,
+) -> Result<(), SotfApiClientError> {
+    let expected = *snapshot.get_or_insert((page.total, page.library_version));
+    let count = page.albums.len();
+    if (page.total, page.library_version) != expected
+        || page.offset != offset
+        || (count == 0 && offset < page.total)
+        || count > page.total.saturating_sub(offset)
+    {
+        return Err(SotfApiClientError::Api {
+            status: 200,
+            message: "peer returned an inconsistent or incomplete library snapshot".to_string(),
+        });
+    }
+    Ok(())
 }
 
 /// Build the scan-path persister for rotated Tidal tokens: writes the new
@@ -371,5 +404,46 @@ mod tests {
         persister("new-access", Some("new-refresh"));
 
         assert!(saved.lock().unwrap_or_else(|e| e.into_inner()).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod pagination_tests {
+    use super::*;
+    use crate::sotf_api_client::SotfApiAlbumList;
+
+    #[test]
+    fn incomplete_or_changed_peer_snapshot_is_rejected() {
+        let mut expected = None;
+        let mut page = SotfApiAlbumList {
+            albums: vec![],
+            total: 1,
+            offset: 0,
+            limit: 250,
+            library_version: 1,
+        };
+        assert!(validate_peer_page(&page, 0, &mut expected).is_err());
+        page.total = 0;
+        expected = None;
+        assert!(validate_peer_page(&page, 0, &mut expected).is_ok());
+        page.library_version = 2;
+        assert!(validate_peer_page(&page, 0, &mut expected).is_err());
+    }
+    #[tokio::test]
+    #[ignore = "requires permission to bind a loopback socket"]
+    async fn incomplete_peer_snapshot_fails_over_http() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0_u8; 4096];
+            let _ = stream.read(&mut request).unwrap();
+            let body = r#"{"albums":[],"total":1,"offset":0,"limit":250,"library_version":1}"#;
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+        });
+        let client = SotfApiClient::new(format!("http://{address}"), "test-token").unwrap();
+        assert!(fetch_sotf_peer_albums(&client).await.is_err());
+        server.join().unwrap();
     }
 }

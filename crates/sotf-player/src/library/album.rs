@@ -177,6 +177,19 @@ impl Album {
     reason = "Metadata extraction and album grouping keep their per-format or per-group decisions together"
 )]
 pub(super) fn extract_metadata(path: &Path) -> Result<TrackMetadata, Box<dyn std::error::Error>> {
+    #[cfg(feature = "iamf")]
+    if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("iamf"))
+    {
+        let (_, spec) = sotf_audio::probe_file(path)?;
+        return Ok(TrackMetadata {
+            channels: Some(u32::from(spec.channels)),
+            sample_rate: Some(spec.sample_rate),
+            bit_depth: Some(u32::from(spec.bits_per_sample)),
+            ..TrackMetadata::default()
+        });
+    }
     let file = std::fs::File::open(path)?;
     let mss = MediaSourceStream::new(
         Box::new(file),

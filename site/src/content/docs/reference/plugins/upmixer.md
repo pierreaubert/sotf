@@ -12,7 +12,7 @@ Stereo to surround upmixing (2ch to 5.0/5.1/7.1) using FFT-based spatial decompo
 
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
-| Speaker Config | Choice (2.0, 5.0, 5.1, 7.1, 5.1.2, 5.1.4, 7.1.2, 7.1.4, 9.1.4, 9.1.6) | 10 options | 5.1 | - | Target surround speaker layout |
+| Speaker Config | Choice (2.0, 5.0, 5.1, 7.1, 5.1.2, 5.1.4, 7.1.2, 7.1.4, 9.1.4, 9.1.6, 5.1.6, 7.0) | 12 options | 5.1 | - | Target surround speaker layout |
 | Safety Cap | Float | 0 .. 3 | 3 | dB | Max output headroom limit |
 
 ### Gains
@@ -68,6 +68,7 @@ Stereo to surround upmixing (2ch to 5.0/5.1/7.1) using FFT-based spatial decompo
 | Height HF Cap | Float | 8000 .. 20000 | 16000 | Hz | High-frequency limit for heights |
 | Height Trans Red | Float | 0 .. 1 | 0.6 | - | Soften transients in height feed |
 | Height Direct Leak | Float | 0 .. 0.5 | 0.15 | - | Direct signal bleed into heights |
+| Bypass Heights | Bool | On / Off | Off | - | Mute generated heights while leaving the bed and bass routing active |
 
 ### Surround
 
@@ -96,6 +97,7 @@ Stereo to surround upmixing (2ch to 5.0/5.1/7.1) using FFT-based spatial decompo
 | Freq Resolution | Choice (ERB, Fine ERB, Per Bin) | 3 options | ERB | - | Frequency band grouping method |
 | Multi-Source Extraction | Bool | On / Off | Off | - | Extract multiple sound sources |
 | Multi-Source Threshold | Float | 0.05 .. 0.5 | 0.1 | - | Source separation sensitivity |
+| Binaural Preview | Bool | On / Off | Off | - | Preview surround output binaurally (headphone monitoring, changes output to 2ch) |
 
 ### Diagnostics
 
@@ -106,12 +108,6 @@ Stereo to surround upmixing (2ch to 5.0/5.1/7.1) using FFT-based spatial decompo
 | Bypass All | Bool | On / Off | Off | - | Pass audio through unprocessed |
 | ML Detection | Bool | On / Off | Off | - | Use ML model for source detect |
 
-### Config
-
-| Parameter | Type | Range | Default | Unit | Description |
-|-----------|------|-------|---------|------|-------------|
-| Binaural Preview | Bool | On / Off | Off | - | Preview surround output binaurally (headphone monitoring, changes output to 2ch) |
-
 ### Auto Gain
 
 | Parameter | Type | Range | Default | Unit | Description |
@@ -120,6 +116,30 @@ Stereo to surround upmixing (2ch to 5.0/5.1/7.1) using FFT-based spatial decompo
 | AG Max | Float | 0 .. 24 | 12 | dB | Maximum auto gain correction |
 | AG Smoothing | Float | 10 .. 500 | 100 | ms | Auto gain transition time |
 
+### Surround Bass
+
+| Parameter | Type | Range | Default | Unit | Description |
+|-----------|------|-------|---------|------|-------------|
+| Bass Mode | Choice (Off, Derived, Managed) | 3 options | Off | - | Preserve the bed, derive bass, or manage selected speakers |
+| Bass Crossover | Float | 20 .. 180 | 80 | Hz | Crossover frequency for the selected speakers |
+| Bass Gain | Float | -60 .. 12 | 0 | dB | Gain on the generated subwoofer feed |
+| LFE Playback Gain | Float | 0 .. 10 | 0 | dB | Downstream LFE playback boost compensated in derived bass |
+| Combine LFE | Bool | On / Off | Off | - | Explicitly combine existing LFE and generated bass |
+| Bass Front Left | Bool | On / Off | On | - | - |
+| Bass Front Right | Bool | On / Off | On | - | - |
+| Bass Center | Bool | On / Off | On | - | - |
+| Bass Side Left | Bool | On / Off | On | - | - |
+| Bass Side Right | Bool | On / Off | On | - | - |
+| Bass Back Left | Bool | On / Off | On | - | - |
+| Bass Back Right | Bool | On / Off | On | - | - |
+| Bypass Surround | Bool | On / Off | Off | - | Return the delayed bed while bypassing height and bass processing |
+
+### Input
+
+| Parameter | Type | Range | Default | Unit | Description |
+|-----------|------|-------|---------|------|-------------|
+| Input Layout | Choice (Stereo, 5.0, 5.1, 7.1, Custom, 7.0) | 6 options | Stereo | - | Declared role order of the incoming audio |
+
 :::note
-**Structural parameters** (Speaker Config, Decor Mode, Velvet Duration, Velvet Density, Low Latency, Freq Resolution, Bypass Decor, Binaural Preview) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+**Structural parameters** (Speaker Config, LFE Cutoff, Upmix Crossover, Decor Mode, Velvet Duration, Velvet Density, Height HF Cap, Low Latency, Freq Resolution, Bypass Decor, Bypass All, ML Detection, Binaural Preview, Bass Mode, Bass Crossover, Bass Gain, LFE Playback Gain, Combine LFE, Bass Front Left, Bass Front Right, Bass Center, Bass Side Left, Bass Side Right, Bass Back Left, Bass Back Right, Input Layout) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
 :::

@@ -179,8 +179,9 @@ fn spotify_audio_quality(quality: &str) -> AudioQuality {
     match quality.to_ascii_uppercase().as_str() {
         "LOW" => AudioQuality::Low,
         "NORMAL" => AudioQuality::Normal,
-        // "HIGH", "VERYHIGH" and anything unrecognized fall back to High —
-        // the service maps High/Lossless/HiRes to its best (320 kbps) bitrate.
+        "LOSSLESS" => AudioQuality::Lossless,
+        "HI_RES" | "HI_RES_LOSSLESS" | "HIRES" => AudioQuality::HiRes,
+        // "HIGH", "VERYHIGH" and unrecognized values fall back to High.
         _ => AudioQuality::High,
     }
 }
@@ -859,6 +860,11 @@ mod tests {
         ];
         assert_eq!(select_spotify_quality(&enabled), AudioQuality::Normal);
         assert_eq!(spotify_audio_quality("VeryHigh"), AudioQuality::High);
+        assert_eq!(spotify_audio_quality("Lossless"), AudioQuality::Lossless);
+        assert_eq!(
+            spotify_audio_quality("HI_RES_LOSSLESS"),
+            AudioQuality::HiRes
+        );
         assert_eq!(spotify_audio_quality("unknown"), AudioQuality::High);
     }
 

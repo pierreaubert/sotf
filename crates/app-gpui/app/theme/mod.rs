@@ -16,6 +16,19 @@ use gpui_themes::{
 };
 use gpui_ui_kit::theme::{Theme as UiKitTheme, ThemeVariant as UiKitThemeVariant};
 
+/// Use the font bundled with the tvOS app for every design language.
+pub fn platform_design_system(mut system: gpui_design::DesignSystem) -> gpui_design::DesignSystem {
+    #[cfg(target_os = "tvos")]
+    {
+        system.typography.font_family = "B612".into();
+    }
+    #[cfg(not(target_os = "tvos"))]
+    {
+        let _ = &mut system;
+    }
+    system
+}
+
 pub mod accessible;
 pub mod black;
 pub mod black_and_white;
@@ -202,6 +215,12 @@ impl Theme {
     /// Resolve the font family to use for this theme, falling back to the
     /// active design system's typography font when the theme has no override.
     pub fn resolved_font_family(&self, cx: &App) -> SharedString {
+        #[cfg(target_os = "tvos")]
+        {
+            let _ = cx;
+            return "B612".into();
+        }
+        #[cfg(not(target_os = "tvos"))]
         self.layout
             .font_family
             .clone()
@@ -318,7 +337,7 @@ impl Theme {
         theme.plugin_palette.band_colors = editor_theme
             .band_colors
             .iter()
-            .map(gpui_ui_kit::Color::to_rgba)
+            .map(|color| color.to_rgba())
             .collect();
         theme.plugin_palette.channel_colors = theme.plugin_palette.band_colors.clone();
         theme.plugin_palette.eq_curve_colors = EQCurveColors {

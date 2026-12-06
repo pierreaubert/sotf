@@ -53,6 +53,127 @@ impl MusicLibrary {
         Self::default()
     }
 
+    /// Relocate the app-owned mobile Music directory after a container change.
+    ///
+    /// Updates matching local paths in the database and the loaded library.
+    /// Unrelated roots remain unchanged. Existing IDs and history are retained.
+    /// Returns whether the configured directory roots changed.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid container path, conflicting stored paths,
+    /// or a database failure. Conflicts leave the database and library unchanged.
+    pub fn set_mobile_music_directory(
+        &mut self,
+        current: PathBuf,
+    ) -> Result<bool, Box<dyn std::error::Error>> {
+        let root = super::mobile_paths::MobileMusicRoot::new(current.clone())?;
+        let mut albums = self.albums.clone();
+        let mut destinations = HashMap::<PathBuf, PathBuf>::new();
+        for album in &mut albums {
+            if let Some(path) = &mut album.album_art_path
+                && let Some(rebased) = root.rebase(path)
+            {
+                *path = rebased;
+            }
+            for track in &mut album.tracks {
+                let old = track.path.clone();
+                if let Some(rebased) = root.rebase(&old) {
+                    track.path = rebased;
+                }
+                if let Some(previous) = destinations.insert(track.path.clone(), old.clone())
+                    && previous != old
+                {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::AlreadyExists,
+                        "Multiple library tracks map to the same mobile path",
+                    )
+                    .into());
+                }
+                if let Some(sotf_audio::decoder::AudioSource::File(path)) = &mut track.source
+                    && let Some(rebased) = root.rebase(path)
+                {
+                    *path = rebased;
+                }
+            }
+        }
+        fn rebase_directory(
+            directory: &mut DirectoryInfo,
+            root: &super::mobile_paths::MobileMusicRoot,
+        ) {
+            if let Some(path) = root.rebase(&directory.path) {
+                directory.path = path;
+            }
+            for child in &mut directory.subdirectories {
+                rebase_directory(child, root);
+            }
+        }
+        fn merge_directory(existing: &mut DirectoryInfo, incoming: DirectoryInfo) {
+            existing.file_count = existing.file_count.max(incoming.file_count);
+            existing.album_count = existing.album_count.max(incoming.album_count);
+            existing.last_scanned = existing.last_scanned.max(incoming.last_scanned);
+            existing.expanded |= incoming.expanded;
+            existing.children_loaded |= incoming.children_loaded;
+            for child in incoming.subdirectories {
+                if let Some(previous) = existing
+                    .subdirectories
+                    .iter_mut()
+                    .find(|item| item.path == child.path)
+                {
+                    merge_directory(previous, child);
+                } else {
+                    existing.subdirectories.push(child);
+                }
+            }
+        }
+        let old_roots: Vec<_> = self
+            .directories
+            .iter()
+            .map(|directory| directory.path.clone())
+            .collect();
+        let mut directories: Vec<DirectoryInfo> = Vec::new();
+        for mut directory in self.directories.clone() {
+            rebase_directory(&mut directory, &root);
+            if let Some(existing) = directories
+                .iter_mut()
+                .find(|item| item.path == directory.path)
+            {
+                merge_directory(existing, directory);
+            } else {
+                directories.push(directory);
+            }
+        }
+        if !directories
+            .iter()
+            .any(|directory| directory.path == current)
+        {
+            directories.push(build_directory_info(current));
+        }
+        let roots_changed = old_roots
+            != directories
+                .iter()
+                .map(|directory| directory.path.clone())
+                .collect::<Vec<_>>();
+        let mut history = HashMap::new();
+        for (path, timestamp) in &self.last_played_by_track {
+            let path = root.rebase(path).unwrap_or_else(|| path.clone());
+            history
+                .entry(path)
+                .and_modify(|value: &mut u64| *value = (*value).max(*timestamp))
+                .or_insert(*timestamp);
+        }
+        let stats = LibraryStats::compute(&albums);
+        let directory_stats = compute_directory_stats(&albums);
+        if let Some(database) = &mut self.db {
+            database.rebase_mobile_music_paths(&root)?;
+        }
+        self.albums = albums;
+        self.directories = directories;
+        self.last_played_by_track = history;
+        self.stats_cache = stats;
+        self.dir_stats_cache = directory_stats;
+        Ok(roots_changed)
+    }
+
     pub fn album_count(&self) -> usize {
         self.albums.len()
     }
@@ -243,99 +364,76 @@ impl MusicLibrary {
     /// Returns an error if library filesystem access, scanning, or database operations fail.
     pub fn load_from_database(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let t_total = std::time::Instant::now();
-
         if let Some(db) = &self.db {
-            // Load albums
-            self.albums = db.load_library()?;
-            self.last_played_by_track = db.get_all_track_last_played()?;
-            self.stats_cache = LibraryStats::compute(&self.albums);
-            let t_after_albums = std::time::Instant::now();
+            let albums = db.load_library()?;
+            let last_played_by_track = db.get_all_track_last_played()?;
+            let stats_cache = LibraryStats::compute(&albums);
+            let dir_stats_cache = compute_directory_stats(&albums);
+            let scanned_dirs = db.get_scanned_directories()?;
 
-            // Clear existing directories before rebuilding from database
-            self.directories.clear();
+            let mut scan_times: HashMap<PathBuf, u64> = HashMap::new();
+            for (path, _, _, time) in scanned_dirs {
+                let path = path.canonicalize().unwrap_or(path);
+                scan_times
+                    .entry(path)
+                    .and_modify(|last| *last = (*last).max(time))
+                    .or_insert(time);
+            }
 
-            // Compute directory stats from the loaded albums
-            // This gives us stats for every directory that contains tracks
-            // Cache it for lazy loading of subdirectories later
-            self.dir_stats_cache = compute_directory_stats(&self.albums);
-            let stats_map = &self.dir_stats_cache;
-
-            // Load previously scanned directories with their stats
-            let mut scanned_dirs = db.get_scanned_directories()?;
-
-            // Filter to only keep directories that exist on disk
-            scanned_dirs.retain(|(path, _, _, _)| path.exists());
-
-            // Canonicalize paths to handle case sensitivity and symlinks
-            // Build a map of canonical path -> (original path, stats)
-            let mut canonical_map: std::collections::HashMap<
-                PathBuf,
-                (PathBuf, usize, usize, u64),
-            > = std::collections::HashMap::new();
-
-            for (dir_path, track_count, album_count, last_scan) in scanned_dirs {
-                if let Ok(canonical) = dir_path.canonicalize() {
-                    // If we already have this canonical path, keep the one with more recent scan time
-                    canonical_map
-                        .entry(canonical.clone())
-                        .and_modify(|e| {
-                            if last_scan > e.3 {
-                                *e = (dir_path.clone(), track_count, album_count, last_scan);
-                            }
-                        })
-                        .or_insert((dir_path, track_count, album_count, last_scan));
+            // Saved roots are authoritative when supplied. Scan history is a
+            // fallback for callers that have no independent configuration.
+            let mut roots: Vec<(PathBuf, PathBuf)> = if self.directories.is_empty() {
+                scan_times
+                    .keys()
+                    .filter(|path| path.exists())
+                    .map(|path| (path.clone(), path.clone()))
+                    .collect()
+            } else {
+                self.directories
+                    .iter()
+                    .map(|directory| {
+                        let original = directory.path.clone();
+                        let canonical =
+                            original.canonicalize().unwrap_or_else(|_| original.clone());
+                        (canonical, original)
+                    })
+                    .collect()
+            };
+            roots.sort_by(|(left, _), (right, _)| {
+                left.components()
+                    .count()
+                    .cmp(&right.components().count())
+                    .then(left.cmp(right))
+            });
+            let mut directories = Vec::new();
+            let mut retained_paths: Vec<PathBuf> = Vec::new();
+            for (canonical, original) in roots {
+                if retained_paths
+                    .iter()
+                    .any(|parent| canonical.starts_with(parent))
+                {
+                    continue;
                 }
+                let (tracks, albums) =
+                    compute_aggregate_stats_for_path(&canonical, &dir_stats_cache);
+                let last_scanned = scan_times
+                    .get(&canonical)
+                    .map(|time| std::time::UNIX_EPOCH + std::time::Duration::from_secs(*time));
+                directories.push(build_directory_shallow(
+                    original,
+                    tracks,
+                    albums,
+                    last_scanned,
+                ));
+                retained_paths.push(canonical);
             }
-
-            // Convert back to vec for sorting
-            let mut canonical_dirs: Vec<(PathBuf, PathBuf, usize, usize, u64)> = canonical_map
-                .into_iter()
-                .map(|(canonical, (original, track, album, scan))| {
-                    (canonical, original, track, album, scan)
-                })
-                .collect();
-
-            // Sort by path depth (shorter paths first) to ensure we keep parents
-            canonical_dirs.sort_by_key(|(canonical, _, _, _, _)| canonical.components().count());
-
-            // Remove subdirectories - only keep top-level parents
-            let mut filtered_dirs: Vec<(PathBuf, PathBuf, usize, usize, u64)> = Vec::new();
-            for (canonical, original, track_count, album_count, last_scan) in canonical_dirs {
-                // Check if this directory is a subtree of any already-added directory
-                let is_subtree = filtered_dirs.iter().any(|(parent_canonical, _, _, _, _)| {
-                    canonical.starts_with(parent_canonical) && canonical != *parent_canonical
-                });
-
-                if !is_subtree {
-                    // This is a new top-level directory, add it
-                    filtered_dirs.push((canonical, original, track_count, album_count, last_scan));
-                }
-            }
-
-            let t_before_tree = std::time::Instant::now();
-
-            // Build shallow directory nodes — no recursive filesystem walk.
-            // Subdirectories are loaded lazily when the user expands a node.
-            // Aggregate stats are computed from the in-memory stats_map.
-            for (canonical_path, _original_path, _track_count, _album_count, last_scan) in
-                filtered_dirs
-            {
-                let last_scanned =
-                    Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(last_scan));
-
-                let (tracks, albums) = compute_aggregate_stats_for_path(&canonical_path, stats_map);
-
-                let dir_info =
-                    build_directory_shallow(canonical_path, tracks, albums, last_scanned);
-
-                self.directories.push(dir_info);
-            }
-
+            self.albums = albums;
+            self.last_played_by_track = last_played_by_track;
+            self.stats_cache = stats_cache;
+            self.dir_stats_cache = dir_stats_cache;
+            self.directories = directories;
             log::info!(
-                "[startup] load_from_database: db_load={:.1}ms dir_processing={:.1}ms dir_tree_build={:.1}ms total={:.1}ms ({} albums, {} dirs)",
-                t_after_albums.duration_since(t_total).as_secs_f64() * 1000.0,
-                t_before_tree.duration_since(t_after_albums).as_secs_f64() * 1000.0,
-                t_before_tree.elapsed().as_secs_f64() * 1000.0,
+                "[startup] load_from_database: {:.1}ms ({} albums, {} dirs)",
                 t_total.elapsed().as_secs_f64() * 1000.0,
                 self.albums.len(),
                 self.directories.len(),
@@ -1063,11 +1161,8 @@ impl MusicLibrary {
         // For simplicity, let's count unique albums found in this directory (non-recursive)
         // We'll use a local map for this directory's albums
 
-        for entry in WalkDir::new(dir)
-            .follow_links(true)
-            .into_iter()
-            .filter_map(std::result::Result::ok)
-        {
+        for entry in WalkDir::new(dir).follow_links(true) {
+            let entry = entry?;
             let path = entry.path();
 
             // Periodically check cancellation (every file is too frequent? maybe every 100?)

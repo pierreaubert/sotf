@@ -1,0 +1,37 @@
+name: Check out sibling workspaces
+description: Check out pinned path dependencies for standalone CI
+inputs:
+  token:
+    description: Token with access to companion repositories
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: ${{ github.repository_owner }}/sotf-capture
+        github-server-url: ${{ github.server_url }}
+        token: ${{ inputs.token }}
+        ref: e351e7fab13e1ced3ca132d2668d23fce563f0cb
+        path: sotf-capture
+    - uses: actions/checkout@v4
+      with:
+        repository: ${{ github.repository_owner }}/sotf-daw
+        github-server-url: ${{ github.server_url }}
+        token: ${{ inputs.token }}
+        ref: aff427ecf229a9df7ed6ca7f7def5ab8dc639196
+        path: sotf-daw
+    - uses: actions/checkout@v4
+      with:
+        repository: ${{ github.repository_owner }}/autoeq
+        github-server-url: ${{ github.server_url }}
+        token: ${{ inputs.token }}
+        ref: 653c9b854b4b7457dc19a8719f6957d6d425fa6f
+        path: autoeq
+    - uses: actions/checkout@v4
+      with:
+        repository: ${{ github.repository_owner }}/sotf-3rdparties
+        github-server-url: ${{ github.server_url }}
+        token: ${{ inputs.token }}
+        ref: 05f47ae9a5cede49d35f85b311c63459c2722130
+        path: sotf-3rdparties

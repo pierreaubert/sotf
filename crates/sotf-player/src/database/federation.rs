@@ -114,6 +114,11 @@ impl MusicDatabase {
     /// # Errors
     /// Returns an error if the delete fails.
     pub fn delete_federation_source(&self, source_id: &str) -> Result<bool, String> {
+        let transaction = self
+            .conn
+            .unchecked_transaction()
+            .map_err(|e| format!("begin source removal: {e}"))?;
+        self.unmerge_federation_source(source_id)?;
         let affected = self
             .conn
             .execute(
@@ -121,7 +126,9 @@ impl MusicDatabase {
                 params![source_id],
             )
             .map_err(|e| format!("delete_federation_source: {e}"))?;
-
+        transaction
+            .commit()
+            .map_err(|e| format!("commit source removal: {e}"))?;
         Ok(affected > 0)
     }
 
@@ -177,15 +184,14 @@ impl MusicDatabase {
     /// # Errors
     /// Returns an error if SQLite cannot execute the operation or convert stored values.
     pub fn get_federation_source_db_id(&self, source_id: &str) -> Result<Option<i64>, String> {
-        let id: Option<i64> = self
-            .conn
+        self.conn
             .query_row(
                 "SELECT id FROM library_sources WHERE source_id = ?1",
                 params![source_id],
                 |row| row.get(0),
             )
-            .ok();
-        Ok(id)
+            .optional()
+            .map_err(|e| format!("get federation source id: {e}"))
     }
 
     /// Merge an album from a federation source into the database.
@@ -463,7 +469,7 @@ impl MusicDatabase {
         let removed = self
             .conn
             .execute(
-                "DELETE FROM tracks WHERE id IN (
+                "DELETE FROM tracks WHERE path LIKE 'federation:%' AND id IN (
                      SELECT ts.track_id FROM track_sources ts
                      WHERE ts.source_id = ?1
                      AND ts.track_id NOT IN (
@@ -516,24 +522,30 @@ impl MusicDatabase {
             return Ok((0, 0));
         };
 
-        self.clear_federation_source_data(source_id)?;
-
         let removed_tracks = self
             .conn
             .execute(
                 "DELETE FROM tracks WHERE path LIKE 'federation:%'
-                 AND id NOT IN (SELECT DISTINCT track_id FROM track_sources)",
-                [],
+             AND id IN (SELECT track_id FROM track_sources WHERE source_id = ?1)
+             AND NOT EXISTS (SELECT 1 FROM track_sources ts
+                             WHERE ts.track_id = tracks.id AND ts.source_id != ?1)",
+                params![db_source_id],
             )
             .map_err(|e| format!("unmerge federation tracks: {e}"))?;
 
         let removed_albums = self
             .conn
             .execute(
-                "DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks)",
-                [],
+                "DELETE FROM albums
+             WHERE id IN (SELECT album_id FROM album_sources WHERE source_id = ?1)
+             AND NOT EXISTS (SELECT 1 FROM tracks WHERE tracks.album_id = albums.id)
+             AND NOT EXISTS (SELECT 1 FROM album_sources other
+                             WHERE other.album_id = albums.id AND other.source_id != ?1)",
+                params![db_source_id],
             )
             .map_err(|e| format!("unmerge federation albums: {e}"))?;
+
+        self.clear_federation_source_data(source_id)?;
 
         log::info!(
             "Unmerged federation source {source_id} (db id {db_source_id}): removed {removed_tracks} synthetic tracks and {removed_albums} orphan albums"

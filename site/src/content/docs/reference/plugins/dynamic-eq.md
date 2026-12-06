@@ -40,3 +40,7 @@ Frequency-dependent dynamic equalizer that adjusts filter gain based on signal l
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
 | Mix | Float | 0 .. 1 | 1 | % | Dry/wet mix |
+
+:::note
+**Structural parameters** (Num Bands, Link Channels) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+:::

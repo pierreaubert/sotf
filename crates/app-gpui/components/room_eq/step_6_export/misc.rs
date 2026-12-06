@@ -549,7 +549,16 @@ impl PlayerView {
             return;
         }
 
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "This file operation is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let state_entity = self.state.clone();
             // Convert DspChainOutput (player type) to the autoeq output
@@ -714,7 +723,16 @@ impl PlayerView {
             return;
         }
 
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "This file operation is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let state_entity = self.state.clone();
 
@@ -800,7 +818,16 @@ impl PlayerView {
     }
 
     pub(super) fn save_rack_backup(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "This file operation is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             // Get the current plugin graph
             let plugin_graph = {

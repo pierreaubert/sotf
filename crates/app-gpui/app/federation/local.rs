@@ -367,7 +367,7 @@ impl App {
 
         match run_sotf_api_request(client.revoke_trusted_client(fingerprint)) {
             Ok(_) => {
-                log::info!("[pairing] Revoked client with fingerprint {fingerprint}");
+                log::info!("[pairing] Revoked a trusted client");
                 self.federation.pairing_error = None;
                 self.refresh_pairing_state();
             }

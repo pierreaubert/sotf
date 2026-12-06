@@ -16,10 +16,11 @@ use sotf_services::{
     AudioQuality, PcmStream, ServiceAlbum, ServiceCredentials, ServiceError, ServiceStreamResult,
     ServiceTrack, StreamingService, redact_secret,
 };
+use std::collections::VecDeque;
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::mpsc;
+use std::sync::{Condvar, Mutex};
 use vergen as _;
 
 mod async_runtime;
@@ -51,7 +52,7 @@ pub struct SpotifyService {
     /// Active librespot player handle. Kept alive across `start_stream` so the
     /// decoder thread keeps running, and shut down explicitly in
     /// `stop_stream` (or on drop) to release CPU and network resources.
-    player: Option<std::sync::Arc<librespot_playback::player::Player>>,
+    player: Option<ActiveStream>,
     /// Drives async HTTP from the sync trait surface (ambient runtime when
     /// available, embedded fallback otherwise).
     rt: Arc<async_runtime::AsyncRuntime>,
@@ -106,13 +107,16 @@ impl SpotifyService {
         self
     }
 
-    fn quality_to_bitrate(&self) -> librespot_playback::config::Bitrate {
-        match self.quality {
-            AudioQuality::Low => librespot_playback::config::Bitrate::Bitrate96,
-            AudioQuality::Normal => librespot_playback::config::Bitrate::Bitrate160,
-            AudioQuality::High | AudioQuality::Lossless | AudioQuality::HiRes => {
-                librespot_playback::config::Bitrate::Bitrate320
-            }
+    fn quality_to_bitrate(
+        quality: AudioQuality,
+    ) -> Result<librespot_playback::config::Bitrate, ServiceError> {
+        match quality {
+            AudioQuality::Low => Ok(librespot_playback::config::Bitrate::Bitrate96),
+            AudioQuality::Normal => Ok(librespot_playback::config::Bitrate::Bitrate160),
+            AudioQuality::High => Ok(librespot_playback::config::Bitrate::Bitrate320),
+            AudioQuality::Lossless | AudioQuality::HiRes => Err(ServiceError::Other(format!(
+                "Spotify {quality:?} quality is unavailable via librespot; choose High or lower"
+            ))),
         }
     }
 
@@ -126,8 +130,7 @@ impl SpotifyService {
     /// [`Self::login_with_cached_credentials`] instead, along with the Web
     /// API token pair (`web_api_token.json`) used for search/library calls.
     ///
-    /// Works from any thread: the librespot session work runs inside the
-    /// service's own runtime (see `async_runtime.rs`).
+    /// Call from a plain thread or a multi-thread Tokio runtime.
     ///
     /// # Errors
     /// Returns an error if the callback listener, authorization exchange, persistence, or session connection fails.
@@ -136,6 +139,7 @@ impl SpotifyService {
         cache_dir: &Path,
         open_url: impl FnOnce(&str),
     ) -> Result<(), ServiceError> {
+        self.rt.ensure_supported()?;
         let client = oauth::build_client(
             consts::SPOTIFY_CLIENT_ID,
             consts::SPOTIFY_REDIRECT_URI,
@@ -187,8 +191,7 @@ impl SpotifyService {
     /// persisted in `web_api_token.json` is used instead, refreshing it
     /// against the token endpoint when expired.
     ///
-    /// Works from any thread: the librespot session work runs inside the
-    /// service's own runtime (see `async_runtime.rs`).
+    /// Call from a plain thread or a multi-thread Tokio runtime.
     ///
     /// # Errors
     /// Returns an error if cached credentials cannot be loaded or restored.
@@ -196,6 +199,7 @@ impl SpotifyService {
         &mut self,
         cache_dir: &Path,
     ) -> Result<bool, ServiceError> {
+        self.rt.ensure_supported()?;
         let cache = librespot_core::cache::Cache::new(Some(cache_dir), None, None, None)
             .map_err(|e| ServiceError::Other(format!("Failed to open credential cache: {e}")))?;
         let Some(credentials) = cache.credentials() else {
@@ -246,16 +250,15 @@ impl SpotifyService {
             }
         }
 
-        let session = self
-            .rt
-            .block_on(async {
-                let session = librespot_core::Session::new(
-                    librespot_core::SessionConfig::default(),
-                    Some(cache),
-                );
-                session.connect(credentials, false).await.map(|()| session)
-            })
-            .map_err(|e| ServiceError::AuthError(format!("Spotify cached login failed: {e}")))?;
+        let session = self.rt.block_on(async {
+            let session =
+                librespot_core::Session::new(librespot_core::SessionConfig::default(), Some(cache));
+            session
+                .connect(credentials, false)
+                .await
+                .map(|()| session)
+                .map_err(|e| ServiceError::AuthError(format!("Spotify cached login failed: {e}")))
+        })?;
 
         log::info!("[Spotify] Authenticated from cached credentials");
         self.session = Some(session);
@@ -280,10 +283,8 @@ impl SpotifyService {
         cache_dir: Option<&Path>,
         web_token: Option<token_store::WebApiToken>,
     ) -> Result<(), ServiceError> {
-        // `Session::new` calls `Handle::current()`; running it inside
-        // `self.rt.block_on` guarantees an entered runtime (the service's own
-        // fallback when the calling thread has none), so this works from any
-        // thread.
+        self.rt.ensure_supported()?;
+        // `Session::new` requires an entered Tokio runtime.
         let cache = match cache_dir {
             Some(dir) => Some(
                 librespot_core::cache::Cache::new(Some(dir), None, None, None).map_err(|e| {
@@ -295,17 +296,15 @@ impl SpotifyService {
         let store_credentials = cache.is_some();
 
         let credentials = librespot_core::authentication::Credentials::with_access_token(token);
-        let session = self
-            .rt
-            .block_on(async {
-                let session =
-                    librespot_core::Session::new(librespot_core::SessionConfig::default(), cache);
-                session
-                    .connect(credentials, store_credentials)
-                    .await
-                    .map(|()| session)
-            })
-            .map_err(|e| ServiceError::AuthError(format!("Spotify login failed: {e}")))?;
+        let session = self.rt.block_on(async {
+            let session =
+                librespot_core::Session::new(librespot_core::SessionConfig::default(), cache);
+            session
+                .connect(credentials, store_credentials)
+                .await
+                .map(|()| session)
+                .map_err(|e| ServiceError::AuthError(format!("Spotify login failed: {e}")))
+        })?;
 
         log::info!(
             "[Spotify] Authenticated successfully (token {})",
@@ -414,39 +413,13 @@ impl StreamingService for SpotifyService {
         track_id: &str,
         quality: AudioQuality,
     ) -> Result<ServiceStreamResult, ServiceError> {
+        let bitrate = Self::quality_to_bitrate(quality)?;
         let session = self
             .session
             .as_ref()
             .ok_or_else(|| ServiceError::AuthError("Not authenticated".to_string()))?
             .clone();
 
-        // Stop any previously running player so we don't leak background
-        // decoder threads when the caller starts a new track without first
-        // calling `stop_stream`.
-        if let Some(prev) = self.player.take() {
-            prev.stop();
-        }
-
-        self.quality = quality;
-        // Spotify (via librespot) tops out at Vorbis ~320 kbps; if the caller
-        // asked for lossless / hi-res, log the downgrade so the choice is
-        // visible rather than silent.
-        if matches!(quality, AudioQuality::Lossless | AudioQuality::HiRes) {
-            log::warn!(
-                "[Spotify] Requested {quality:?} quality is not available via librespot; \
-                 falling back to Vorbis ~320 kbps"
-            );
-        }
-
-        // Create the PCM channel. `tx` is moved into the sink builder below
-        // (which is `FnOnce`, so it is consumed by `Player::new`) and `rx` is
-        // moved into `ChannelReader`. We deliberately do NOT keep a copy of
-        // `tx` in `self` — that would prevent the channel from ever closing
-        // when librespot drops its sink at end-of-track, leaving the
-        // `ChannelReader` blocked on `recv()` forever.
-        let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(PCM_CHANNEL_CAPACITY);
-
-        // Parse Spotify track URI
         let track_uri = if track_id.starts_with("spotify:track:") {
             track_id.to_string()
         } else {
@@ -456,17 +429,17 @@ impl StreamingService for SpotifyService {
         let spotify_id = librespot_core::SpotifyUri::from_uri(&track_uri)
             .map_err(|e| ServiceError::NotFound(format!("Invalid track URI: {e:?}")))?;
 
+        self.stop_stream();
+        self.quality = quality;
+        let pcm = Arc::new(PcmQueue::new(PCM_CHANNEL_CAPACITY));
         let player_config = librespot_playback::config::PlayerConfig {
-            bitrate: self.quality_to_bitrate(),
+            bitrate,
             ..Default::default()
         };
 
-        // librespot's `Player::new` expects a `FnOnce() -> Box<dyn Sink>`
-        // (no arguments). Capture `tx` by move so the sink owns the only
-        // remaining sender; once librespot drops the sink at EOF, the channel
-        // closes and the reader returns `Ok(0)`.
+        let sink_pcm = Arc::clone(&pcm);
         let sink_builder = move || -> Box<dyn librespot_playback::audio_backend::Sink> {
-            Box::new(ChannelSink::new(tx))
+            Box::new(ChannelSink::new(sink_pcm))
         };
 
         let player = librespot_playback::player::Player::new(
@@ -476,18 +449,17 @@ impl StreamingService for SpotifyService {
             sink_builder,
         );
 
-        // Start playing the track.
+        // Register before loading so a short or unavailable track cannot race
+        // the subscription. The player retains its sink even after EOF.
+        watch_player_events(player.get_player_event_channel(), Arc::clone(&pcm));
         player.load(spotify_id, true, 0);
 
         log::info!("[Spotify] Streaming track {track_id} at {quality:?} quality");
-
-        // Retain the player so we can shut it down in `stop_stream` /
-        // `Drop`. Without this the player was previously dropped at the end
-        // of `start_stream`, terminating playback (and leaking the background
-        // decoder thread it spawned).
-        self.player = Some(player);
-
-        let reader = ChannelReader::new(rx);
+        self.player = Some(ActiveStream {
+            player,
+            pcm: Arc::clone(&pcm),
+        });
+        let reader = ChannelReader::new(pcm);
 
         Ok(ServiceStreamResult::Pcm(PcmStream {
             sample_rate: 44100, // Spotify always outputs 44.1kHz
@@ -501,10 +473,9 @@ impl StreamingService for SpotifyService {
     }
 
     fn stop_stream(&mut self) {
-        if let Some(player) = self.player.take() {
-            player.stop();
-            // Dropping the Arc here closes the player's command channel,
-            // signalling its background thread to exit.
+        if let Some(stream) = self.player.take() {
+            stream.pcm.cancel();
+            stream.player.stop();
         }
     }
 
@@ -515,11 +486,102 @@ impl StreamingService for SpotifyService {
 
 impl Drop for SpotifyService {
     fn drop(&mut self) {
-        // Ensure the librespot Player is shut down even if the user forgot to
-        // call `stop_stream` — otherwise its background thread keeps running.
-        if let Some(player) = self.player.take() {
-            player.stop();
+        self.stop_stream();
+    }
+}
+
+fn watch_player_events(
+    mut events: librespot_playback::player::PlayerEventChannel,
+    pcm: Arc<PcmQueue>,
+) {
+    std::thread::spawn(move || {
+        use librespot_playback::player::PlayerEvent;
+        while let Some(event) = events.blocking_recv() {
+            match event {
+                PlayerEvent::EndOfTrack { .. } => {
+                    pcm.finish();
+                    return;
+                }
+                PlayerEvent::Unavailable { .. } => {
+                    pcm.fail();
+                    return;
+                }
+                _ => {}
+            }
         }
+        pcm.fail();
+    });
+}
+
+struct ActiveStream {
+    player: Arc<librespot_playback::player::Player>,
+    pcm: Arc<PcmQueue>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PcmState {
+    Open,
+    Finished,
+    Failed,
+    Cancelled,
+}
+
+struct PcmQueueInner {
+    packets: VecDeque<Vec<f32>>,
+    state: PcmState,
+}
+
+struct PcmQueue {
+    inner: Mutex<PcmQueueInner>,
+    changed: Condvar,
+    capacity: usize,
+}
+
+impl PcmQueue {
+    fn new(capacity: usize) -> Self {
+        Self {
+            inner: Mutex::new(PcmQueueInner {
+                packets: VecDeque::new(),
+                state: PcmState::Open,
+            }),
+            changed: Condvar::new(),
+            capacity,
+        }
+    }
+
+    fn send(&self, samples: Vec<f32>) -> bool {
+        let mut inner = self.inner.lock().unwrap();
+        while inner.packets.len() >= self.capacity && inner.state == PcmState::Open {
+            inner = self.changed.wait(inner).unwrap();
+        }
+        if inner.state == PcmState::Open {
+            inner.packets.push_back(samples);
+            self.changed.notify_all();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn transition(&self, state: PcmState) {
+        let mut inner = self.inner.lock().unwrap();
+        if state == PcmState::Cancelled || inner.state == PcmState::Open {
+            inner.state = state;
+            if state == PcmState::Cancelled {
+                inner.packets.clear();
+            }
+            self.changed.notify_all();
+        }
+    }
+
+    fn finish(&self) {
+        self.transition(PcmState::Finished);
+    }
+    fn fail(&self) {
+        self.transition(PcmState::Failed);
+    }
+    fn cancel(&self) {
+        self.transition(PcmState::Cancelled);
     }
 }
 
@@ -528,12 +590,12 @@ impl Drop for SpotifyService {
 // ============================================================================
 
 struct ChannelSink {
-    tx: mpsc::SyncSender<Vec<f32>>,
+    pcm: Arc<PcmQueue>,
 }
 
 impl ChannelSink {
-    fn new(tx: mpsc::SyncSender<Vec<f32>>) -> Self {
-        Self { tx }
+    fn new(pcm: Arc<PcmQueue>) -> Self {
+        Self { pcm }
     }
 }
 
@@ -557,10 +619,13 @@ impl librespot_playback::audio_backend::Sink for ChannelSink {
                 // [-1.0, 1.0]. Convert to f32 with a defensive clamp — see
                 // `convert_librespot_samples` for the rationale and tests.
                 let f32_samples = convert_librespot_samples(&samples);
-                // Blocking send to apply backpressure to librespot's decoder.
-                // If the receiver has been dropped (stream stopped) ignore.
-                let _ = self.tx.send(f32_samples);
-                Ok(())
+                if self.pcm.send(f32_samples) {
+                    Ok(())
+                } else {
+                    Err(librespot_playback::audio_backend::SinkError::OnWrite(
+                        "Spotify PCM stream closed".into(),
+                    ))
+                }
             }
             librespot_playback::decoder::AudioPacket::Raw(_) => {
                 // We don't handle raw encoded data; this shouldn't happen with
@@ -593,49 +658,68 @@ fn convert_librespot_samples(samples: &[f64]) -> Vec<f32> {
 // ============================================================================
 
 struct ChannelReader {
-    rx: mpsc::Receiver<Vec<f32>>,
+    pcm: Arc<PcmQueue>,
     current_buf: Vec<u8>,
     pos: usize,
 }
 
 impl ChannelReader {
-    fn new(rx: mpsc::Receiver<Vec<f32>>) -> Self {
+    fn new(pcm: Arc<PcmQueue>) -> Self {
         Self {
-            rx,
+            pcm,
             current_buf: Vec::new(),
             pos: 0,
         }
     }
 }
 
+impl Drop for ChannelReader {
+    fn drop(&mut self) {
+        self.pcm.cancel();
+    }
+}
+
 impl Read for ChannelReader {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        // Serve from current buffer first
-        if self.pos < self.current_buf.len() {
-            let available = self.current_buf.len() - self.pos;
-            let to_copy = buf.len().min(available);
-            buf[..to_copy].copy_from_slice(&self.current_buf[self.pos..self.pos + to_copy]);
-            self.pos += to_copy;
-            return Ok(to_copy);
+        if buf.is_empty() {
+            return Ok(0);
         }
-
-        // Wait for next chunk from librespot
-        match self.rx.recv() {
-            Ok(samples) => {
-                // Convert f32 samples to raw bytes (little-endian)
+        loop {
+            let mut inner = self.pcm.inner.lock().unwrap();
+            if inner.state == PcmState::Cancelled {
+                return Ok(0);
+            }
+            if self.pos < self.current_buf.len() {
+                let to_copy = buf.len().min(self.current_buf.len() - self.pos);
+                buf[..to_copy].copy_from_slice(&self.current_buf[self.pos..self.pos + to_copy]);
+                self.pos += to_copy;
+                return Ok(to_copy);
+            }
+            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(50);
+            while inner.packets.is_empty() && inner.state == PcmState::Open {
+                let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+                if remaining.is_zero() {
+                    return Err(std::io::Error::from(std::io::ErrorKind::WouldBlock));
+                }
+                inner = self.pcm.changed.wait_timeout(inner, remaining).unwrap().0;
+            }
+            if let Some(samples) = inner.packets.pop_front() {
+                self.pcm.changed.notify_all();
+                drop(inner);
                 self.current_buf.clear();
                 self.current_buf.reserve(samples.len() * 4);
-                for s in &samples {
-                    self.current_buf.extend_from_slice(&s.to_le_bytes());
+                for sample in samples {
+                    self.current_buf.extend_from_slice(&sample.to_le_bytes());
                 }
                 self.pos = 0;
-
-                let to_copy = buf.len().min(self.current_buf.len());
-                buf[..to_copy].copy_from_slice(&self.current_buf[..to_copy]);
-                self.pos = to_copy;
-                Ok(to_copy)
+                continue;
             }
-            Err(_) => Ok(0), // Channel closed = EOF
+            return match inner.state {
+                PcmState::Failed => Err(std::io::Error::other(
+                    "Spotify track unavailable or player exited",
+                )),
+                _ => Ok(0),
+            };
         }
     }
 }
@@ -644,6 +728,56 @@ impl Read for ChannelReader {
 mod tests {
     use super::*;
     use std::io::Read;
+
+    #[test]
+    fn unsupported_quality_fails_before_authentication_or_stream_changes() {
+        let mut service = SpotifyService::new();
+        for quality in [AudioQuality::Lossless, AudioQuality::HiRes] {
+            let error = service.start_stream("track", quality).unwrap_err();
+            assert!(error.to_string().contains("choose High or lower"));
+            assert!(service.player.is_none());
+            assert!(matches!(service.quality, AudioQuality::High));
+        }
+        for quality in [AudioQuality::Low, AudioQuality::Normal, AudioQuality::High] {
+            assert!(SpotifyService::quality_to_bitrate(quality).is_ok());
+        }
+    }
+
+    #[test]
+    fn current_thread_runtime_returns_error_before_login_or_http() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let mut service =
+                SpotifyService::new().with_test_web_api("http://127.0.0.1:1", "token");
+            let error = service.search_tracks("query", 1).unwrap_err();
+            assert!(error.to_string().contains("current-thread Tokio runtime"));
+            let error = service
+                .login_with_oauth(std::path::Path::new("."), |_| panic!("browser opened"))
+                .unwrap_err();
+            assert!(error.to_string().contains("current-thread Tokio runtime"));
+            assert!(!service.is_authenticated());
+        });
+    }
+
+    #[test]
+    fn service_requests_succeed_on_supported_runtimes() {
+        let server = crate::test_util::spawn_mock_server(|_| {
+            (200, r#"{"tracks":{"items":[],"next":null}}"#.into())
+        });
+        let service = SpotifyService::new().with_test_web_api(&server.base_url, "token");
+        assert!(service.search_tracks("query", 1).unwrap().is_empty());
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            assert!(service.search_tracks("query", 1).unwrap().is_empty());
+        });
+    }
 
     #[test]
     fn test_convert_librespot_samples_basic() {
@@ -687,17 +821,11 @@ mod tests {
     }
 
     #[test]
-    fn test_channel_reader_eof_when_sender_dropped() {
-        // Regression for the EOF-hang bug: dropping the sender must allow
-        // `read` to return Ok(0), not block forever. (The fix is to no longer
-        // retain `pcm_tx` in the service; here we just verify the reader's
-        // contract by dropping the sender directly.)
-        let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(4);
-        // Send one packet then drop the sender.
-        tx.send(vec![0.25f32, -0.25]).unwrap();
-        drop(tx);
-
-        let mut reader = ChannelReader::new(rx);
+    fn test_channel_reader_eof_after_finish() {
+        let pcm = Arc::new(PcmQueue::new(4));
+        pcm.send(vec![0.25f32, -0.25]);
+        pcm.finish();
+        let mut reader = ChannelReader::new(pcm);
         // Read the buffered packet (8 bytes = 2 * f32).
         let mut buf = [0u8; 32];
         let n = reader.read(&mut buf).unwrap();
@@ -705,18 +833,144 @@ mod tests {
 
         // Next read must return Ok(0) — EOF — not hang.
         let n = reader.read(&mut buf).unwrap();
-        assert_eq!(n, 0, "channel was closed; reader must signal EOF");
+        assert_eq!(n, 0, "finished stream must signal EOF");
+    }
+
+    #[test]
+    fn reader_skips_empty_packets_and_empty_reads_do_not_wait() {
+        let pcm = Arc::new(PcmQueue::new(4));
+        let mut reader = ChannelReader::new(Arc::clone(&pcm));
+        assert_eq!(reader.read(&mut []).unwrap(), 0);
+        pcm.send(vec![]);
+        pcm.send(vec![0.25]);
+        let mut bytes = [0; 4];
+        assert_eq!(reader.read(&mut bytes).unwrap(), 4);
+        assert_eq!(f32::from_le_bytes(bytes), 0.25);
+    }
+
+    #[test]
+    fn idle_reader_yields_then_resumes_without_ending_stream() {
+        let pcm = Arc::new(PcmQueue::new(1));
+        let mut reader = ChannelReader::new(Arc::clone(&pcm));
+        let mut bytes = [0; 4];
+        assert_eq!(
+            reader.read(&mut bytes).unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+        pcm.send(vec![0.5]);
+        assert_eq!(reader.read(&mut bytes).unwrap(), 4);
+        assert_eq!(f32::from_le_bytes(bytes), 0.5);
+        pcm.finish();
+        assert_eq!(reader.read(&mut bytes).unwrap(), 0);
+    }
+
+    #[test]
+    fn end_event_drains_queued_pcm_while_sink_is_retained() {
+        use librespot_playback::audio_backend::Sink;
+        use librespot_playback::decoder::AudioPacket;
+        use librespot_playback::player::PlayerEvent;
+        let pcm = Arc::new(PcmQueue::new(4));
+        let mut sink = ChannelSink::new(Arc::clone(&pcm));
+        let mut converter = librespot_playback::convert::Converter::new(None);
+        sink.write(AudioPacket::Samples(vec![0.5, -0.25]), &mut converter)
+            .unwrap();
+        let (event_tx, event_rx) = tokio::sync::mpsc::unbounded_channel();
+        watch_player_events(event_rx, Arc::clone(&pcm));
+        event_tx
+            .send(PlayerEvent::EndOfTrack {
+                play_request_id: 0,
+                track_id: librespot_core::SpotifyUri::from_uri(
+                    "spotify:track:0000000000000000000000",
+                )
+                .unwrap(),
+            })
+            .unwrap();
+        let mut reader = ChannelReader::new(Arc::clone(&pcm));
+        let mut bytes = [0; 8];
+        assert_eq!(reader.read(&mut bytes).unwrap(), 8);
+        assert_eq!(f32::from_le_bytes(bytes[..4].try_into().unwrap()), 0.5);
+        assert_eq!(f32::from_le_bytes(bytes[4..].try_into().unwrap()), -0.25);
+        assert_eq!(reader.read(&mut bytes).unwrap(), 0);
+        drop(sink);
+    }
+
+    #[test]
+    fn cancellation_releases_blocked_sink_and_reader() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+        let timeout = Duration::from_secs(2);
+        let pcm = Arc::new(PcmQueue::new(1));
+        pcm.send(vec![1.0]);
+        let (started_tx, started_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let producer_pcm = Arc::clone(&pcm);
+        let producer = std::thread::spawn(move || {
+            use librespot_playback::audio_backend::Sink;
+            let mut sink = ChannelSink::new(producer_pcm);
+            let mut converter = librespot_playback::convert::Converter::new(None);
+            started_tx.send(()).unwrap();
+            let result = sink.write(
+                librespot_playback::decoder::AudioPacket::Samples(vec![0.5]),
+                &mut converter,
+            );
+            done_tx.send(result.is_err()).unwrap();
+        });
+        started_rx.recv_timeout(timeout).unwrap();
+        assert!(done_rx.recv_timeout(Duration::from_millis(30)).is_err());
+        pcm.cancel();
+        assert!(done_rx.recv_timeout(timeout).unwrap());
+        producer.join().unwrap();
+        let mut reader = ChannelReader::new(Arc::clone(&pcm));
+        assert_eq!(reader.read(&mut [0; 4]).unwrap(), 0);
+
+        let pcm = Arc::new(PcmQueue::new(1));
+        let reader_pcm = Arc::clone(&pcm);
+        let (done_tx, done_rx) = mpsc::channel();
+        let reader_thread = std::thread::spawn(move || {
+            let mut reader = ChannelReader::new(reader_pcm);
+            done_tx.send(reader.read(&mut [0; 4]).unwrap()).unwrap();
+        });
+        pcm.cancel();
+        assert_eq!(done_rx.recv_timeout(timeout).unwrap(), 0);
+        reader_thread.join().unwrap();
+    }
+
+    #[test]
+    fn cancellation_discards_partially_read_packet() {
+        let pcm = Arc::new(PcmQueue::new(1));
+        pcm.send(vec![0.25, 0.5]);
+        let mut reader = ChannelReader::new(Arc::clone(&pcm));
+        assert_eq!(reader.read(&mut [0; 4]).unwrap(), 4);
+        pcm.cancel();
+        assert_eq!(reader.read(&mut [0; 4]).unwrap(), 0);
+    }
+
+    #[test]
+    fn dropping_reader_releases_backpressured_producer() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+        let pcm = Arc::new(PcmQueue::new(1));
+        let reader = ChannelReader::new(Arc::clone(&pcm));
+        pcm.send(vec![1.0]);
+        let (done_tx, done_rx) = mpsc::channel();
+        let producer_pcm = Arc::clone(&pcm);
+        let producer = std::thread::spawn(move || {
+            producer_pcm.send(vec![2.0]);
+            done_tx.send(()).unwrap();
+        });
+        drop(reader);
+        done_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        producer.join().unwrap();
     }
 
     #[test]
     fn test_channel_reader_roundtrip_f32_bytes() {
         // f32 samples sent over the channel come back as little-endian bytes.
-        let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(4);
+        let pcm = Arc::new(PcmQueue::new(4));
         let samples = vec![1.0f32, -1.0, 0.5];
-        tx.send(samples.clone()).unwrap();
-        drop(tx);
-
-        let mut reader = ChannelReader::new(rx);
+        pcm.send(samples.clone());
+        pcm.finish();
+        let mut reader = ChannelReader::new(pcm);
         let mut buf = vec![0u8; samples.len() * 4];
         let n = reader.read(&mut buf).unwrap();
         assert_eq!(n, buf.len());
@@ -811,7 +1065,7 @@ mod tests {
         // A fresh cache dir has no credentials.json; must report false (not
         // error, not panic) and must not require a tokio runtime.
         let dir = std::env::temp_dir().join(format!(
-            "sotf-spotify-test-{}-{}",
+            "sotf-spotify-empty-cache-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

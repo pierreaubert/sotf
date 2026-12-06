@@ -30,8 +30,19 @@ jobs:
             os: windows-2025
             features: --features onnx,qa
 
+    defaults:
+      run:
+        shell: bash
+        working-directory: sotf
+
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: sotf
+      - name: Check out sibling workspaces
+        uses: ./sotf/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.WORKSPACE_READ_TOKEN || github.token }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -54,12 +65,13 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: release-plugins-${{ runner.os }}
+          workspaces: sotf-daw -> target
 
       - name: Run plugin unit, reference, preset, layout, and allocation tests
-        run: cargo test -p sotf-plugins --lib --tests ${{ matrix.features }}
+        run: cargo test --manifest-path ../sotf-daw/Cargo.toml -p sotf-plugins --lib --tests ${{ matrix.features }}
 
       - name: Check plugin warnings
-        run: cargo clippy -p sotf-plugins --all-targets ${{ matrix.features }} -- -D warnings
+        run: cargo clippy --manifest-path ../sotf-daw/Cargo.toml -p sotf-plugins --all-targets ${{ matrix.features }} -- -D warnings
 
   gpui-tests:
     name: GPUI / ${{ matrix.name }}
@@ -76,8 +88,19 @@ jobs:
           - name: Windows
             os: windows-2025
 
+    defaults:
+      run:
+        shell: bash
+        working-directory: sotf
+
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: sotf
+      - name: Check out sibling workspaces
+        uses: ./sotf/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.WORKSPACE_READ_TOKEN || github.token }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -109,6 +132,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: release-gpui-${{ runner.os }}
+          workspaces: sotf -> target
 
       - name: Check GPUI targets
         run: cargo check -p sotf-gpui --all-targets

@@ -22,7 +22,8 @@ use super::model::{
 };
 use super::report::RunSummary;
 use super::supervisor::{
-    FuzzConfig, FuzzRunResult, FuzzTarget, LaunchContext, TargetError, classify_timeout, run_fuzz,
+    FuzzConfig, FuzzRunResult, FuzzTarget, LaunchContext, TargetError, classify_target_error,
+    classify_timeout, run_fuzz,
 };
 use super::trace::{TraceWriter, read_trace, resolved_actions};
 use crate::fuzz::SurfaceManifest;
@@ -273,73 +274,86 @@ fn replay_actions(
         fixture_profile: &replay.target.fixture_profile,
         opt_ins: &replay.opt_ins.iter().cloned().collect(),
     };
-    target.launch(&context)?;
-    let capabilities = target.capabilities()?;
-    let fingerprint = capabilities.fingerprint()?;
-    if !best_effort_capabilities && fingerprint != replay.target.capability_fingerprint {
+    if let Err(error) = target.launch(&context) {
         let _ = target.shutdown();
-        bail!(
-            "capability fingerprint drift: recorded {}, current {}",
-            replay.target.capability_fingerprint,
-            fingerprint
-        );
+        return Err(error.into());
     }
-    let initial = target.snapshot()?;
-    let mut snapshot = initial;
-    let mut trace = TraceWriter::create(store.path("trace.ndjson")?, false)?;
-    for action in actions {
-        trace.append(&TraceEvent::ActionIntent {
-            action: Box::new(action.clone()),
-            preceding_revision: snapshot.state_revision,
-            preceding_state_hash: snapshot.state_hash.clone(),
-        })?;
-        let observation = match target.execute(action) {
-            Ok(observation) => observation,
-            // Replay routes timeouts through the same hang state machine as
-            // capture so stall/hang classes reproduce under minimize.
-            Err(TargetError::Timeout(message)) => {
-                let failure = classify_timeout(target, &store, action, &replay.target, message)?;
-                let _ = target.shutdown();
-                return Ok(Some(failure.signature));
-            }
-            Err(TargetError::ProcessExited(message)) => {
-                let signature = FailureSignature {
-                    class: FailureClass::UnexpectedExit,
-                    normalized: normalize_signature(&message, store.run_dir().to_str()),
-                };
-                let _ = target.shutdown();
-                return Ok(Some(signature));
-            }
-            Err(error) => {
-                let signature = FailureSignature {
-                    class: FailureClass::UnexpectedExit,
-                    normalized: normalize_signature(&error.to_string(), store.run_dir().to_str()),
-                };
-                let _ = target.shutdown();
-                return Ok(Some(signature));
-            }
-        };
-        let failure = observation_signature(action, &observation, store.run_dir().to_str());
-        trace.append(&TraceEvent::Observation {
-            observation: Box::new(observation.clone()),
-        })?;
-        if failure.is_some() {
+    let result = (|| -> Result<Option<FailureSignature>> {
+        let capabilities = target.capabilities()?;
+        let fingerprint = capabilities.fingerprint()?;
+        if !best_effort_capabilities && fingerprint != replay.target.capability_fingerprint {
             let _ = target.shutdown();
-            return Ok(failure);
+            bail!(
+                "capability fingerprint drift: recorded {}, current {}",
+                replay.target.capability_fingerprint,
+                fingerprint
+            );
         }
-        if let Some(next) = observation.snapshot {
-            if let Some(manifest) = manifest
-                && let Some(signature) =
-                    replay_invariant_signature(target, manifest, &snapshot, &next, &store)
-            {
+        let initial = target.snapshot()?;
+        let mut snapshot = initial;
+        let mut trace = TraceWriter::create(store.path("trace.ndjson")?, false)?;
+        for action in actions {
+            trace.append(&TraceEvent::ActionIntent {
+                action: Box::new(action.clone()),
+                preceding_revision: snapshot.state_revision,
+                preceding_state_hash: snapshot.state_hash.clone(),
+            })?;
+            let observation = match target.execute(action) {
+                Ok(observation) => observation,
+                // Replay routes timeouts through the same hang state machine as
+                // capture so stall/hang classes reproduce under minimize.
+                Err(TargetError::Timeout(message)) => {
+                    let failure =
+                        classify_timeout(target, &store, action, &replay.target, message)?;
+                    let _ = target.shutdown();
+                    return Ok(Some(failure.signature));
+                }
+                Err(TargetError::ProcessExited(message)) => {
+                    let signature = FailureSignature {
+                        class: FailureClass::UnexpectedExit,
+                        normalized: normalize_signature(&message, store.run_dir().to_str()),
+                    };
+                    let _ = target.shutdown();
+                    return Ok(Some(signature));
+                }
+                Err(error) => {
+                    let signature = FailureSignature {
+                        class: classify_target_error(&error),
+                        normalized: normalize_signature(
+                            &error.to_string(),
+                            store.run_dir().to_str(),
+                        ),
+                    };
+                    let _ = target.shutdown();
+                    return Ok(Some(signature));
+                }
+            };
+            let failure = observation_signature(action, &observation, store.run_dir().to_str());
+            trace.append(&TraceEvent::Observation {
+                observation: Box::new(observation.clone()),
+            })?;
+            if failure.is_some() {
                 let _ = target.shutdown();
-                return Ok(Some(signature));
+                return Ok(failure);
             }
-            snapshot = next;
+            if let Some(next) = observation.snapshot {
+                if let Some(manifest) = manifest
+                    && let Some(signature) =
+                        replay_invariant_signature(target, manifest, &snapshot, &next, &store)
+                {
+                    let _ = target.shutdown();
+                    return Ok(Some(signature));
+                }
+                snapshot = next;
+            }
         }
+        target.shutdown()?;
+        Ok(None)
+    })();
+    if result.is_err() {
+        let _ = target.shutdown();
     }
-    target.shutdown()?;
-    Ok(None)
+    result
 }
 
 /// Re-evaluate manifest invariants during replay so invariant signatures
@@ -595,6 +609,9 @@ mod tests {
         revision: u64,
         exited: bool,
         ready: bool,
+        fail_launch: bool,
+        fail_snapshot: bool,
+        shutdown_count: usize,
     }
 
     impl CrashTarget {
@@ -603,6 +620,9 @@ mod tests {
                 revision: 0,
                 exited: false,
                 ready: true,
+                fail_launch: false,
+                fail_snapshot: false,
+                shutdown_count: 0,
             }
         }
     }
@@ -644,6 +664,9 @@ mod tests {
         }
 
         fn launch(&mut self, _context: &LaunchContext<'_>) -> Result<TargetSpec, TargetError> {
+            if self.fail_launch {
+                return Err(TargetError::Protocol("launch failed".into()));
+            }
             Ok(target_spec(String::new()))
         }
 
@@ -652,6 +675,9 @@ mod tests {
         }
 
         fn snapshot(&mut self) -> Result<Snapshot, TargetError> {
+            if self.fail_snapshot {
+                return Err(TargetError::Protocol("snapshot failed".into()));
+            }
             if self.exited {
                 return Err(TargetError::ProcessExited("synthetic exit".into()));
             }
@@ -695,6 +721,7 @@ mod tests {
         }
 
         fn shutdown(&mut self) -> Result<(), TargetError> {
+            self.shutdown_count += 1;
             Ok(())
         }
     }
@@ -738,6 +765,32 @@ mod tests {
             opt_ins: BTreeSet::new(),
             run_id: None,
         }
+    }
+
+    #[test]
+    fn replay_cleans_up_after_launch_or_initial_snapshot_errors() {
+        let root = tempdir().unwrap();
+        let capabilities = synthetic_capabilities();
+        let replay = ReplayConfig {
+            schema_version: FUZZ_SCHEMA_VERSION,
+            target: target_spec(capabilities.fingerprint().unwrap()),
+            capabilities,
+            fixture_digest: String::new(),
+            manifest_path: PathBuf::new(),
+            trace_path: PathBuf::new(),
+            artifact_dir: root.path().to_owned(),
+            opt_ins: vec![],
+        };
+        let mut failed_launch = CrashTarget::new();
+        failed_launch.fail_launch = true;
+        assert!(replay_actions(&replay, &[], &mut failed_launch, false, None, None, None).is_err());
+        assert_eq!(failed_launch.shutdown_count, 1);
+        let mut failed_snapshot = CrashTarget::new();
+        failed_snapshot.fail_snapshot = true;
+        assert!(
+            replay_actions(&replay, &[], &mut failed_snapshot, false, None, None, None).is_err()
+        );
+        assert_eq!(failed_snapshot.shutdown_count, 1);
     }
 
     #[test]

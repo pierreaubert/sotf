@@ -53,7 +53,11 @@ pub(crate) fn native_report_section_count(cx: &mut App) -> usize {
 
 impl PlayerView {
     pub(crate) fn register_field_retake(&mut self, index: usize, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.report_error("This report file operation is not available on Android yet".into(), cx);
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let preset = self.field_retake_preset_id(cx);
             let (outputs, inputs) = self.imported_retake_device_channels(cx);
@@ -186,7 +190,11 @@ impl PlayerView {
         report_path: std::path::PathBuf,
         cx: &mut Context<Self>,
     ) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.report_error("This report file operation is not available on Android yet".into(), cx);
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         cx.spawn(async move |view, cx| {
             let check = cx
                 .background_executor()
@@ -299,7 +307,11 @@ impl PlayerView {
 
     /// Open a saved graph and its separately selected commissioning report.
     pub(crate) fn open_saved_field_report(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.report_error("This report file operation is not available on Android yet".into(), cx);
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let app = &self.state.read(cx).app;
             let text = app.ui_state.translations.clone();
@@ -384,6 +396,11 @@ impl PlayerView {
         reason = "Keep the ordered UI workflow and its state updates in one operation"
     )]
     fn prepare_shared_room_eq_report(&mut self, save: bool, cx: &mut Context<Self>) {
+        #[cfg(target_os = "android")]
+        if save {
+            self.report_error("Saving reports is not available on Android yet".into(), cx);
+            return;
+        }
         let (result, artifacts, quality, dark, snapshot, labels) = {
             let app = &self.state.read(cx).app;
             let room = &app.measurement_state.room_eq_state;
@@ -432,7 +449,7 @@ impl PlayerView {
                     // rfd has no iOS/tvOS backend (target-gated in
                     // Cargo.toml); on those platforms the save action
                     // falls through to the in-app report window below.
-                    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+                    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
                     {
                         let Some(path) = report_destination(labels.save).await else {
                             return;
@@ -523,7 +540,7 @@ impl PlayerView {
     }
 }
 
-#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
 async fn report_destination(label: &'static str) -> Option<std::path::PathBuf> {
     rfd::AsyncFileDialog::new()
         .add_filter("AutoEQ HTML", &["html"])
@@ -534,7 +551,7 @@ async fn report_destination(label: &'static str) -> Option<std::path::PathBuf> {
         .map(|file| file.path().to_owned())
 }
 
-#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
 async fn save_document(
     document: Arc<ReportDocument>,
     path: std::path::PathBuf,
@@ -553,7 +570,7 @@ async fn export_document(
         .await
 }
 
-#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
 async fn save_exported_report(
     report: GeneratedReport,
     path: std::path::PathBuf,
@@ -587,7 +604,7 @@ fn open_native_report_window(
             ..Default::default()
         },
         move |_, cx| {
-            #[cfg(any(feature = "dev-api", not(any(target_os = "ios", target_os = "tvos"))))]
+            #[cfg(any(feature = "dev-api", not(any(target_os = "android", target_os = "ios", target_os = "tvos"))))]
             let document = std::sync::Arc::clone(report.document());
             let view = cx.new(|_| ReportView::from_prepared(report).with_dark_appearance(dark));
             cx.new(|cx| {
@@ -610,14 +627,14 @@ fn open_native_report_window(
                     view,
                     #[cfg(any(
                         feature = "dev-api",
-                        not(any(target_os = "ios", target_os = "tvos"))
+                        not(any(target_os = "android", target_os = "ios", target_os = "tvos"))
                     ))]
                     document,
-                    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+                    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
                     save_label,
-                    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+                    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
                     saving: false,
-                    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+                    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
                     save_error: None,
                 }
             })
@@ -628,18 +645,18 @@ fn open_native_report_window(
 
 struct NativeReportWindow {
     view: Entity<ReportView>,
-    #[cfg(any(feature = "dev-api", not(any(target_os = "ios", target_os = "tvos"))))]
+    #[cfg(any(feature = "dev-api", not(any(target_os = "android", target_os = "ios", target_os = "tvos"))))]
     document: Arc<ReportDocument>,
-    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
     save_label: &'static str,
-    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
     saving: bool,
-    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
     save_error: Option<String>,
 }
 
 impl NativeReportWindow {
-    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
     fn save(&mut self, cx: &mut Context<Self>) {
         if self.saving {
             return;
@@ -668,7 +685,7 @@ impl NativeReportWindow {
 impl Render for NativeReportWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let root = div().size_full().flex().flex_col();
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         let root = root.child(
             div()
                 .flex_none()

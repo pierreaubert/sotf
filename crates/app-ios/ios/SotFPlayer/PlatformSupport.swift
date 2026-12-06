@@ -1,4 +1,3 @@
-import MediaPlayer
 import UIKit
 
 struct IOSPlatformInsets: Equatable {
@@ -36,9 +35,4 @@ enum IOSPlatformSupport {
         )
     }
 
-    static func makeHiddenRoutePickerView() -> MPVolumeView {
-        let routePicker = MPVolumeView(frame: CGRect(x: -1000, y: -1000, width: 44, height: 44))
-        routePicker.showsVolumeSlider = false
-        return routePicker
-    }
 }

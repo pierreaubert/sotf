@@ -70,7 +70,7 @@ void sotf_ios_qr_scanned(const char *payload);
 const char *sotf_ios_get_music_directory(void);
 
 // Audio lifecycle — called by Swift AudioManager → Rust
-void sotf_ios_audio_interrupted(_Bool began);
+void sotf_ios_audio_interrupted(_Bool began, _Bool may_resume, _Bool activation_failed);
 void sotf_ios_audio_route_changed(void);
 void sotf_ios_dynamic_type_scale_changed(double scale);
 void sotf_ios_memory_warning(void);

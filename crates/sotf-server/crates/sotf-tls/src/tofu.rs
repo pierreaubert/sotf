@@ -43,13 +43,7 @@ impl TofuStore {
     pub fn load(config_dir: &Path) -> Result<Self, String> {
         let path = config_dir.join("tls").join("known_hosts.toml");
 
-        let hosts = if path.exists() {
-            let content =
-                std::fs::read_to_string(&path).map_err(|e| format!("read known_hosts: {e}"))?;
-            toml::from_str(&content).map_err(|e| format!("parse known_hosts: {e}"))?
-        } else {
-            BTreeMap::new()
-        };
+        let hosts = read_hosts(&path)?;
 
         Ok(Self { path, hosts })
     }
@@ -79,6 +73,9 @@ impl TofuStore {
         fingerprint: &str,
         display_name: &str,
     ) -> Result<(), String> {
+        let _lock = self.lock_store()?;
+        let previous_hosts = self.hosts.clone();
+        self.hosts = read_hosts(&self.path)?;
         let now = chrono::Utc::now().format("%Y-%m-%d").to_string();
 
         let entry = self
@@ -96,7 +93,11 @@ impl TofuStore {
             entry.display_name = display_name.to_string();
         }
 
-        self.save()
+        if let Err(error) = self.save() {
+            self.hosts = previous_hosts;
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Remove a host from the trust store.
@@ -104,11 +105,108 @@ impl TofuStore {
     /// # Errors
     /// Returns an error if the store cannot be written to disk after removal.
     pub fn remove(&mut self, host_port: &str) -> Result<bool, String> {
-        let removed = self.hosts.remove(host_port).is_some();
-        if removed {
-            self.save()?;
+        let _lock = self.lock_store()?;
+        let previous_hosts = self.hosts.clone();
+        self.hosts = read_hosts(&self.path)?;
+        let Some(entry) = self.hosts.remove(host_port) else {
+            return Ok(false);
+        };
+        if let Err(error) = self.save() {
+            self.hosts = previous_hosts;
+            return Err(error);
         }
-        Ok(removed)
+        drop(entry);
+        Ok(true)
+    }
+
+    /// Refresh the in-memory view from the current on-disk trust store.
+    ///
+    /// # Errors
+    /// Returns an error if the store cannot be locked, read, or parsed.
+    pub fn refresh(&mut self) -> Result<(), String> {
+        let _lock = self.lock_store()?;
+        self.hosts = read_hosts(&self.path)?;
+        Ok(())
+    }
+
+    /// Pin only if the endpoint remains unknown under the store lock.
+    ///
+    /// # Errors
+    /// Returns an error if the store cannot be read, locked, or written.
+    pub fn accept_unknown(
+        &mut self,
+        host_port: &str,
+        fingerprint: &str,
+        display_name: &str,
+    ) -> Result<TofuResult, String> {
+        let _lock = self.lock_store()?;
+        let previous_hosts = self.hosts.clone();
+        self.hosts = read_hosts(&self.path)?;
+        let result = self.check(host_port, fingerprint);
+        if !matches!(result, TofuResult::Unknown { .. }) {
+            return Ok(result);
+        }
+        let now = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        self.hosts.insert(
+            host_port.to_string(),
+            TrustedHost {
+                fingerprint: fingerprint.to_string(),
+                first_seen: now.clone(),
+                last_seen: now,
+                display_name: display_name.to_string(),
+            },
+        );
+        if let Err(error) = self.save() {
+            self.hosts = previous_hosts;
+            return Err(error);
+        }
+        Ok(TofuResult::Trusted)
+    }
+
+    /// Replace an existing pin only if it still matches the reviewed old value.
+    ///
+    /// # Errors
+    /// Returns an error if the store cannot be read, locked, or written.
+    pub fn replace_if_matches(
+        &mut self,
+        host_port: &str,
+        previous: &str,
+        fingerprint: &str,
+    ) -> Result<bool, String> {
+        let _lock = self.lock_store()?;
+        let original = self.hosts.clone();
+        self.hosts = read_hosts(&self.path)?;
+        let Some(entry) = self.hosts.get_mut(host_port) else {
+            return Ok(false);
+        };
+        if entry.fingerprint != previous {
+            return Ok(false);
+        }
+        entry.fingerprint = fingerprint.to_string();
+        entry.last_seen = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        if let Err(error) = self.save() {
+            self.hosts = original;
+            return Err(error);
+        }
+        Ok(true)
+    }
+
+    fn lock_store(&self) -> Result<std::fs::File, String> {
+        if let Some(parent) = self.path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("create tls dir: {e}"))?;
+        }
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true).write(true).create(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let file = options
+            .open(self.path.with_extension("lock"))
+            .map_err(|e| format!("open known_hosts lock: {e}"))?;
+        file.lock().map_err(|e| format!("lock known_hosts: {e}"))?;
+        Ok(file)
     }
 
     /// List all trusted hosts.
@@ -150,6 +248,14 @@ impl TofuStore {
             let _ = std::fs::set_permissions(&self.path, std::fs::Permissions::from_mode(0o600));
         }
         Ok(())
+    }
+}
+
+fn read_hosts(path: &Path) -> Result<BTreeMap<String, TrustedHost>, String> {
+    match std::fs::read_to_string(path) {
+        Ok(content) => toml::from_str(&content).map_err(|e| format!("parse known_hosts: {e}")),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+        Err(error) => Err(format!("read known_hosts: {error}")),
     }
 }
 
@@ -329,5 +435,84 @@ mod tests {
             !err_text.contains(tmp.path().to_str().unwrap()),
             "error must not leak trust-store path: {err_text}"
         );
+    }
+
+    #[test]
+    fn test_concurrent_writers_do_not_lose_hosts() {
+        // Each thread owns a separately loaded store (its own lock-file
+        // handle) over one directory, mirroring two processes racing to
+        // pin different hosts. The lock + re-read in `accept` must merge
+        // rather than clobber.
+        let tmp = tempfile::tempdir().expect("tmpdir");
+        let dir = tmp.path().to_path_buf();
+        let handles: Vec<_> = (0..8)
+            .map(|index| {
+                let dir = dir.clone();
+                std::thread::spawn(move || {
+                    let mut store = TofuStore::load(&dir).expect("load");
+                    store
+                        .accept(
+                            &format!("host{index}.example:443"),
+                            &format!("aa:{index:02}"),
+                            &format!("Host {index}"),
+                        )
+                        .expect("accept under contention");
+                })
+            })
+            .collect();
+        for handle in handles {
+            handle.join().expect("writer thread");
+        }
+        let store = TofuStore::load(tmp.path()).expect("reload");
+        assert_eq!(store.list().len(), 8);
+        for index in 0..8 {
+            assert_eq!(
+                store.check(&format!("host{index}.example:443"), &format!("aa:{index:02}")),
+                TofuResult::Trusted,
+                "host{index} lost under concurrent writes"
+            );
+        }
+    }
+
+    #[test]
+    fn test_concurrent_accept_unknown_pins_exactly_one_fingerprint() {
+        let tmp = tempfile::tempdir().expect("tmpdir");
+        let dir = tmp.path().to_path_buf();
+        let handles: Vec<_> = ["aa:01", "bb:02"]
+            .into_iter()
+            .map(|fingerprint| {
+                let dir = dir.clone();
+                std::thread::spawn(move || {
+                    let mut store = TofuStore::load(&dir).expect("load");
+                    store
+                        .accept_unknown("race.example:443", fingerprint, "Race")
+                        .expect("accept_unknown under contention")
+                })
+            })
+            .collect();
+        let results: Vec<_> = handles
+            .into_iter()
+            .map(|handle| handle.join().expect("racer thread"))
+            .collect();
+        // Exactly one racer pins; the other observes the changed fingerprint
+        // instead of silently overwriting the first pin.
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| matches!(result, TofuResult::Trusted))
+                .count(),
+            1,
+            "results: {results:?}"
+        );
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| matches!(result, TofuResult::Changed { .. }))
+                .count(),
+            1,
+            "results: {results:?}"
+        );
+        let store = TofuStore::load(tmp.path()).expect("reload");
+        assert_eq!(store.list().len(), 1);
     }
 }

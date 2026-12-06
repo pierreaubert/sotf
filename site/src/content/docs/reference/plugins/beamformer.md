@@ -23,5 +23,5 @@ Microphone array beamforming for directional audio capture.
 | Algorithm | Choice (MVDR, Superdirective, GSC) | 3 options | MVDR | - | Beamforming algorithm |
 
 :::note
-**Structural parameters** (Microphones, Mic Spacing, Algorithm) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+**Structural parameters** (Microphones, Mic Spacing, Steer Angle, Algorithm) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
 :::

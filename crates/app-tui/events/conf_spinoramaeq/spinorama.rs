@@ -157,12 +157,18 @@ pub fn handle_spinorama_keys(app: &mut App, key: KeyEvent) -> Option<PlayerComma
                 KeyCode::Up => {
                     if app.spinorama_eq.selected_field > 0 {
                         app.spinorama_eq.selected_field -= 1;
+                        if app.spinorama_eq.selected_field == 19 {
+                            app.spinorama_eq.selected_field = 18;
+                        }
                     } else {
                         app.spinorama_eq.step_tab_focused = true;
                     }
                 }
                 KeyCode::Down if app.spinorama_eq.selected_field < 24 => {
                     app.spinorama_eq.selected_field += 1;
+                    if app.spinorama_eq.selected_field == 19 {
+                        app.spinorama_eq.selected_field = 20;
+                    }
                 }
                 KeyCode::Left | KeyCode::Char('-') => {
                     adjust_spinorama_field(app, -1);
@@ -173,6 +179,9 @@ pub fn handle_spinorama_keys(app: &mut App, key: KeyEvent) -> Option<PlayerComma
                 KeyCode::Tab => {
                     if app.spinorama_eq.selected_field < 24 {
                         app.spinorama_eq.selected_field += 1;
+                        if app.spinorama_eq.selected_field == 19 {
+                            app.spinorama_eq.selected_field = 20;
+                        }
                     } else {
                         app.spinorama_eq.selected_field = 0;
                     }
@@ -184,7 +193,7 @@ pub fn handle_spinorama_keys(app: &mut App, key: KeyEvent) -> Option<PlayerComma
                         app.spinorama_eq.editing_value = true;
                     }
                     // Booleans: toggle
-                    else if matches!(f, 15 | 17 | 19) {
+                    else if matches!(f, 15 | 17) {
                         adjust_spinorama_field(app, 1);
                     }
                 }

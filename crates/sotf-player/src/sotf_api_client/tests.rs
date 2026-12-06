@@ -17,6 +17,34 @@ use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 
 #[test]
+fn invalid_explicit_tls_pin_cannot_replace_an_existing_pin_or_apply_to_http() {
+    let dir = tempfile::tempdir().unwrap();
+    let (cert, _) = sotf_tls::cert_gen::generate_self_signed(&["localhost".into()], &[]).unwrap();
+    let fingerprint = sotf_tls::fingerprint(&cert);
+    let mut store = sotf_tls::TofuStore::load(dir.path()).unwrap();
+    store
+        .accept("localhost:443", &fingerprint, "existing")
+        .unwrap();
+    for invalid in ["", "AA:BB", "not-a-fingerprint"] {
+        assert!(
+            super::sotf_api_tls_options("https://localhost", Some(dir.path()), Some(invalid))
+                .is_err()
+        );
+        let reloaded = sotf_tls::TofuStore::load(dir.path()).unwrap();
+        assert!(matches!(
+            reloaded.check("localhost:443", &fingerprint),
+            sotf_tls::TofuResult::Trusted
+        ));
+    }
+    assert!(
+        super::sotf_api_tls_options("http://localhost", Some(dir.path()), Some(&fingerprint))
+            .is_err()
+    );
+    let compact = fingerprint.replace(':', "").to_ascii_lowercase();
+    assert!(super::canonical_certificate_fingerprint(&compact).is_ok_and(|v| v == fingerprint));
+}
+
+#[test]
 fn client_normalizes_base_url() {
     let client = SotfApiClient::new("http://192.168.1.10:8732/", "secret").unwrap();
     assert_eq!(client.base_url(), "http://192.168.1.10:8732/api/v1");

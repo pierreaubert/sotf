@@ -61,9 +61,9 @@ Audio denoising using MCRA (Minima Controlled Recursive Averaging) and Wiener fi
 
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
-| Learn Noise | Bool | On / Off | Off | - | Capture noise-only reference |
+| Learn Noise | Bool | On / Off | Off | - | Trigger: capture noise-only reference. Fired via named set_parameter; the indexed API stores but never fires it |
 | Use Profile | Bool | On / Off | Off | - | Use captured noise profile |
-| Clear Profile | Bool | On / Off | Off | - | Discard captured noise profile |
+| Clear Profile | Bool | On / Off | Off | - | Trigger: discard captured profile. Always reads 0.0; indexed set is a no-op, use named set_parameter |
 
 ### Formant
 
@@ -71,6 +71,20 @@ Audio denoising using MCRA (Minima Controlled Recursive Averaging) and Wiener fi
 |-----------|------|-------|---------|------|-------------|
 | Formant Preserve | Bool | On / Off | Off | - | Protect vocal formant structure |
 | Formant Strength | Float | 0 .. 1 | 0.5 | - | Formant preservation amount |
+
+### Curve
+
+| Parameter | Type | Range | Default | Unit | Description |
+|-----------|------|-------|---------|------|-------------|
+| Curve Low | Float | 0 .. 1 | 1 | - | Reduction scale at or below 125 Hz |
+| Curve Mid | Float | 0 .. 1 | 1 | - | Reduction scale at 1000 Hz |
+| Curve High | Float | 0 .. 1 | 1 | - | Reduction scale at or above 8000 Hz |
+
+### Monitor
+
+| Parameter | Type | Range | Default | Unit | Description |
+|-----------|------|-------|---------|------|-------------|
+| Audition Residual | Bool | On / Off | Off | - | Output the aligned residual (removed noise) instead of cleaned audio |
 
 :::note
 **Structural parameters** (Low Latency, Learn Noise, Clear Profile, Multi-Res) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.

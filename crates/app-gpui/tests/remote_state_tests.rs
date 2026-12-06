@@ -144,6 +144,18 @@ fn remote_probe_status_labels_are_user_readable() {
 }
 
 #[test]
+fn certificate_prompt_preserves_the_fingerprint_in_wrappable_groups() {
+    let fingerprint = (0..32)
+        .map(|n| format!("{n:02X}"))
+        .collect::<Vec<_>>()
+        .join(":");
+    let label = RemoteServerProbeStatus::AwaitingCertificateApproval(fingerprint.clone()).label();
+    let displayed = label.split_once("approve: ").unwrap().1;
+    assert_eq!(displayed.replace(' ', ""), fingerprint);
+    assert!(displayed.split(' ').all(|part| part.len() <= 24));
+}
+
+#[test]
 fn remote_probe_revision_tracks_visible_status_changes() {
     let mut state = RemoteState::default();
     assert_eq!(state.server_probe_revision, 0);

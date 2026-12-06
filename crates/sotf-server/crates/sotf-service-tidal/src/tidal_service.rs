@@ -582,6 +582,7 @@ impl StreamingService for TidalService {
     fn authenticate(&mut self, credentials: ServiceCredentials) -> Result<(), ServiceError> {
         match credentials {
             ServiceCredentials::AccessToken(token) => {
+                self.rt.ensure_supported()?;
                 // Log only the redacted prefix so the token doesn't end up in
                 // log files.
                 log::debug!("[Tidal] Validating access token {}", redact_secret(&token));
@@ -794,6 +795,7 @@ impl StreamingService for TidalService {
         track_id: &str,
         quality: AudioQuality,
     ) -> Result<ServiceStreamResult, ServiceError> {
+        self.rt.ensure_supported()?;
         self.quality = quality;
         let quality_str = self.quality_to_tidal_quality().to_string();
 

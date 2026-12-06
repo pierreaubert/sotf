@@ -294,3 +294,19 @@ fn unique_temp_file(name: &str) -> PathBuf {
         .as_nanos();
     std::env::temp_dir().join(format!("{name}-{}-{nanos}", std::process::id()))
 }
+
+#[test]
+fn generated_pages_preserve_curated_plugin_overviews() {
+    let registry = plugin_registry();
+    for (slug, detail) in [
+        ("crossfeed", "not a personalized or measured SOFA renderer"),
+        ("hiss-reducer", "not a direct SNR measurement"),
+        ("speech-denoiser", "not an external-corpus\nquality claim"),
+    ] {
+        let entry = registry.iter().find(|entry| entry.slug == slug).unwrap();
+        assert!(
+            generate_plugin_page(entry).contains(detail),
+            "missing {slug} overview"
+        );
+    }
+}

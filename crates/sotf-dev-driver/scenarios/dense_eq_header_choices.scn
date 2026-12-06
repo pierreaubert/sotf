@@ -6,14 +6,34 @@ plugin_add EQ
 action PluginSelectFirstUser
 wait_idle 500ms
 plugin_chain_save $SOTF_QA_DIR/before.json
+wait_visible eq.header.oversampling timeout=5s
+assert_enabled eq.header.oversampling == true
+click eq.header.oversampling
+key down
+key enter
+wait_idle
+assert_text eq.header.oversampling == "2×"
 click eq.header.topology
 key down
 key enter
 wait_visible eq.header.oversampling timeout=3s
-click eq.header.oversampling
-key down
+assert_text eq.header.topology == "SVF"
+assert_enabled eq.header.oversampling == false
+assert_text eq.header.oversampling == "1×"
+screenshot eq-header-svf
+plugin_chain_save $SOTF_QA_DIR/svf.json
+plugin_chain_load $SOTF_QA_DIR/svf.json
+action PluginSelectFirstUser
+wait_idle
+assert_enabled eq.header.oversampling == false
+assert_text eq.header.oversampling == "1×"
+click eq.header.topology
+key up
 key enter
-wait_visible eq.header.topology timeout=3s
+wait_idle
+assert_text eq.header.topology == "Biquad"
+assert_enabled eq.header.oversampling == true
+assert_text eq.header.oversampling == "2×"
 assert_visible eq.band.0.select
 plugin_chain_save $SOTF_QA_DIR/after.json
 snapshot $SOTF_QA_DIR/header-choices.json

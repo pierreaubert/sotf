@@ -592,7 +592,9 @@ impl MusicDatabase {
         supported_extensions: &[&str],
     ) -> SqlResult<usize> {
         let tracks: Vec<(i64, String)> = {
-            let mut stmt = self.conn.prepare("SELECT id, path FROM tracks")?;
+            let mut stmt = self
+                .conn
+                .prepare("SELECT id, path FROM tracks WHERE path NOT LIKE 'federation:%'")?;
             stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
                 .collect::<SqlResult<Vec<_>>>()?
         };
@@ -621,7 +623,7 @@ impl MusicDatabase {
                 tx.execute("DELETE FROM tracks WHERE id = ?1", params![id])?;
             }
             tx.execute(
-                "DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks)",
+                "DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks) AND id NOT IN (SELECT DISTINCT album_id FROM album_sources)",
                 [],
             )?;
             tx.commit()?;
@@ -643,7 +645,9 @@ impl MusicDatabase {
     {
         // Collect all tracks first to avoid borrowing issues
         let tracks: Vec<(i64, String)> = {
-            let mut stmt = self.conn.prepare("SELECT id, path FROM tracks")?;
+            let mut stmt = self
+                .conn
+                .prepare("SELECT id, path FROM tracks WHERE path NOT LIKE 'federation:%'")?;
             stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
                 .collect::<SqlResult<Vec<_>>>()?
         }; // stmt is dropped here, releasing the immutable borrow
@@ -675,7 +679,7 @@ impl MusicDatabase {
 
             // Clean up albums with no tracks
             self.conn.execute(
-                "DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks)",
+                "DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks) AND id NOT IN (SELECT DISTINCT album_id FROM album_sources)",
                 [],
             )?;
         }
@@ -702,7 +706,9 @@ impl MusicDatabase {
     ) -> SqlResult<usize> {
         // Collect all tracks first to avoid borrowing issues.
         let tracks: Vec<(i64, String)> = {
-            let mut stmt = self.conn.prepare("SELECT id, path FROM tracks")?;
+            let mut stmt = self
+                .conn
+                .prepare("SELECT id, path FROM tracks WHERE path NOT LIKE 'federation:%'")?;
             stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
                 .collect::<SqlResult<Vec<_>>>()?
         };
@@ -747,7 +753,7 @@ impl MusicDatabase {
                 tx.execute("DELETE FROM tracks WHERE id = ?1", params![id])?;
             }
             tx.execute(
-                "DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks)",
+                "DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks) AND id NOT IN (SELECT DISTINCT album_id FROM album_sources)",
                 [],
             )?;
             tx.commit()?;

@@ -31,7 +31,7 @@ Frequency-dependent compression operating in the spectral domain for transparent
 
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
-| Spectral Smooth | Float | 0 .. 1 | 0.3 | - | Frequency-axis smoothing (reduces musical artifacts) |
+| Spectral Smooth | Float | 0 .. 1 | 0.3 | % | Frequency-axis smoothing (reduces musical artifacts) |
 
 ### Output
 
@@ -39,6 +39,12 @@ Frequency-dependent compression operating in the spectral domain for transparent
 |-----------|------|-------|---------|------|-------------|
 | Mix | Float | 0 .. 1 | 1 | % | Dry/wet blend |
 | Delta Listen | Bool | On / Off | Off | - | Solo the compression delta (hear what's being removed) |
+
+### Channels
+
+| Parameter | Type | Range | Default | Unit | Description |
+|-----------|------|-------|---------|------|-------------|
+| Channel Link | Float | 0 .. 1 | 0 | % | Blend independent detection toward the maximum gain reduction across channels |
 
 :::note
 **Structural parameters** (FFT Size) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.

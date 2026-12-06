@@ -21,3 +21,9 @@ quality claim.
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
 | Enabled | Bool | On / Off | On | - | Enable RNNoise speech denoising |
+| Strength | Float | 0 .. 1 | 1 | % | Suppression strength: full wet at 100%, delayed dry at 0% |
+| Model | Choice (RNNoise Full, RNNoise Legacy LQ, RNNoise Legacy SH) | 3 options | RNNoise Full | - | Bundled inference model identity |
+
+:::note
+**Structural parameters** (Model) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+:::

@@ -193,7 +193,9 @@ impl PlayerView {
                                         DesignSystem::platform_default,
                                         DesignSystem::for_language,
                                     );
-                                    cx.set_global(DesignSystemState::with_system(system));
+                                    cx.set_global(DesignSystemState::with_system(
+                                        crate::app::theme::platform_design_system(system),
+                                    ));
                                     state_entity.update(cx, |state, cx| {
                                         state.app.ui_state.design_language =
                                             selection.map(|language| language.as_str().to_string());

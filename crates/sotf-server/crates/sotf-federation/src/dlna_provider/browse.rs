@@ -3,25 +3,13 @@ use super::extract::extract_xml_text;
 use super::parse::soap_post;
 use crate::provider::ProviderError;
 
-/// Blocking Browse helper used outside the async runtime worker.
-pub(super) fn browse_blocking(
-    control_url: &str,
-    object_id: &str,
-    start: u32,
-    count: u32,
-) -> Result<String, ProviderError> {
-    let (didl, _nr, _tm) = browse_with_counts_blocking(control_url, object_id, start, count)?;
-    Ok(didl)
-}
-
-/// Like `browse_blocking` but also returns parsed `NumberReturned` /
-/// `TotalMatches` from the SOAP envelope.
+/// Browse a ContentDirectory page and return its reported counts.
 pub(super) fn browse_with_counts_blocking(
     control_url: &str,
     object_id: &str,
     start: u32,
     count: u32,
-) -> Result<(String, Option<u32>, Option<u32>), ProviderError> {
+) -> Result<(String, Option<u32>, Option<u32>, Option<String>), ProviderError> {
     let body = format!(
         r#"<?xml version="1.0" encoding="utf-8"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
@@ -51,5 +39,6 @@ pub(super) fn browse_with_counts_blocking(
     let didl = extract_browse_result(&response).ok_or_else(|| {
         ProviderError::Other("failed to extract Browse result from SOAP response".to_string())
     })?;
-    Ok((didl, number_returned, total_matches))
+    let update_id = extract_xml_text(&response, "UpdateID");
+    Ok((didl, number_returned, total_matches, update_id))
 }

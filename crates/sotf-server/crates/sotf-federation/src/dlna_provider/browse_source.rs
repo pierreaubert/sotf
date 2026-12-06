@@ -1,9 +1,9 @@
 use super::misc::MAX_BROWSE_ITERATIONS;
 use super::types::BrowsePage;
 use crate::provider::ProviderError;
+use std::collections::HashSet;
 
-/// Trait abstraction over Browse responses so pagination logic can be unit-
-/// tested deterministically (with a stub) rather than against a real server.
+/// Source of paged ContentDirectory results.
 pub trait BrowseSource {
     /// Requests one page of browse results.
     ///
@@ -12,55 +12,61 @@ pub trait BrowseSource {
     fn browse_page(&mut self, start: u32, count: u32) -> Result<BrowsePage, ProviderError>;
 }
 
-/// Drain a `BrowseSource` over multiple pages with bounded iterations and
-/// multiple termination rules to keep us safe against misbehaving servers.
-///
-/// Termination (any one breaks the loop):
-///   1. Returned page is empty (`containers.is_empty()`).
-///   2. Server reports `NumberReturned == 0`.
-///   3. Page contained fewer than `page_size` items.
-///   4. We have reached or exceeded `TotalMatches` (if reported).
-///   5. We have done `MAX_BROWSE_ITERATIONS` iterations.
+/// Returns all containers only when the server reports a complete snapshot.
 ///
 /// # Errors
-/// Returns an error if a page request fails.
+/// Returns an error for failed, inconsistent, or incomplete pages.
 pub fn paginate_browse<B: BrowseSource>(
     source: &mut B,
     page_size: u32,
 ) -> Result<Vec<(String, String)>, ProviderError> {
-    let mut all = Vec::new();
-    let mut start = 0u32;
-    let mut iter = 0u32;
-    loop {
-        if iter >= MAX_BROWSE_ITERATIONS {
-            log::warn!(
-                "DLNA Browse pagination hit max iteration cap of {MAX_BROWSE_ITERATIONS} — bailing out"
-            );
-            break;
-        }
-        iter += 1;
+    paginate(
+        page_size,
+        |start, count| {
+            let page = source.browse_page(start, count)?;
+            Ok((page.containers, page.number_returned, page.total_matches))
+        },
+        |container| container.0.clone(),
+    )
+}
 
-        let page = source.browse_page(start, page_size)?;
-        let batch_len = u32::try_from(page.containers.len()).unwrap_or(u32::MAX);
-
-        if page.containers.is_empty() {
-            break;
-        }
-        if page.number_returned == Some(0) {
-            break;
-        }
-
-        all.extend(page.containers);
-
-        if let Some(total) = page.total_matches
-            && all.len() >= usize::try_from(total).unwrap_or(usize::MAX)
-        {
-            break;
-        }
-        if batch_len < page_size {
-            break;
-        }
-        start = start.saturating_add(batch_len);
+pub(super) fn paginate<T>(
+    page_size: u32,
+    mut fetch: impl FnMut(u32, u32) -> Result<(Vec<T>, Option<u32>, Option<u32>), ProviderError>,
+    id: impl Fn(&T) -> String,
+) -> Result<Vec<T>, ProviderError> {
+    let invalid = || {
+        ProviderError::Other("DLNA Browse returned an incomplete or inconsistent snapshot".into())
+    };
+    if page_size == 0 {
+        return Err(invalid());
     }
-    Ok(all)
+    let mut all = Vec::new();
+    let mut seen = HashSet::new();
+    let mut start = 0u32;
+    let mut expected_total = None;
+    for _ in 0..MAX_BROWSE_ITERATIONS {
+        let (items, returned, total) = fetch(start, page_size)?;
+        let (returned, total) = (returned.ok_or_else(invalid)?, total.ok_or_else(invalid)?);
+        if expected_total.is_some_and(|expected| expected != total)
+            || returned > page_size
+            || items.len() > returned as usize
+            || start.checked_add(returned).is_none_or(|end| end > total)
+            || (returned == 0 && start != total)
+        {
+            return Err(invalid());
+        }
+        expected_total = Some(total);
+        for item in items {
+            if !seen.insert(id(&item)) {
+                return Err(invalid());
+            }
+            all.push(item);
+        }
+        start += returned;
+        if start == total {
+            return Ok(all);
+        }
+    }
+    Err(invalid())
 }

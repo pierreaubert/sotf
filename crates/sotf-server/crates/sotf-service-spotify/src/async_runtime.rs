@@ -6,8 +6,7 @@ use sotf_services::ServiceError;
 /// Copied from `sotf-service-tidal/src/async_runtime.rs` — the two provider
 /// crates deliberately stay independent (no cross-crate dep).
 pub(super) struct AsyncRuntime {
-    /// Fallback runtime used when the caller is not already inside one (or is
-    /// inside a current-thread runtime where `block_in_place` would panic).
+    /// Fallback runtime used when the caller is not already inside one.
     ///
     /// This is a *multi-thread* runtime on purpose: librespot's `Session`
     /// captures `Handle::current()` and spawns long-lived tasks (packet
@@ -34,24 +33,28 @@ impl AsyncRuntime {
         })
     }
 
-    /// Drive `fut` to completion. Uses the ambient tokio runtime when running
-    /// inside a multi-thread runtime (yielding the worker via
-    /// `block_in_place`), otherwise falls back to the embedded runtime. This
-    /// keeps the public trait sync without requiring it to become async.
-    ///
-    /// Caveat: when called from the driver thread of an ambient
-    /// *current-thread* runtime, the fallback arm is selected, but
-    /// `Runtime::block_on` panics there ("Cannot start a runtime from within
-    /// a runtime") — this API must be called from a plain thread or a
-    /// multi-thread runtime, never from inside a current-thread `block_on`.
-    pub(super) fn block_on<F: std::future::Future>(&self, fut: F) -> F::Output {
+    /// Reject contexts where a synchronous bridge cannot drive the caller's runtime.
+    pub(super) fn ensure_supported(&self) -> Result<(), ServiceError> {
+        if let Ok(handle) = tokio::runtime::Handle::try_current()
+            && !matches!(
+                handle.runtime_flavor(),
+                tokio::runtime::RuntimeFlavor::MultiThread
+            )
+        {
+            return Err(ServiceError::Other(
+                "Synchronous service calls cannot run inside a current-thread Tokio runtime; use a blocking thread".to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    pub(super) fn block_on<T>(
+        &self,
+        fut: impl std::future::Future<Output = Result<T, ServiceError>>,
+    ) -> Result<T, ServiceError> {
+        self.ensure_supported()?;
         match tokio::runtime::Handle::try_current() {
-            Ok(handle) => match handle.runtime_flavor() {
-                tokio::runtime::RuntimeFlavor::MultiThread => {
-                    tokio::task::block_in_place(|| handle.block_on(fut))
-                }
-                _ => self.fallback().block_on(fut),
-            },
+            Ok(handle) => tokio::task::block_in_place(|| handle.block_on(fut)),
             Err(_) => self.fallback().block_on(fut),
         }
     }

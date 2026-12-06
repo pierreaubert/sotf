@@ -16,6 +16,7 @@ members = [
     "crates/sotf-server/crates/sotf-cast",
     "crates/sotf-server/crates/sotf-federation",
     "crates/sotf-server/crates/sotf-tls",
+    "crates/app-android",
     "crates/app-ios",
     "crates/app-tvos",
     "crates/sotf-docs-gen",
@@ -41,8 +42,8 @@ serde_yaml = "0.9"
 # Async and networking
 # ideally we would use only threads or only tokio
 anyhow = { version = "1.0" }
-librespot-core = { package = "sotf-librespot-core",  version = "0.8", git = "https://github.com/pierreaubert/sotf-3rdparties", default-features = false, features = ["native-tls"] }
-librespot-playback = { package = "sotf-librespot-playback",  version = "0.8", git = "https://github.com/pierreaubert/sotf-3rdparties", default-features = false, features = ["native-tls"] }
+librespot-core = { package = "sotf-librespot-core",  version = "0.8", git = "https://github.com/pierreaubert/sotf-3rdparties", default-features = false }
+librespot-playback = { package = "sotf-librespot-playback",  version = "0.8", git = "https://github.com/pierreaubert/sotf-3rdparties", default-features = false }
 librespot-protocol = { package = "sotf-librespot-protocol",  version = "0.8", git = "https://github.com/pierreaubert/sotf-3rdparties", default-features = false }
 # Exact pin (NOT caret): vergen 9.1.0 broke vergen-gitcl 1.0.8, used by
 # librespot-core's build script — vergen 9.1's `Build` no longer implements
@@ -137,6 +138,7 @@ gpui-themes = { version = "0.11", git = "https://github.com/pierreaubert/gpui-to
 gpui-builder = { version = "0.11", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "36bb357e8d17667c6dc0bce7c2443223c9b9070e" }
 gpui-design = { version = "0.11", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "36bb357e8d17667c6dc0bce7c2443223c9b9070e" }
 gpui-keybinding = { version = "0.11", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "36bb357e8d17667c6dc0bce7c2443223c9b9070e" }
+gpui-android = { version = "0.11", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "9caac53b1e2198e2ffff386a01e7de948d97f0a0" }
 gpui-ios = { version = "0.11", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "36bb357e8d17667c6dc0bce7c2443223c9b9070e" }
 
 # SotF

@@ -17,9 +17,19 @@ compile_error!(
     "The app-gpui dev-api is QA/debug-only and must not be compiled in release/prod builds."
 );
 
+#[cfg(target_os = "android")]
+mod android_files;
+#[cfg(target_os = "android")]
+pub mod android_playback;
+#[cfg(target_os = "android")]
+extern crate gpui_px_android as gpui_px;
+#[cfg(target_os = "android")]
+extern crate gpui_themes_android as gpui_themes;
+
 mod album_art_mask;
 pub mod asset_cache;
 pub mod eq_layout;
+mod external_url;
 pub mod level_meter_render;
 mod multiband_presets;
 #[cfg(any(test, feature = "dev-api"))]

@@ -325,7 +325,11 @@ impl Render for PlayerView {
         let platform_style = crate::app::PlatformStyle::for_window(
             window_width,
             window_height,
-            cfg!(any(target_os = "ios", target_os = "tvos")),
+            cfg!(any(
+                target_os = "android",
+                target_os = "ios",
+                target_os = "tvos"
+            )),
         );
 
         // Keep gpui-ui-kit global theme in sync with app theme so components get consistent defaults.

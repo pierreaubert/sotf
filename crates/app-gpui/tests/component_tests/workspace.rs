@@ -1352,6 +1352,108 @@ fn album_play_next_keeps_queue_expansion_and_selection_aligned() {
     assert_eq!(app.queue_state[3].album.title, "Later");
 }
 
+#[cfg(feature = "dev-api")]
+#[test]
+fn headless_track_end_advances_queue_and_records_submission_failure() {
+    use sotf_audio::manager::StreamingState;
+    use sotf_audio_player::{Album, PlaybackState, Player, Track};
+    use sotf_audio_player_gpui::app::{App, player_handle::PlayerHandle};
+    use sotf_audio_player_gpui::ui::PlayerView;
+
+    let mut app = App::new();
+    app.queue_state
+        .add_album(Album {
+            title: "Two tracks".into(),
+            tracks: ["/missing/first.wav", "/missing/second.wav"]
+                .into_iter()
+                .map(|path| Track {
+                    path: path.into(),
+                    channels: Some(2),
+                    sample_rate: Some(48_000),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        })
+        .unwrap();
+    app.queue_state.start();
+    app.playback.current_queue_index = Some(0);
+    app.playback.is_playing = true;
+    let mut player = PlayerHandle::new(Player::new());
+    player.qa_disconnect_worker_for_test();
+    let ended = PlaybackState {
+        position_secs: 0.0,
+        is_playing: false,
+        streaming_state: StreamingState::Idle,
+        sample_rate: Some(48_000),
+        last_error: None,
+        engine_restarted: false,
+        engine_fatal: false,
+        track_ended: true,
+        gapless_transition: None,
+        stream_metadata: None,
+    };
+    PlayerView::handle_engine_state_for_app(&mut app, &player, &ended, true);
+    assert_eq!(app.queue_state[0].current_track_index, 1);
+    assert!(!app.playback.is_playing);
+    assert!(app.audio_device_state.audio_apply.last_submission.is_none());
+}
+
+#[test]
+fn gapless_receipt_tracks_the_decoded_file_after_mode_or_queue_changes() {
+    use sotf_audio::manager::StreamingState;
+    use sotf_audio_player::{Album, PlaybackState, Player, Track};
+    use sotf_audio_player_gpui::app::{App, player_handle::PlayerHandle};
+    use sotf_audio_player_gpui::ui::PlayerView;
+
+    for (repeat, shuffle, reorder) in [
+        (false, false, false),
+        (true, false, false),
+        (false, true, false),
+        (false, true, true),
+    ] {
+        let mut app = App::new();
+        app.queue_state
+            .add_album(Album {
+                title: "Three tracks".into(),
+                tracks: ["/missing/a.wav", "/missing/b.wav", "/missing/c.wav"]
+                    .into_iter()
+                    .map(|path| Track {
+                        path: path.into(),
+                        ..Default::default()
+                    })
+                    .collect(),
+                ..Default::default()
+            })
+            .unwrap();
+        app.queue_state.start();
+        app.playback.current_queue_index = Some(0);
+        app.ui_state.phone_repeat_enabled = repeat;
+        app.ui_state.phone_shuffle_enabled = shuffle;
+        if reorder {
+            app.queue_state.items[0].album.tracks.swap(1, 2);
+        }
+        let player = PlayerHandle::new(Player::new());
+        let transitioned = PlaybackState {
+            position_secs: 0.0,
+            is_playing: true,
+            streaming_state: StreamingState::Playing,
+            sample_rate: Some(48_000),
+            last_error: None,
+            engine_restarted: false,
+            engine_fatal: false,
+            track_ended: false,
+            gapless_transition: Some(std::path::PathBuf::from("/missing/b.wav").into()),
+            stream_metadata: None,
+        };
+        PlayerView::handle_engine_state_for_app(&mut app, &player, &transitioned, true);
+        assert_eq!(
+            app.get_current_track_path().as_deref(),
+            Some(std::path::Path::new("/missing/b.wav"))
+        );
+    }
+}
+
 #[test]
 fn studio_categories_remember_independent_tools() {
     use sotf_audio_player_gpui::{App, app::types::Screen};

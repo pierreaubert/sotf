@@ -23,7 +23,8 @@ FFT-based convolution engine for applying impulse responses (room correction, ca
 |-----------|------|-------|---------|------|-------------|
 | Zero-Latency Head | Bool | On / Off | Off | - | Time-domain processing of first IR taps for zero additional latency |
 | Head Taps | Int | 32 .. 512 | 128 | - | Number of IR taps processed in time domain (32-512) |
+| True Stereo IR | Bool | On / Off | Off | - | Interpret a four-channel IR as LL/LR/RL/RR for stereo input |
 
 :::note
-**Structural parameters** (IR File, Use NUPC, Zero-Latency Head, Head Taps) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+**Structural parameters** (IR File, Use NUPC, Zero-Latency Head, Head Taps, True Stereo IR) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
 :::

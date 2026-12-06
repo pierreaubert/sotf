@@ -6,10 +6,6 @@ pub(super) struct AsyncRuntime {
     /// Fallback runtime used when the caller is a plain thread with no
     /// ambient tokio runtime.
     ///
-    /// Note: this does *not* cover being called from a current-thread
-    /// runtime's driver thread — `Runtime::block_on` panics there, so that
-    /// calling context is unsupported.
-    ///
     /// `Option` so `Drop` can move it out: dropping a `Runtime` inside an
     /// async context panics, so in that case it is handed to a dedicated
     /// thread instead.
@@ -27,26 +23,28 @@ impl AsyncRuntime {
         })
     }
 
-    /// Drive `fut` to completion.
-    ///
-    /// Supported calling contexts:
-    /// - a plain thread with no ambient runtime — uses the embedded fallback
-    ///   current-thread runtime;
-    /// - a multi-thread runtime worker thread — yields the worker via
-    ///   `block_in_place` and blocks on the ambient handle.
-    ///
-    /// Calling from a current-thread runtime's driver thread is *not*
-    /// supported (`block_on` would panic there). This satisfies the "Tidal
-    /// blocking inside async runtime" concern from the review without
-    /// requiring the public trait to become async.
-    pub(super) fn block_on<F: std::future::Future>(&self, fut: F) -> F::Output {
+    /// Reject contexts where a synchronous bridge cannot drive the caller's runtime.
+    pub(super) fn ensure_supported(&self) -> Result<(), ServiceError> {
+        if let Ok(handle) = tokio::runtime::Handle::try_current()
+            && !matches!(
+                handle.runtime_flavor(),
+                tokio::runtime::RuntimeFlavor::MultiThread
+            )
+        {
+            return Err(ServiceError::Other(
+                "Synchronous service calls cannot run inside a current-thread Tokio runtime; use a blocking thread".to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    pub(super) fn block_on<T>(
+        &self,
+        fut: impl std::future::Future<Output = Result<T, ServiceError>>,
+    ) -> Result<T, ServiceError> {
+        self.ensure_supported()?;
         match tokio::runtime::Handle::try_current() {
-            Ok(handle) => match handle.runtime_flavor() {
-                tokio::runtime::RuntimeFlavor::MultiThread => {
-                    tokio::task::block_in_place(|| handle.block_on(fut))
-                }
-                _ => self.fallback().block_on(fut),
-            },
+            Ok(handle) => tokio::task::block_in_place(|| handle.block_on(fut)),
             Err(_) => self.fallback().block_on(fut),
         }
     }

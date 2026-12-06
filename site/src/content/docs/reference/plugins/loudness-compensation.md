@@ -38,6 +38,7 @@ Equal-loudness contour compensation (Fletcher-Munson). Adjusts frequency respons
 | Auto Gain | Bool | On / Off | Off | - | Auto-normalize output level |
 | Max Auto Gain | Float | 0 .. 24 | 12 | dB | Maximum auto gain correction |
 | Smoothing | Float | 1 .. 1000 | 100 | ms | Auto gain transition time |
+| Auto Gain | Choice (Disabled, Pre, Post) | 3 options | Disabled | - | Canonical AutoGain state and position |
 
 ### Compensation
 
@@ -46,13 +47,15 @@ Equal-loudness contour compensation (Fletcher-Munson). Adjusts frequency respons
 | Mode | Choice (Manual, ISO 226, Auto) | 3 options | Manual | - | Manual 3-band or ISO 226 automatic contour |
 | Playback Level | Float | 40 .. 90 | 70 | dB SPL | Current playback level — compensation adjusts for this level vs reference |
 | Reference Level | Float | 60 .. 100 | 83 | dB SPL | Reference listening level (no compensation applied at this level) |
+| Headroom Normalized | Bool | On / Off | Off | - | Attenuate by the realized positive cascade peak; changes the 1 kHz reference |
 
 ### Auto
 
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
 | Playback Volume | Float | -80 .. 0 | 0 | dB | Engine playback volume (set automatically by the engine) |
+| SPL Calibrated | Bool | On / Off | Off | - | Reference level is a measured SPL at digital volume 0 dB |
 
 :::note
-**Structural parameters** (Mid Enabled, Auto Gain, Max Auto Gain, Smoothing, Mode) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+**Structural parameters** (Mid Enabled, Auto Gain, Max Auto Gain, Smoothing, Mode, Auto Gain, SPL Calibrated) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
 :::

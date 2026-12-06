@@ -16,6 +16,7 @@ parking_lot = { workspace = true }
 anyhow = { workspace = true }
 serde_json = { workspace = true }
 gpui = { workspace = true }
+gpui-design = { workspace = true }
 gpui-ios = { workspace = true }
 gpui-ui-kit = { workspace = true }
 sotf-gpui = { path = "../app-gpui" }

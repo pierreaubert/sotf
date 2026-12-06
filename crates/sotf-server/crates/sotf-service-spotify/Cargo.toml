@@ -13,8 +13,6 @@ readme.workspace = true
 sotf-services = { workspace = true }
 log = { workspace = true }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread"] }
-librespot-core = { workspace = true }
-librespot-playback = { workspace = true }
 librespot-protocol = { workspace = true }
 # Version pin only (see workspace vergen comment): forces the transitive
 # vergen required by librespot-core's build script back to 9.0.6.
@@ -24,6 +22,14 @@ reqwest = { workspace = true, features = ["json", "query", "blocking"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 url = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+librespot-core = { workspace = true, features = ["rustls-tls-webpki-roots"] }
+librespot-playback = { workspace = true, features = ["rustls-tls-webpki-roots"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+librespot-core = { workspace = true, features = ["native-tls"] }
+librespot-playback = { workspace = true, features = ["native-tls"] }
 
 [lints]
 workspace = true

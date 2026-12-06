@@ -230,6 +230,7 @@ pub struct ResourceSample {
 #[serde(rename_all = "snake_case")]
 pub enum FailureClass {
     UnexpectedExit,
+    AdapterError,
     SignalOrException,
     PanicOrErrorLog,
     ValidActionRejection,

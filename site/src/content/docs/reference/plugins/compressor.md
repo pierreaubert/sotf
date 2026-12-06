@@ -15,6 +15,7 @@ Dynamic range compression with configurable threshold, ratio, attack, release, a
 | Threshold | Float | -60 .. 0 | -20 | dB | Level above which compression starts |
 | Ratio | Float | 1 .. 20 | 4 | :1 | Compression amount (input:output) |
 | Knee | Float | 0 .. 20 | 6 | dB | Softness of threshold transition |
+| Range | Float | 0 .. 120 | 120 | dB | Maximum gain reduction before makeup; 120 dB disables the limit |
 
 ### Timing
 
@@ -24,6 +25,7 @@ Dynamic range compression with configurable threshold, ratio, attack, release, a
 | Release | Float | 10 .. 1000 | 50 | ms | Time to return to unity gain |
 | Lookahead | Float | 0 .. 20 | 0 | ms | Pre-delay for transient catching |
 | Program Dependent Release | Bool | On / Off | Off | - | Adapts release to signal content |
+| Hold | Float | 0 .. 1000 | 0 | ms | Keep gain reduction at its peak before release |
 
 ### Output
 
@@ -48,3 +50,8 @@ Dynamic range compression with configurable threshold, ratio, attack, release, a
 | Sidechain HPF Order | Choice (2nd, 4th) | 2 options | 2nd | - | Butterworth HPF slope |
 | Detection Mode | Choice (Peak, RMS) | 2 options | Peak | - | Peak or RMS level detection |
 | External Sidechain | Bool | On / Off | Off | - | Use external signal for detection |
+| Sidechain HPF Enabled | Bool | On / Off | Off | - | Enable detector high-pass; frequency selects cutoff |
+
+:::note
+**Structural parameters** (Sidechain HPF, Sidechain HPF Order, Detection Mode, Lookahead, Program Dependent Release, External Sidechain, Sidechain HPF Enabled) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+:::

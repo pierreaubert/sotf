@@ -24,3 +24,8 @@ Audio delay with configurable delay time per channel.
 |-----------|------|-------|---------|------|-------------|
 | LFO Rate | Float | 0 .. 20 | 0 | Hz | Modulation oscillator speed |
 | LFO Depth | Float | 0 .. 10 | 0 | ms | Modulation amount on delay time |
+| Pitch Preserving | Bool | On / Off | Off | - | Use fixed read heads for pitch-preserving delay changes; requires zero LFO rate and depth |
+
+:::note
+**Structural parameters** (Pitch Preserving) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+:::

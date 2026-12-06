@@ -391,7 +391,7 @@ impl PlayerView {
                 .unwrap_or_default()
                 .as_millis();
             let session_id = format!("sotf-listening-{timestamp}");
-            let assignment_seed = timestamp as u64;
+            let assignment_seed = rand::random();
             let result = cx
                 .background_executor()
                 .spawn(async move {
@@ -599,12 +599,29 @@ impl PlayerView {
                 .setup
                 .path_json_filter;
             cx.spawn(async move |_, cx| {
-                let file = rfd::AsyncFileDialog::new()
-                    .add_filter(path_filter, &["json"])
-                    .pick_file()
-                    .await;
-                let Some(file) = file else { return };
-                let path = file.path().to_path_buf();
+                #[cfg(target_os = "android")]
+                let path = match crate::android_files::choose_resource().await {
+                    Ok(Some(path)) => path,
+                    Ok(None) => return,
+                    Err(error) => {
+                        if let Some(entity) = weak_state.upgrade() {
+                            entity.update(cx, |state, cx| {
+                                state.app.plugin_state.listening_test_state.status = error;
+                                cx.notify();
+                            });
+                        }
+                        return;
+                    }
+                };
+                #[cfg(not(target_os = "android"))]
+                let path = {
+                    let file = rfd::AsyncFileDialog::new()
+                        .add_filter(path_filter, &["json"])
+                        .pick_file()
+                        .await;
+                    let Some(file) = file else { return };
+                    file.path().to_path_buf()
+                };
                 let result = std::fs::read_to_string(&path)
                     .map_err(|error| error.to_string())
                     .and_then(|json| {
@@ -691,6 +708,16 @@ impl PlayerView {
                 )
                 .ok();
             }
+            #[cfg(target_os = "android")]
+            if !load && session.is_none() {
+                self.state.update(cx, |state, _| {
+                    state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                        "There is no listening session to save".to_owned(),
+                    ));
+                });
+                cx.notify();
+                return;
+            }
             #[cfg(feature = "dev-api")]
             let qa_path = std::env::var_os("SOTF_QA_DIR")
                 .map(std::path::PathBuf::from)
@@ -698,6 +725,29 @@ impl PlayerView {
             #[cfg(not(feature = "dev-api"))]
             let qa_path: Option<std::path::PathBuf> = None;
             cx.spawn(async move |_, cx| {
+                #[cfg(target_os = "android")]
+                let path = {
+                    let selected = if let Some(path) = qa_path.clone() {
+                        Ok(Some(path))
+                    } else if load {
+                        crate::android_files::choose_resource().await
+                    } else {
+                        crate::android_files::choose_export("sotf-listening-session.json").await
+                    };
+                    match selected {
+                        Ok(path) => path,
+                        Err(error) => {
+                            if let Some(entity) = weak_state.upgrade() {
+                                entity.update(cx, |state, cx| {
+                                    state.app.plugin_state.listening_test_state.status = error;
+                                    cx.notify();
+                                });
+                            }
+                            return;
+                        }
+                    }
+                };
+                #[cfg(not(target_os = "android"))]
                 let path = if let Some(path) = qa_path {
                     Some(path)
                 } else if load {
@@ -714,13 +764,26 @@ impl PlayerView {
                         .map(|file| file.path().to_path_buf())
                 };
                 let Some(path) = path else { return };
-                let result = if load {
+                let mut result = if load {
                     load_ab_test_session(&path).map(Some)
                 } else if let Some(session) = session.as_ref() {
                     save_ab_test_session(session, &path).map(|()| None)
                 } else {
+                    #[cfg(target_os = "android")]
+                    let _ = crate::android_files::cancel_export();
                     return;
-                };
+                }
+                .map_err(|error| error.to_string());
+                #[cfg(target_os = "android")]
+                if !load && qa_path.is_none() {
+                    if result.is_ok() {
+                        if let Err(error) = crate::android_files::publish_export().await {
+                            result = Err(error);
+                        }
+                    } else {
+                        let _ = crate::android_files::cancel_export();
+                    }
+                }
                 let Some(entity) = weak_state.upgrade() else {
                     return;
                 };

@@ -128,6 +128,33 @@ impl App {
         self.install_external_plugin_runtime_sandbox();
     }
 
+    /// Reconcile the saved library with the mobile app's current data container.
+    #[cfg(any(target_os = "ios", target_os = "tvos"))]
+    pub fn configure_mobile_music_directory(&mut self, path: PathBuf) {
+        match self.library_state.library.set_mobile_music_directory(path) {
+            Ok(false) => {}
+            Ok(true) => {
+                #[cfg(target_os = "ios")]
+                {
+                    self.scan.needs_rescan = true;
+                }
+                let saved = crate::config::Config::load().and_then(|mut config| {
+                    config
+                        .directories
+                        .clone_from(&self.library_state.library.directories);
+                    config.save()
+                });
+                if let Err(error) = saved {
+                    log::warn!("Could not save the relocated Music directory: {error}");
+                }
+            }
+            Err(error) => {
+                log::error!("Could not open the mobile Music directory: {error}");
+                self.ui_state.toast_message = Some(ToastMessage::error(error.to_string()));
+            }
+        }
+    }
+
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     pub fn install_external_plugin_runtime_sandbox(&mut self) {
         let directories = self.external_plugin_media_directories();
@@ -170,6 +197,7 @@ impl App {
             return Ok(());
         }
 
+        self.scan.needs_rescan = false;
         self.library_state.scan_in_progress = true;
         self.library_state.scan_progress_tracks = 0;
         self.library_state.scan_progress_albums = 0;
@@ -336,6 +364,7 @@ impl App {
             return Ok(());
         }
 
+        self.scan.needs_rescan = false;
         self.library_state.scan_in_progress = true;
         self.library_state.scan_progress_tracks = 0;
         self.library_state.scan_progress_albums = 0;
@@ -408,7 +437,6 @@ impl App {
 
             if done {
                 self.library_state.scan_in_progress = false;
-                self.scan.needs_rescan = false;
                 self.scan.started_at = None;
             } else {
                 self.scan.library_scanner = Some(scanner);

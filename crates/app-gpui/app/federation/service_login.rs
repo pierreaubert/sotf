@@ -560,23 +560,15 @@ fn spotify_oauth_login_worker(
         let _ = tx.send(SpotifyLoginMessage::Failed(error));
     };
 
-    let runtime = match tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(e) => {
-            send_failure(format!("failed to start the async runtime: {e}"));
-            return;
-        }
-    };
-    let _runtime_guard = runtime.enter();
-
     let mut service = sotf_service_spotify::SpotifyService::new();
     let tx_open = tx.clone();
     let result = service.login_with_oauth(&cache_dir, move |url| {
         // Best-effort browser open; the UI shows the URL as fallback.
-        if let Err(e) = sotf_audio_player::service_login::open_url_in_browser(url) {
+        #[cfg(target_os = "android")]
+        let open_result = crate::external_url::open_android(url).map_err(std::io::Error::other);
+        #[cfg(not(target_os = "android"))]
+        let open_result = sotf_audio_player::service_login::open_url_in_browser(url);
+        if let Err(e) = open_result {
             log::warn!("[Spotify] could not open the browser automatically: {e}");
         }
         let _ = tx_open.send(SpotifyLoginMessage::AuthorizeUrl(url.to_string()));

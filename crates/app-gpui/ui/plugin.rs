@@ -383,12 +383,20 @@ impl PlayerView {
     }
 
     fn acknowledge_headphone_audition(state: &mut AppState, succeeded: bool) {
-        if state.app.finish_headphone_audition_update(succeeded) {
-            let stopped = state.player.pause().is_ok() || state.player.stop().is_ok();
+        Self::acknowledge_headphone_audition_for_app(&mut state.app, &state.player, succeeded);
+    }
+
+    fn acknowledge_headphone_audition_for_app(
+        app: &mut crate::app::App,
+        player: &crate::app::player_handle::PlayerHandle,
+        succeeded: bool,
+    ) {
+        if app.finish_headphone_audition_update(succeeded) {
+            let stopped = player.pause().is_ok() || player.stop().is_ok();
             if stopped {
-                state.app.playback.is_playing = false;
+                app.playback.is_playing = false;
             }
-            state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(if stopped {
+            app.ui_state.toast_message = Some(crate::app::ToastMessage::error(if stopped {
                 "Could not restore the audition chain. Playback paused; retry Stop preview."
             } else {
                 "Could not restore or stop audition playback. Retry Stop preview."

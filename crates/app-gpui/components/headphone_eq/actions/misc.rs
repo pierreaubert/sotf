@@ -18,7 +18,28 @@ impl PlayerView {
         reason = "The method keeps the GPUI view receiver used by context listeners and sibling actions"
     )]
     pub(crate) fn browse_headphone_eq_measurement(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            let view = cx.entity().downgrade();
+            cx.spawn(async move |_, cx| {
+                let result = crate::android_files::choose_resource().await;
+                let _ = view.update(cx, |view, cx| match result {
+                    Ok(Some(path)) => view.load_headphone_eq_measurement(path, cx),
+                    Ok(None) => {}
+                    Err(error) => {
+                        view.state.update(cx, |state, _| {
+                            state.app.ui_state.toast_message =
+                                Some(crate::app::ToastMessage::error(format!(
+                                    "Could not import measurement: {error}"
+                                )));
+                        });
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let view = cx.entity().downgrade();
             cx.spawn(async move |_, cx| {
@@ -116,7 +137,34 @@ impl PlayerView {
     }
 
     pub(crate) fn browse_headphone_eq_target(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            let state = self.state.clone();
+            cx.spawn(async move |_, cx| {
+                let result = crate::android_files::choose_resource().await;
+                state.update(cx, |state, cx| {
+                    match result {
+                        Ok(Some(path)) => {
+                            let headphone = &mut state.app.measurement_state.headphone_eq_state;
+                            if headphone.model.requires_custom_target_path() {
+                                headphone.model.custom_target_path =
+                                    path.to_string_lossy().into_owned();
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(error) => {
+                            state.app.ui_state.toast_message =
+                                Some(crate::app::ToastMessage::error(format!(
+                                    "Could not import target curve: {error}"
+                                )))
+                        }
+                    }
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let state_entity = self.state.clone();
             cx.spawn(async move |_, cx| {
@@ -707,7 +755,16 @@ impl PlayerView {
             return;
         }
 
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "This file operation is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let state = self.state.read(cx);
             let export_revision = state

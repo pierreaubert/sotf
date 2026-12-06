@@ -2,7 +2,7 @@ use crate::ui::PlayerView;
 use gpui::prelude::*;
 use std::fmt::Write as _;
 
-#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
 async fn pick_room_eq_measurements() -> Option<std::path::PathBuf> {
     #[cfg(feature = "dev-api")]
     if let Some(directory) = std::env::var_os("SOTF_QA_DIR") {
@@ -192,7 +192,16 @@ impl PlayerView {
         reason = "UI controls and graph coordinates use approximate floating-point parameter values"
     )]
     pub(crate) fn load_room_eq_from_file(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "Importing measurements is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             use crate::app::types::{ChannelMeasurement, RoomEqDataSource, RoomEqMeasurementsFile};
 

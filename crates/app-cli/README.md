@@ -30,6 +30,32 @@ player-cli play /path/to/music
 player-cli play --upmixer --upmixer-config 5.1 --filter 1000:1.5:3.0 /path/to/music
 ```
 
+For a remote SOTF HTTPS server, inspect its certificate before connecting:
+
+```bash
+player-cli trust-server https://server.example:8732
+```
+
+Compare the displayed SHA-256 fingerprint with the fingerprint shown by the
+server over a trusted channel. If they match, approve it explicitly:
+
+```bash
+player-cli trust-server https://server.example:8732 --fingerprint 'AA:BB:...'
+```
+
+Use the complete 32-byte fingerprint, not the abbreviated example. The probe
+sends no credentials and does not change trust. If a server certificate changes,
+the command displays both the stored and presented fingerprints. Verify the new
+one with the server and explicitly replace the old pin:
+
+```bash
+player-cli trust-server https://server.example:8732 --fingerprint 'NEW-FINGERPRINT' --replace 'OLD-FINGERPRINT'
+```
+
+Both values must be complete SHA-256 fingerprints. The replacement fails if the
+server or stored pin changes during approval. New HTTPS connections refuse
+unknown or changed certificates until approval succeeds.
+
 ### `sotf-recorder-cli`
 
 Generate and record test signals for acoustic measurements:

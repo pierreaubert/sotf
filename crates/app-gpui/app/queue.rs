@@ -174,6 +174,45 @@ impl App {
         }
     }
 
+    /// Reconcile a decoder transition with the track that actually started.
+    pub(crate) fn accept_gapless_transition(
+        &mut self,
+        source: &sotf_audio::decoder::AudioSource,
+    ) -> bool {
+        let Some(path) = source.as_path() else {
+            return false;
+        };
+        if self
+            .queue_state
+            .peek_next_track()
+            .is_some_and(|track| track.path == path)
+        {
+            let _ = self.queue_state.next_track();
+            self.sync_queue_index();
+            return true;
+        }
+        let target = self
+            .queue_state
+            .items
+            .iter()
+            .enumerate()
+            .find_map(|(item, entry)| {
+                entry
+                    .album
+                    .tracks
+                    .iter()
+                    .position(|track| track.path == path)
+                    .map(|track| (item, track))
+            });
+        if let Some((item, track)) = target {
+            self.queue_state.current_index = Some(item);
+            self.queue_state.items[item].current_track_index = track;
+            self.sync_queue_index();
+            return true;
+        }
+        false
+    }
+
     fn next_shuffled_track(&mut self) -> Option<sotf_audio::decoder::AudioSource> {
         let choices = self
             .queue_state

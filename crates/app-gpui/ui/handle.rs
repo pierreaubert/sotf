@@ -344,6 +344,16 @@ impl PlayerView {
                     crate::components::home::home_screen::activate_selected_home_album(state);
                 }
                 Screen::Library => {
+                    #[cfg(target_os = "tvos")]
+                    if let Some(album) = state.app.library_state.album_detail.clone() {
+                        Self::apply_album_action(
+                            state,
+                            &album,
+                            None,
+                            crate::components::home::album_detail::AlbumAction::Play,
+                        );
+                        return;
+                    }
                     if state.app.library_state.album_detail.is_none() {
                         let album = state
                             .app

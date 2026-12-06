@@ -882,7 +882,7 @@ impl PlayerView {
                 }))
                 .into_any_element()
         }
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             Button::new("scan-sotf-remote-qr", text.scan_qr)
                 .variant(ButtonVariant::Secondary)
@@ -916,6 +916,22 @@ impl PlayerView {
                 }))
                 .into_any_element()
         }
+        #[cfg(target_os = "android")]
+        {
+            Button::new("scan-sotf-remote-qr", text.scan_qr)
+                .variant(ButtonVariant::Secondary)
+                .size(ButtonSize::Xs)
+                .theme(theme.to_button_theme())
+                .on_click_event(cx.listener(|view, _: &ClickEvent, _window, cx| {
+                    view.state.update(cx, |state, _| {
+                        state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                            "QR image selection is not available on Android yet".to_owned(),
+                        ));
+                    });
+                    cx.notify();
+                }))
+                .into_any_element()
+        }
         #[cfg(target_os = "tvos")]
         {
             let _ = (theme, _d, cx);
@@ -946,6 +962,11 @@ impl PlayerView {
         let server_id_for_select = server.id.clone();
         let server_id_for_remove = server.id.clone();
         let server_id_for_test = server.id.clone();
+        let server_id_for_approval = server.id.clone();
+        let needs_approval = matches!(
+            &probe_status,
+            Some(crate::app::state::app::RemoteServerProbeStatus::AwaitingCertificateApproval(_))
+        );
         let address = server
             .address
             .clone()
@@ -961,6 +982,7 @@ impl PlayerView {
             Some(crate::app::state::app::RemoteServerProbeStatus::Testing) => {
                 ("testing".to_string(), theme.warning)
             }
+            Some(status @ crate::app::state::app::RemoteServerProbeStatus::AwaitingCertificateApproval(_)) => (status.label(), theme.warning),
             Some(status @ crate::app::state::app::RemoteServerProbeStatus::Reachable { .. }) => {
                 (status.label(), theme.success)
             }
@@ -987,12 +1009,35 @@ impl PlayerView {
             } else {
                 theme.border
             })
+            .when(needs_approval, |row| {
+                row.child(
+                    Button::new(
+                        SharedString::from(format!(
+                            "approve-sotf-certificate-{server_id_for_approval}"
+                        )),
+                        "Approve certificate",
+                    )
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Xs)
+                    .theme(theme.to_button_theme())
+                    .on_click_event(cx.listener(
+                        move |view, _: &ClickEvent, _window, cx| {
+                            let server_id = server_id_for_approval.clone();
+                            view.state.update(cx, |state, _cx| {
+                                state.app.approve_remote_server_certificate(&server_id)
+                            });
+                            cx.notify();
+                        },
+                    )),
+                )
+            })
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(d.grid)
                     .flex_1()
+                    .min_w_0()
                     .child(
                         div()
                             .flex()
@@ -1035,6 +1080,7 @@ impl PlayerView {
                         div()
                             .text_size(d.text_xs)
                             .text_color(status_color)
+                            .whitespace_normal()
                             .child(format!("Status: {status_label}")),
                     ),
             )

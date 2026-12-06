@@ -178,7 +178,28 @@ impl PlayerView {
         surface: EarTrainingSurface,
         cx: &mut Context<Self>,
     ) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            let owner = cx.entity().downgrade();
+            cx.spawn(async move |_, cx| {
+                let result = crate::android_files::choose_resource().await;
+                let _ = owner.update(cx, |view, cx| match result {
+                    Ok(Some(path)) => view.load_listening_source(path, surface, cx),
+                    Ok(None) => {}
+                    Err(error) => {
+                        view.state.update(cx, |state, _| {
+                            state.app.ui_state.toast_message =
+                                Some(crate::app::ToastMessage::error(format!(
+                                    "Could not import audio: {error}"
+                                )));
+                        });
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let title = self
                 .state
@@ -191,15 +212,16 @@ impl PlayerView {
                 .choose_source();
             let owner = cx.entity().downgrade();
             cx.spawn(async move |_, cx| {
+                let mut extensions = vec![
+                    "wav", "flac", "mp3", "m4a", "ogg", "opus", "aiff", "aif", "aac", "dsf", "dff",
+                    "wv", "caf",
+                ];
+                if cfg!(feature = "iamf") {
+                    extensions.push("iamf");
+                }
                 let file = rfd::AsyncFileDialog::new()
                     .set_title(title)
-                    .add_filter(
-                        "Audio",
-                        &[
-                            "wav", "flac", "mp3", "m4a", "ogg", "opus", "aiff", "aif", "aac",
-                            "dsf", "dff", "wv", "caf",
-                        ],
-                    )
+                    .add_filter("Audio", &extensions)
                     .pick_file()
                     .await;
                 if let Some(file) = file {

@@ -766,9 +766,34 @@ fn sotf_api_tls_health_round_trip() {
         let client =
             SotfApiClient::new_with_tofu_dir(format!("https://{addr}"), "secret", tmp.path())
                 .unwrap();
+        assert!(matches!(client.health().await.unwrap_err(), crate::sotf_api_client::SotfApiClientError::UnknownCertificate));
+        let mut events = client.events_stream().await.unwrap();
+        assert!(matches!(events.recv().await.unwrap().unwrap_err(), crate::sotf_api_client::SotfApiClientError::UnknownCertificate));
+        drop(events);
+        let tofu_store = sotf_tls::TofuStore::load(tmp.path()).unwrap();
+        assert!(tofu_store.list().is_empty());
+        let url = format!("https://{addr}");
+        let observed = crate::sotf_api_client::probe_server_certificate_with_dir(&url, Some(tmp.path()))
+            .await
+            .unwrap();
+        assert!(matches!(observed, sotf_tls::TofuResult::Unknown { ref fingerprint } if *fingerprint == cert_store.server_fingerprint()));
+        assert!(sotf_tls::TofuStore::load(tmp.path()).unwrap().list().is_empty());
+        let wrong_fingerprint = vec!["00"; 32].join(":");
+        assert!(crate::sotf_api_client::approve_server_certificate_with_dir(&url, &wrong_fingerprint, Some(tmp.path())).await.is_err());
+        assert!(sotf_tls::TofuStore::load(tmp.path()).unwrap().list().is_empty());
+        crate::sotf_api_client::approve_server_certificate_with_dir(&url, &cert_store.server_fingerprint(), Some(tmp.path())).await.unwrap();
         let health = client.health().await.unwrap();
         assert_eq!(health.service, "sotf");
         assert!(health.ok);
+
+        let mut store = sotf_tls::TofuStore::load(tmp.path()).unwrap();
+        let key = format!("{}:{}", addr.ip(), addr.port());
+        store.accept(&key, &vec!["FF"; 32].join(":"), "test server").unwrap();
+        // A new connection observes the changed pin; the previous HTTP connection
+        // may still be pooled, so construct a fresh client.
+        let fresh = SotfApiClient::new_with_tofu_dir(&url, "secret", tmp.path()).unwrap();
+        assert!(matches!(fresh.health().await.unwrap_err(), crate::sotf_api_client::SotfApiClientError::ChangedCertificate));
+        store.accept(&key, &cert_store.server_fingerprint(), "test server").unwrap();
 
         let tofu_store = sotf_tls::TofuStore::load(tmp.path()).unwrap();
         assert!(matches!(

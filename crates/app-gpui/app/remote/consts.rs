@@ -186,11 +186,25 @@ impl App {
         let (server_id, status) = result;
         if !server_id.is_empty() {
             self.remote
-                .set_server_probe_status(server_id, status.clone());
+                .set_server_probe_status(server_id.clone(), status.clone());
         }
 
         match status {
             RemoteServerProbeStatus::Reachable { friendly_name, .. } => {
+                if self.remote.server_store.selected_server_id.as_deref()
+                    == Some(server_id.as_str())
+                {
+                    if self.remote.cache_updates_disabled || self.remote.cache_last_error.is_some()
+                    {
+                        self.remote.reset_remote_cache_updater();
+                        self.remote.refresh_requests = RemoteRefreshRequests {
+                            state: true,
+                            queue: true,
+                            visible_album_page: true,
+                        };
+                    }
+                    self.start_remote_event_stream();
+                }
                 self.ui_state.toast_message = Some(ToastMessage::success(format!(
                     "{friendly_name} is reachable."
                 )));
@@ -200,8 +214,57 @@ impl App {
                     "SOTF server test failed: {err}"
                 )));
             }
-            RemoteServerProbeStatus::Testing => {}
+            RemoteServerProbeStatus::Testing
+            | RemoteServerProbeStatus::AwaitingCertificateApproval(_) => {}
         }
+    }
+
+    pub fn approve_remote_server_certificate(&mut self, server_id: &str) {
+        if self.remote.server_probe_receiver.is_some() {
+            return;
+        }
+        let Some(RemoteServerProbeStatus::AwaitingCertificateApproval(fingerprint)) =
+            self.remote.server_probe_statuses.get(server_id)
+        else {
+            return;
+        };
+        let fingerprint = fingerprint.clone();
+        let Some(server) = self
+            .remote
+            .server_store
+            .servers
+            .iter()
+            .find(|server| server.id == server_id)
+        else {
+            return;
+        };
+        let api_base_url = server.api_base_url.clone();
+        let server_id = server_id.to_string();
+        let (tx, rx) = mpsc::channel();
+        self.remote
+            .set_server_probe_status(server_id.clone(), RemoteServerProbeStatus::Testing);
+        self.remote.server_probe_receiver = Some(rx);
+        std::thread::Builder::new()
+            .name("sotf-certificate-approval".into())
+            .spawn(move || {
+                let result = tokio::runtime::Runtime::new()
+                    .map_err(|e| e.to_string())
+                    .and_then(|rt| {
+                        rt.block_on(
+                            sotf_audio_player::sotf_api_client::approve_server_certificate(
+                                &api_base_url,
+                                &fingerprint,
+                            ),
+                        )
+                        .map_err(|e| e.to_string())
+                    });
+                let status = match result {
+                    Ok(()) => probe_remote_server_public(&api_base_url),
+                    Err(error) => RemoteServerProbeStatus::Failed(error),
+                };
+                let _ = tx.send((server_id, status));
+            })
+            .expect("spawn certificate approval worker");
     }
 
     /// Adds manual remote server.
@@ -298,6 +361,19 @@ impl App {
     pub fn select_remote_server(&mut self, server_id: &str) -> bool {
         if !self.remote.server_store.select(server_id) {
             return false;
+        }
+        if self
+            .remote
+            .server_store
+            .selected_server()
+            .is_some_and(|server| {
+                server
+                    .api_base_url
+                    .get(..8)
+                    .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
+            })
+        {
+            let _ = self.start_remote_server_probe(server_id);
         }
         // Drop any existing event stream and start a new one for the selected server
         self.remote.event_stream_receiver = None;
@@ -960,6 +1036,13 @@ fn probe_remote_server_public(api_base_url: &str) -> RemoteServerProbeStatus {
         .and_then(|rt| {
             rt.block_on(async move {
                 tokio::time::timeout(DEFAULT_REMOTE_PROBE_TIMEOUT, async move {
+                    if api_base_url.get(..8).is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://")) {
+                        match sotf_audio_player::sotf_api_client::probe_server_certificate(api_base_url).await.map_err(|err| err.to_string())? {
+                            sotf_tls::TofuResult::Unknown { fingerprint } => return Ok(RemoteServerProbeStatus::AwaitingCertificateApproval(fingerprint)),
+                            sotf_tls::TofuResult::Changed { .. } => return Err("Server certificate changed. Existing trust was retained; run `player-cli trust-server <HTTPS URL>` to review and replace the pin.".to_string()),
+                            sotf_tls::TofuResult::Trusted => {}
+                        }
+                    }
                     let client = sotf_audio_player::sotf_api_client::SotfApiClient::new(
                         api_base_url,
                         "public-probe",

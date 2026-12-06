@@ -1,0 +1,30 @@
+[package]
+name = "sotf-android"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Android app shell for SOTF music player"
+
+[features]
+default = []
+tidal = ["sotf-gpui/tidal", "sotf-player/tidal"]
+spotify = ["sotf-gpui/spotify", "sotf-player/spotify"]
+
+[lib]
+name = "sotf_android"
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+android_logger = "0.15"
+anyhow = { workspace = true }
+gpui = { workspace = true }
+gpui-android = { workspace = true }
+gpui-design = { workspace = true }
+log = { workspace = true }
+rust-embed = { workspace = true, features = ["debug-embed", "include-exclude"] }
+sotf-gpui = { path = "../app-gpui" }
+sotf-player = { workspace = true }
+
+[lints]
+workspace = true

@@ -15,6 +15,7 @@ unsafe extern "C" {
         is_playing: bool,
     );
     pub(super) fn sotf_ios_update_now_playing_position(position: f64, is_playing: bool);
+    pub(super) fn sotf_ios_clear_now_playing();
     #[allow(dead_code)]
     pub(super) fn sotf_ios_keychain_save(
         key: *const std::ffi::c_char,

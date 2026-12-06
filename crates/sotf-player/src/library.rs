@@ -5,6 +5,9 @@ mod consts;
 mod find;
 mod is;
 mod misc;
+pub(crate) mod mobile_paths;
+#[cfg(test)]
+mod mobile_paths_tests;
 mod music_library;
 mod normalize;
 mod parse;

@@ -120,7 +120,6 @@ pub(super) fn spawn_spinorama_optimization(app: &mut App) {
     let local_algo = c.local_algo.clone();
     let smooth = c.smooth;
     let smooth_n = c.smooth_n;
-    let psychoacoustic = c.psychoacoustic;
     let spacing_weight = c.spacing_weight;
     let min_spacing_oct = c.min_spacing_oct;
     let loss_function = c.loss_function.clone();
@@ -190,9 +189,6 @@ pub(super) fn spawn_spinorama_optimization(app: &mut App) {
             }
             return;
         };
-        // Psychoacoustic smoothing not directly on Args — handled via smooth settings
-        let _ = psychoacoustic; // TODO: map when autoeq supports it directly
-
         let config = SpeakerOptimizationConfig {
             main_measurement: Some(MeasurementInput::Spinorama {
                 speaker: speaker.clone(),

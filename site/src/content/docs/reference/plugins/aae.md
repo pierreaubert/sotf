@@ -20,7 +20,7 @@ Active acoustic enhancement using psychoacoustic processing to improve perceived
 
 | Parameter | Type | Range | Default | Unit | Description |
 |-----------|------|-------|---------|------|-------------|
-| Room Size | Float | 0.2 .. 3 | 1 | x | Scales all delay line lengths |
+| Room Size | Float | 0.2 .. 3 | 1 | x | Scales FDN late-reverb delay lengths; early reflections follow the room preset |
 | RT60 | Float | 0.3 .. 6 | 1.8 | s | Mid-frequency reverberation time |
 | Bass Ratio | Float | 0.8 .. 2 | 1.2 | x | RT60_bass / RT60_mid ratio |
 | Treble Ratio | Float | 0.2 .. 1 | 0.5 | x | RT60_treble / RT60_mid ratio |
@@ -55,7 +55,7 @@ Active acoustic enhancement using psychoacoustic processing to improve perceived
 |-----------|------|-------|---------|------|-------------|
 | Content Aware | Bool | On / Off | On | - | Enable speech detection for reverb ducking |
 | Dialogue Atten. | Float | 0 .. 12 | 6 | dB | Reverb reduction during detected speech |
-| Safety Limit | Float | 0 .. 12 | 6 | dB | FDN feedback limiter threshold |
+| Safety Limit | Float | 0 .. 12 | 6 | dB | Emergency FDN feedback headroom above nominal full scale |
 
 ### Auto Gain
 
@@ -74,5 +74,5 @@ Active acoustic enhancement using psychoacoustic processing to improve perceived
 | Solo Late | Bool | On / Off | Off | - | Hear only late reverb |
 
 :::note
-**Structural parameters** (Speaker Config) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
+**Structural parameters** (Speaker Config, Room Preset) require rebuilding the plugin when changed. Other parameters update in real-time with zero dropout.
 :::

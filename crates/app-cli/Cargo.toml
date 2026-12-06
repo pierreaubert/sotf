@@ -76,6 +76,9 @@ signal-hook = { workspace = true }
 driver-hal = { workspace = true, optional = true }
 
 [dev-dependencies]
+tempfile = { workspace = true }
+sotf-tls = { workspace = true }
+tokio-rustls = { workspace = true }
 rand = { workspace = true }
 criterion = { workspace = true }
 assert_cmd = "2.0"

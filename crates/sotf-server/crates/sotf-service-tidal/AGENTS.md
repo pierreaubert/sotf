@@ -28,6 +28,9 @@ trait from `sotf-services`.
 - `tests.rs` -- unit tests
 - `tests/mock_api.rs` -- integration tests against a local mock HTTP server (std-only, no dev-deps)
 
+Calls requiring the synchronous async bridge return an error inside a
+current-thread Tokio runtime; use a blocking thread instead.
+
 ## Dependencies
 
 - `sotf-services` -- core trait and shared types

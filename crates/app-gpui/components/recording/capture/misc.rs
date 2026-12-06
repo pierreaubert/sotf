@@ -3365,7 +3365,16 @@ impl PlayerView {
 
     /// Load recordings from a JSON file (autoeq `RoomConfig` format)
     pub(crate) fn load_recordings_from_file(&mut self, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+        #[cfg(target_os = "android")]
+        {
+            self.state.update(cx, |state, _| {
+                state.app.ui_state.toast_message = Some(crate::app::ToastMessage::error(
+                    "This file operation is not available on Android yet".to_owned(),
+                ));
+            });
+            cx.notify();
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
             let weak_state = self.state.downgrade();
 

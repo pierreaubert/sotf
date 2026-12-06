@@ -1,0 +1,13 @@
+# Run with scripts/library_persistence.py after the fixture folder is moved away.
+sleep 2s
+wait_idle 2s
+click sidebar.nav-preferences-button
+resize 1200 850
+assert settings.library_folder_count == 1
+assert settings.persisted_library_folder_count == 1
+assert settings.library_folder_error == "NotFound"
+assert_visible settings.library.folder-error
+screenshot library-unavailable-folder
+click settings.library.scan
+wait_until settings.library_scan_error != null timeout=10s
+assert_visible settings.library.folder-error
