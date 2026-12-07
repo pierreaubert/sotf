@@ -18,20 +18,14 @@ MACOSX_DEPLOYMENT_TARGET = "15.0"
 # the wrapper exists. (Uncomment to restore: rustc-wrapper = "sccache".)
 # rustc-wrapper = "sccache"
 
-# macOS Apple Silicon (M1-M5) - using Accelerate framework
+# macOS Apple Silicon (M1-M5) - portable M1 floor + Accelerate framework
 [target.aarch64-apple-darwin]
 rustflags = [
-  "-C", 'target-cpu=native',
-  "-C", 'target-feature=+neon',
-  # "-C", "link-arg=-mmacosx-version-min=25.0",
+  "-C", "target-cpu=apple-m1",
+  "-C", "target-feature=+neon",
   "-C", "link-arg=-framework",
   "-C", "link-arg=Accelerate",
   "-C", "link-arg=-L /Applications/Xcode.app/Contents/Frameworks",
-  # for clang but why?
-  "-C", "link-arg=-L /opt/homebrew/Cellar/llvm/22.1.8/lib",
-  # link with llvm or sold (commented out - using system default linker)
-  # "-C", "link-arg=-fuse-ld=/opt/homebrew/opt/llvm/bin/ld64.lld",
-  # "-C", "link-arg=-fuse-ld=/usr/local/bin/ld64.sold",
 ]
 
 # macOS Intel - using Accelerate framework, untested
@@ -68,12 +62,13 @@ rustflags = [
   "-C", 'target-feature=+neon',
 ]
 
-# Windows MSVC x86_64 configuration. No native deps -- nlopt was the only
-# vcpkg-provided lib and cobyla is pure Rust now. Default CRT linkage
-# (dynamic) is fine; the MSIX declares the VCLibs framework dependency.
+# Windows MSVC x86_64 configuration. Portable x86-64-v2 baseline so ~10-year-old
+# non-AVX2 x86_64 CPUs (Apollo Lake, Silvermont, older Pentium/Celeron, VMs) do
+# not fault with STATUS_ILLEGAL_INSTRUCTION; DSP SIMD kernels dispatch AVX2/FMA
+# at runtime.
 [target.x86_64-pc-windows-msvc]
 rustflags = [
-  "-C", "target-feature=+sse,+sse2,+sse3,+ssse3,+sse4.1,+sse4.2,+avx,+avx2",
+  "-C", "target-cpu=x86-64-v2",
 ]
 
 # Windows MSVC ARM configuration.
@@ -88,10 +83,10 @@ rustflags = [
 ]
 
 # Windows GNU (llvm-mingw/gnullvm) — used by the Docker Windows builds.
-# Mirrors the MSVC sections above.
+# Mirrors the portable x86-64-v2 baseline of the MSVC and Linux sections above.
 [target.x86_64-pc-windows-gnullvm]
 rustflags = [
-  "-C", "target-feature=+sse,+sse2,+sse3,+ssse3,+sse4.1,+sse4.2,+avx,+avx2",
+  "-C", "target-cpu=x86-64-v2",
 ]
 
 [target.aarch64-pc-windows-gnullvm]

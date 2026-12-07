@@ -109,8 +109,8 @@ if ($CargoToml -match 'version\s*=\s*"([^"]+)"') {
     exit 1
 }
 
-$DynamicBuildDir = "$ProjectRoot\target\release"
-$StaticBuildDir  = "$ProjectRoot\target\static-crt\release"
+$DynamicBuildDir = "$ProjectRoot\target\dist"
+$StaticBuildDir  = "$ProjectRoot\target\static-crt\dist"
 $DistDir         = "$ProjectRoot\dist"
 
 # Colors for output
@@ -190,19 +190,18 @@ function Build-Binary {
     $linkage = if ($BinConfig.StaticCrt) { "static-CRT" } else { "dynamic-CRT" }
     Write-Info "Building $($BinConfig.Name) ($linkage release)..."
 
-    # Restate CPU features in RUSTFLAGS when we override it: setting
-    # $env:RUSTFLAGS here completely replaces the rustflags from
-    # .cargo/config.toml's [target.<triple>] block, including the +sse... /
-    # +neon entries. We only do this for the static-CRT path.
-    $cpuFeatures = if ($Arch -eq "arm64") {
-        "+neon"
+    # Restate the portable CPU baseline in RUSTFLAGS when overriding it for
+    # static-CRT linkage: setting $env:RUSTFLAGS completely replaces
+    # .cargo/config.toml's [target.<triple>] block.
+    $cpuRustflags = if ($Arch -eq "arm64") {
+        "-C target-feature=+crt-static,+neon"
     } else {
-        "+sse,+sse2,+sse3,+ssse3,+sse4.1,+sse4.2,+avx,+avx2"
+        "-C target-feature=+crt-static -C target-cpu=x86-64-v2"
     }
 
     Push-Location $ProjectRoot
     try {
-        $cargoArgs = @('build','--release','--package',$BinConfig.Package)
+        $cargoArgs = @('build','--profile','dist','--package',$BinConfig.Package)
         if ($BinConfig.Package -eq 'sotf-gpui') {
             $autoEqRoot = Join-Path (Split-Path -Parent $ProjectRoot) 'autoeq'
             $reportDist = Join-Path $autoEqRoot 'crates/autoeq-report-wasm/dist'
@@ -215,11 +214,13 @@ function Build-Binary {
                 & just --working-directory $autoEqRoot --justfile (Join-Path $autoEqRoot 'Justfile') report-dist
                 if ($LASTEXITCODE -ne 0) { throw "Could not generate the AutoEQ report renderer" }
             }
-            $cargoArgs += @('--features', 'report-export-bundled')
+            $cargoArgs += @('--features', 'shipping')
+        } elseif ($BinConfig.Package -eq 'sotf-tui') {
+            $cargoArgs += @('--no-default-features', '--features', 'iamf,streaming,hls,tidal,spotify')
         }
 
         if ($BinConfig.StaticCrt) {
-            $env:RUSTFLAGS = "-C target-feature=+crt-static,$cpuFeatures"
+            $env:RUSTFLAGS = $cpuRustflags
             # Separate target dir so the static and dynamic builds don't
             # invalidate each other's incremental cache when both binaries
             # are built in one invocation.
@@ -239,6 +240,19 @@ function Build-Binary {
         if ($LASTEXITCODE -ne 0) {
             Write-Err "Build failed for $($BinConfig.Name)"
             return $false
+        }
+
+        if ($BinConfig.Package -eq 'sotf-gpui') {
+            $dawManifest = Join-Path (Split-Path -Parent $ProjectRoot) 'sotf-daw\Cargo.toml'
+            if (Test-Path $dawManifest) {
+                $workerTargetDir = if ($BinConfig.StaticCrt) { "$ProjectRoot\target\static-crt" } else { "$ProjectRoot\target" }
+                Write-Info "Building isolated external plugin worker & AppContainer launcher..."
+                & cargo build --profile dist --manifest-path $dawManifest --target-dir $workerTargetDir -p sotf-host --bin sotf-external-plugin-worker --bin sotf-windows-sandbox-launcher
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Err "Build failed for external plugin worker helpers"
+                    return $false
+                }
+            }
         }
     }
     finally {
@@ -274,11 +288,21 @@ function New-Distribution {
     # Copy binaries from their respective target dirs.
     foreach ($bin in $Binaries) {
         if ($bin.Skip) { continue }
-        $srcPath = "$(Get-BinaryBuildDir $bin)\$($bin.Binary)"
+        $buildDir = Get-BinaryBuildDir $bin
+        $srcPath = "$buildDir\$($bin.Binary)"
         if (Test-Path $srcPath) {
             Copy-Item $srcPath -Destination $stagingDir
             $tag = if ($bin.StaticCrt) { "static" } else { "dynamic" }
             Write-Info "Added $($bin.Binary) ($tag)"
+        }
+        if ($bin.Package -eq 'sotf-gpui') {
+            foreach ($helper in @('sotf-external-plugin-worker.exe', 'sotf-windows-sandbox-launcher.exe')) {
+                $helperPath = "$buildDir\$helper"
+                if (Test-Path $helperPath) {
+                    Copy-Item $helperPath -Destination $stagingDir
+                    Write-Info "Added $helper"
+                }
+            }
         }
     }
 
