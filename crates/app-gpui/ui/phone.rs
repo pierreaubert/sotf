@@ -671,11 +671,56 @@ impl PlayerView {
     fn render_home_screen_phone(&self, cx: &mut Context<Self>) -> AnyElement {
         let d = Ds::from_cx(cx);
         let text = self.phone_translations(cx);
-        let theme = self.state.read(cx).app.ui_state.theme.clone();
-        let albums: Vec<sotf_audio_player::Album> =
-            self.state.read(cx).app.library_state.library.albums.clone();
+        let (theme, is_empty, recently_played, most_played, favorites, recent_releases) = {
+            let state = self.state.read(cx);
+            let theme = state.app.ui_state.theme.clone();
+            let library = &state.app.library_state.library;
+            if library.albums.is_empty() {
+                (theme, true, Vec::new(), Vec::new(), Vec::new(), Vec::new())
+            } else {
+                let recently_played: Vec<sotf_audio_player::Album> = library
+                    .recently_played_albums()
+                    .into_iter()
+                    .take(12)
+                    .cloned()
+                    .collect();
 
-        if albums.is_empty() {
+                let mut most_played_refs: Vec<&sotf_audio_player::Album> =
+                    library.albums.iter().collect();
+                most_played_refs.sort_by(|a, b| {
+                    b.play_count
+                        .cmp(&a.play_count)
+                        .then_with(|| a.title.cmp(&b.title))
+                });
+                let most_played: Vec<sotf_audio_player::Album> =
+                    most_played_refs.into_iter().take(12).cloned().collect();
+
+                let favorites: Vec<sotf_audio_player::Album> = library
+                    .albums
+                    .iter()
+                    .filter(|album| album.is_favorite)
+                    .take(12)
+                    .cloned()
+                    .collect();
+
+                let mut recent_release_refs: Vec<&sotf_audio_player::Album> =
+                    library.albums.iter().collect();
+                recent_release_refs.sort_by_key(|album| std::cmp::Reverse(album.year));
+                let recent_releases: Vec<sotf_audio_player::Album> =
+                    recent_release_refs.into_iter().take(12).cloned().collect();
+
+                (
+                    theme,
+                    false,
+                    recently_played,
+                    most_played,
+                    favorites,
+                    recent_releases,
+                )
+            }
+        };
+
+        if is_empty {
             return div()
                 .size_full()
                 .flex()
@@ -690,24 +735,6 @@ impl PlayerView {
                 .into_any_element();
         }
 
-        let mut recently_played = albums.iter().collect::<Vec<_>>();
-        recently_played.sort_by_key(|album| std::cmp::Reverse(album.play_count));
-
-        let mut most_played = albums.iter().collect::<Vec<_>>();
-        most_played.sort_by(|a, b| {
-            b.play_count
-                .cmp(&a.play_count)
-                .then_with(|| a.title.cmp(&b.title))
-        });
-
-        let favorites = albums
-            .iter()
-            .filter(|album| album.is_favorite)
-            .collect::<Vec<_>>();
-
-        let mut recent_releases = albums.iter().collect::<Vec<_>>();
-        recent_releases.sort_by_key(|album| std::cmp::Reverse(album.year));
-
         div()
             .id("phone-home")
             .size_full()
@@ -718,17 +745,19 @@ impl PlayerView {
             .flex_col()
             .gap(d.section_lg)
             .child(self.render_phone_home_header(cx))
-            .child(self.render_phone_home_shelf(
-                crate::app::PhoneHomeShelf::RecentlyPlayed,
-                recently_played.into_iter().take(12).collect(),
-                text,
-                &theme,
-                &d,
-                cx,
-            ))
+            .when(!recently_played.is_empty(), |el| {
+                el.child(self.render_phone_home_shelf(
+                    crate::app::PhoneHomeShelf::RecentlyPlayed,
+                    recently_played.iter().collect(),
+                    text,
+                    &theme,
+                    &d,
+                    cx,
+                ))
+            })
             .child(self.render_phone_home_shelf(
                 crate::app::PhoneHomeShelf::MostPlayed,
-                most_played.into_iter().take(12).collect(),
+                most_played.iter().collect(),
                 text,
                 &theme,
                 &d,
@@ -737,7 +766,7 @@ impl PlayerView {
             .when(!favorites.is_empty(), |el| {
                 el.child(self.render_phone_home_shelf(
                     crate::app::PhoneHomeShelf::Favorites,
-                    favorites.into_iter().take(12).collect(),
+                    favorites.iter().collect(),
                     text,
                     &theme,
                     &d,
@@ -746,7 +775,7 @@ impl PlayerView {
             })
             .child(self.render_phone_home_shelf(
                 crate::app::PhoneHomeShelf::NewInLibrary,
-                recent_releases.into_iter().take(12).collect(),
+                recent_releases.iter().collect(),
                 text,
                 &theme,
                 &d,
@@ -884,29 +913,34 @@ impl PlayerView {
             } else {
                 2
             };
-            let mut albums: Vec<sotf_audio_player::Album> = state
-                .app
-                .library_state
-                .library
-                .albums
-                .iter()
-                .filter(|album| shelf != crate::app::PhoneHomeShelf::Favorites || album.is_favorite)
-                .cloned()
-                .collect();
-            match shelf {
-                crate::app::PhoneHomeShelf::RecentlyPlayed
-                | crate::app::PhoneHomeShelf::MostPlayed => {
-                    albums.sort_by(|a, b| {
+            let library = &state.app.library_state.library;
+            let albums: Vec<sotf_audio_player::Album> = match shelf {
+                crate::app::PhoneHomeShelf::RecentlyPlayed => library
+                    .recently_played_albums()
+                    .into_iter()
+                    .cloned()
+                    .collect(),
+                crate::app::PhoneHomeShelf::MostPlayed => {
+                    let mut refs: Vec<&sotf_audio_player::Album> = library.albums.iter().collect();
+                    refs.sort_by(|a, b| {
                         b.play_count
                             .cmp(&a.play_count)
                             .then_with(|| a.title.cmp(&b.title))
                     });
+                    refs.into_iter().cloned().collect()
                 }
-                crate::app::PhoneHomeShelf::Favorites => {}
+                crate::app::PhoneHomeShelf::Favorites => library
+                    .albums
+                    .iter()
+                    .filter(|album| album.is_favorite)
+                    .cloned()
+                    .collect(),
                 crate::app::PhoneHomeShelf::NewInLibrary => {
-                    albums.sort_by(|a, b| b.year.cmp(&a.year).then_with(|| a.title.cmp(&b.title)));
+                    let mut refs: Vec<&sotf_audio_player::Album> = library.albums.iter().collect();
+                    refs.sort_by(|a, b| b.year.cmp(&a.year).then_with(|| a.title.cmp(&b.title)));
+                    refs.into_iter().cloned().collect()
                 }
-            }
+            };
             let album_count = albums.len();
             (theme, shelf, columns, albums, album_count)
         };
