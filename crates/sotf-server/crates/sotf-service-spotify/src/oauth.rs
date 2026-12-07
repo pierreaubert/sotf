@@ -119,9 +119,7 @@ pub(crate) fn await_auth_code(
         let mut request_line = String::new();
         let bytes_read = BufReader::new((&stream).take(MAX_CALLBACK_REQUEST_LINE_BYTES + 1))
             .read_line(&mut request_line)
-            .map_err(|e| {
-                ServiceError::NetworkError(format!("OAuth callback read failed: {e}"))
-            })?;
+            .map_err(|e| ServiceError::NetworkError(format!("OAuth callback read failed: {e}")))?;
         if bytes_read as u64 > MAX_CALLBACK_REQUEST_LINE_BYTES {
             return Err(ServiceError::Other(
                 "OAuth callback request line exceeded maximum allowed size".to_string(),

@@ -319,9 +319,7 @@ fn is_allowed_gena_callback_host(host: &str) -> bool {
             if v6.is_unspecified() || v6.is_multicast() {
                 return false;
             }
-            v6.is_loopback()
-                || v6.is_unique_local()
-                || v6.is_unicast_link_local()
+            v6.is_loopback() || v6.is_unique_local() || v6.is_unicast_link_local()
         }
     }
 }

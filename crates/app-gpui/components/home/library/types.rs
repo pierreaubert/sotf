@@ -553,12 +553,7 @@ impl PlayerView {
                     .into_any_element()
             }
             LibrarySortOrder::Artist => {
-                let (
-                    selected_artist_letter,
-                    selected_artist,
-                    artist_letter_counts,
-                    artist_counts,
-                ) = {
+                let (selected_artist_letter, selected_artist, artist_letter_counts, artist_counts) = {
                     let state = self.state.read(cx);
                     let stats = &state.app.library_view.stats;
                     (
@@ -632,20 +627,18 @@ impl PlayerView {
                 )
                 .into_any_element()
             }
-            LibrarySortOrder::Popularity => {
-                div()
-                    .size_full()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_h_0()
-                            .overflow_hidden()
-                            .child(self.render_library_albums(cx)),
-                    )
-                    .into_any_element()
-            }
+            LibrarySortOrder::Popularity => div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_hidden()
+                        .child(self.render_library_albums(cx)),
+                )
+                .into_any_element(),
         }
     }
 
