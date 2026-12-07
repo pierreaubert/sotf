@@ -5,6 +5,10 @@ use super::types::MpdAuthMode;
 use crate::handler::PlayerAdapter;
 use std::sync::Arc;
 use tokio::net::TcpListener;
+use tokio::sync::Semaphore;
+
+/// Maximum number of concurrent MPD client sessions accepted by the server.
+const MAX_CONCURRENT_CONNECTIONS: usize = 64;
 
 #[cfg(feature = "tls")]
 pub(super) fn trusted_peer(
@@ -106,12 +110,20 @@ impl MpdServer {
 
         let tls_mode = self.tls_mode_label();
         log::info!("[MPD] Listening on {addr} ({tls_mode})");
+        let connection_limit = Arc::new(Semaphore::new(MAX_CONCURRENT_CONNECTIONS));
 
         loop {
             tokio::select! {
                 accept_result = listener.accept() => {
                     match accept_result {
                         Ok((stream, peer)) => {
+                            let Ok(permit) = Arc::clone(&connection_limit).try_acquire_owned() else {
+                                log::warn!(
+                                    "[MPD] Rejecting connection from {peer}: concurrent connection limit ({MAX_CONCURRENT_CONNECTIONS}) reached"
+                                );
+                                drop(stream);
+                                continue;
+                            };
                             log::debug!("[MPD] New connection from {peer}");
                             let adapter = Arc::clone(&self.adapter);
                             let cancel = cancel.clone();
@@ -132,6 +144,7 @@ impl MpdServer {
                             };
 
                             tokio::spawn(async move {
+                                let _permit = permit;
                                 let result = {
                                     #[cfg(feature = "tls")]
                                     {
