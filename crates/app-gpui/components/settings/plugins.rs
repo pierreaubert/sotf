@@ -624,10 +624,17 @@ fn render_external_plugin_row(
         PluginFormat::Vst3 => "VST3",
         PluginFormat::AudioUnit => "AU",
     };
+    let unprobed = plugin.audio_inputs == 0 && plugin.audio_outputs == 0;
     let can_add = plugin.scan_status == PluginScanStatus::Loadable
         && !plugin.is_instrument
-        && plugin.audio_inputs > 0;
-    let descriptor = plugin.clone();
+        && (plugin.audio_inputs > 0 || unprobed);
+    let mut descriptor = plugin.clone();
+    if unprobed {
+        // Filesystem discovery uses 0/0 as an unprobed sentinel; default to
+        // stereo so isolated worker hosting can instantiate and probe the bus.
+        descriptor.audio_inputs = 2;
+        descriptor.audio_outputs = 2;
+    }
     let error_key = external_plugin_error_key(plugin);
     let add_button = Button::new(format!("add-external-plugin-{index}"), text.add_to_rack)
         .variant(ButtonVariant::Primary)

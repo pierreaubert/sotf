@@ -20,11 +20,14 @@ pub fn install_authorized_runtime_plugin_sandbox(
     let grants = load_plugin_sandbox_grants()?;
     let preset_root = get_plugin_presets_dir()
         .ok_or_else(|| std::io::Error::other("Could not determine plugin preset root"))?;
-    let media_read_paths = plugin_sandbox_media_paths(library_dirs);
+    let protected_import_paths = plugin_sandbox_media_paths(library_dirs);
+    // Do not grant blanket filesystem read access to user music libraries for
+    // every external DSP plugin; plugins process PCM via shared memory and must
+    // request any extra filesystem access via explicit per-plugin grants.
     let status = PluginSandboxRuntimeStatus {
         preset_root,
-        protected_import_paths: media_read_paths.clone(),
-        media_read_paths,
+        protected_import_paths,
+        media_read_paths: Vec::new(),
         persistent_grant_count: grants.grants.len(),
         runtime_external_access_disabled: true,
     };

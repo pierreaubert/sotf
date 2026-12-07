@@ -29,12 +29,12 @@ pub fn plugin_sandbox_runtime_status(
     let grants = load_plugin_sandbox_grants()?;
     let preset_root = get_plugin_presets_dir()
         .ok_or_else(|| std::io::Error::other("Could not determine plugin preset root"))?;
-    let media_read_paths = plugin_sandbox_media_paths(library_dirs);
+    let protected_import_paths = plugin_sandbox_media_paths(library_dirs);
 
     Ok(PluginSandboxRuntimeStatus {
         preset_root,
-        protected_import_paths: media_read_paths.clone(),
-        media_read_paths,
+        protected_import_paths,
+        media_read_paths: Vec::new(),
         persistent_grant_count: grants.grants.len(),
         runtime_external_access_disabled: true,
     })

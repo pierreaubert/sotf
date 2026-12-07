@@ -237,12 +237,13 @@ fn install_authorized_runtime_plugin_sandbox_sets_global_options() {
 
     assert!(status.runtime_external_access_disabled);
     assert_eq!(status.persistent_grant_count, 1);
-    assert!(status.media_read_paths.contains(&library_dir));
+    assert!(status.protected_import_paths.contains(&library_dir));
+    assert!(status.media_read_paths.is_empty());
     assert_eq!(
         options.lifecycle,
         sotf_plugins::PluginSandboxLifecycleMode::AuthorizedRuntime
     );
-    assert!(options.media_read_paths.contains(&library_dir));
+    assert!(options.media_read_paths.is_empty());
     assert_eq!(options.grants.grants.len(), 1);
 
     sotf_plugins::set_default_sandboxed_plugin_creation_options(None);
