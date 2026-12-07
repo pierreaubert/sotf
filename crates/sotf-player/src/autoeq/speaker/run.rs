@@ -92,7 +92,7 @@ pub fn run_speaker_optimization_extended(
 /// Returns an error if measurement loading, configuration validation, or optimization fails.
 pub fn run_speaker_optimization(
     speaker_model: &str,
-    args: &autoeq_optim_types::OptimizationConfig,
+    args: &autoeq_core::optim_types::OptimizationConfig,
 ) -> Result<SpeakerOptimizationResult, String> {
     // Check for dummy speaker (for testing)
     if speaker_model == "Dummy Speaker" {

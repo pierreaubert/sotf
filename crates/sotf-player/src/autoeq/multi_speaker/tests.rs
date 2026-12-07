@@ -77,7 +77,7 @@ fn test_build_room_config_from_curves() {
 
 #[test]
 fn test_optimizer_config_from_args() {
-    let args = autoeq_optim_types::OptimizationConfig::speaker_defaults();
+    let args = autoeq_core::optim_types::OptimizationConfig::speaker_defaults();
     let opt_config = optimizer_config_from_args(&args);
 
     assert_eq!(opt_config.num_filters, args.num_filters);

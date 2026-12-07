@@ -1,6 +1,6 @@
 use math_audio_iir_fir::BiquadFilterType;
 use math_audio_iir_fir::{Biquad, BiquadFilterType as AutoeqBiquadFilterType};
-use roomeq_dsp::output::create_eq_plugin;
+use roomeq_model::dsp::output::create_eq_plugin;
 use roomeq_engine::spectral_align::SpectralAlignmentResult;
 use roomeq_engine::spectral_align::create_alignment_plugins;
 use sotf_audio_player::room_eq_types::{ChannelDspChain, DspPluginConfig};

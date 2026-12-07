@@ -118,11 +118,12 @@ pub fn compose_report(
 ) -> anyhow::Result<ReportDocument> {
     let prepared = autoeq_report_native::prepare_live_report(result, artifact_root)
         .context("Resolving AutoEQ report artifacts")?;
-    let mut document = autoeq_report_wasm::report_dataset_payload::build_report_document(
-        &prepared,
-        &autoeq_report_wasm::report_dataset::ReportDatasetOptions::default(),
-    )
-    .map_err(anyhow::Error::msg)?;
+    let mut options = autoeq_report_wasm::report_dataset::ReportDatasetOptions::default();
+    options.payload_binding =
+        autoeq_report_native::verify_live_payload_binding(result, &prepared);
+    let mut document =
+        autoeq_report_wasm::report_dataset_payload::build_report_document(&prepared, &options)
+            .map_err(anyhow::Error::msg)?;
     if let Some(quality) = quality {
         document.add_capture_quality(quality)?;
     }

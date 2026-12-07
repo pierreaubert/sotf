@@ -344,7 +344,7 @@ fn test_preview_curves_struct() {
 
 #[test]
 fn test_run_speaker_optimization_dummy() {
-    let args = autoeq_optim_types::OptimizationConfig::speaker_defaults();
+    let args = autoeq_core::optim_types::OptimizationConfig::speaker_defaults();
     let result = run_speaker_optimization("Dummy Speaker", &args);
     assert!(result.is_ok());
     let opt_result = result.unwrap();

@@ -117,9 +117,7 @@ math-dsp = { version = "0.5", git = "https://github.com/pierreaubert/math-audio"
 math-rir = { version = "0.5", git = "https://github.com/pierreaubert/math-audio", rev = "df9d84095835ace6af4b8a2b79bd65c6a5250cf6" }
 autoeq-core = { path = "../autoeq/crates/autoeq-core" }
 autoeq-optim = { path = "../autoeq/crates/autoeq-optim" }
-autoeq-optim-types = { path = "../autoeq/crates/autoeq-optim-types" }
 autoeq-workflow = { path = "../autoeq/crates/autoeq-workflow" }
-roomeq-dsp = { path = "../autoeq/crates/roomeq-dsp" }
 roomeq-engine = { path = "../autoeq/crates/roomeq-engine" }
 roomeq-model = { path = "../autoeq/crates/roomeq-model" }
 roomeq-workflow = { path = "../autoeq/crates/roomeq-workflow" }

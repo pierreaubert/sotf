@@ -1057,7 +1057,7 @@ impl PlayerView {
         );
 
         // Build Args using library defaults
-        let mut params = autoeq_optim_types::OptimizationConfig::speaker_defaults();
+        let mut params = autoeq_core::optim_types::OptimizationConfig::speaker_defaults();
         params.num_filters = optimizer_config.num_filters;
         params.sample_rate = f64::from(optimizer_config.sample_rate);
         params.min_db = optimizer_config.min_db;

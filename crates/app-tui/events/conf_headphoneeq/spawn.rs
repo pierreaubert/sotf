@@ -31,7 +31,7 @@ pub(super) fn spawn_headphone_eq_optimization(app: &mut App) {
     let custom_target = app.headphone_eq.model.custom_target_path.clone();
     let c = &app.headphone_eq.model.optimizer_config;
 
-    let mut args = autoeq_optim_types::OptimizationConfig::headphone_defaults();
+    let mut args = autoeq_core::optim_types::OptimizationConfig::headphone_defaults();
     args.num_filters = c.num_filters;
     args.min_freq = c.min_freq;
     args.max_freq = c.max_freq;

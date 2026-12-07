@@ -145,7 +145,7 @@ pub(super) fn spawn_spinorama_optimization(app: &mut App) {
             run_speaker_optimization_with_callback,
         };
 
-        let mut args = autoeq_optim_types::OptimizationConfig::speaker_defaults();
+        let mut args = autoeq_core::optim_types::OptimizationConfig::speaker_defaults();
         args.num_filters = num_filters;
         args.min_freq = min_freq;
         args.max_freq = max_freq;

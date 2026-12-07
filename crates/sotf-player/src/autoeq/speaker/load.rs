@@ -80,7 +80,7 @@ pub async fn load_preview_curves_async(
         autoeq_core::normalize_and_interpolate_response(&standard_freq, &input_curve);
 
     // Build target curve using default args
-    let args = autoeq_optim_types::OptimizationConfig::speaker_defaults();
+    let args = autoeq_core::optim_types::OptimizationConfig::speaker_defaults();
     let target_config = autoeq_workflow::workflow::TargetConfig::from(&args);
     let target_curve = autoeq_workflow::workflow::build_target_curve(
         &target_config,

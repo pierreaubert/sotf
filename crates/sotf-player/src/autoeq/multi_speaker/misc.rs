@@ -55,10 +55,10 @@ pub fn build_room_config_from_curves(
     }
 }
 
-/// Create default optimizer config from `autoeq_optim_types::OptimizationConfig`
+/// Create default optimizer config from `autoeq_core::optim_types::OptimizationConfig`
 #[must_use]
 pub fn optimizer_config_from_args(
-    args: &autoeq_optim_types::OptimizationConfig,
+    args: &autoeq_core::optim_types::OptimizationConfig,
 ) -> OptimizerConfig {
     let is_bo_algorithm =
         args.algo.eq_ignore_ascii_case("autoeq:bo") || args.algo.eq_ignore_ascii_case("bo");

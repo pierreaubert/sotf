@@ -1,20 +1,20 @@
 //! Optimization parameter types and UI helpers
 //!
 //! This module provides:
-//! - Re-export of `autoeq_optim_types::OptimizationConfig` for optimization parameters
+//! - Re-export of `autoeq_core::optim_types::OptimizationConfig` for optimization parameters
 //! - UI dropdown options for algorithm selection, loss functions, etc.
 //! - Parameter limits for UI validation
 
 use serde::{Deserialize, Serialize};
 
 // Keep library clients on the parser-independent optimizer configuration.
-pub use autoeq_optim_types::OptimizationConfig as OptimizationParams;
+pub use autoeq_core::optim_types::OptimizationConfig as OptimizationParams;
 
 fn default_bo_acquisition() -> String {
     "qei".to_string()
 }
 
-/// Wrapper around `autoeq_optim_types::OptimizationConfig` with serde support for UI state persistence
+/// Wrapper around `autoeq_core::optim_types::OptimizationConfig` with serde support for UI state persistence
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OptimizationParamsSerializable {
     pub num_filters: usize,
@@ -57,13 +57,13 @@ pub struct OptimizationParamsSerializable {
 
 impl Default for OptimizationParamsSerializable {
     fn default() -> Self {
-        let args = autoeq_optim_types::OptimizationConfig::speaker_defaults();
+        let args = autoeq_core::optim_types::OptimizationConfig::speaker_defaults();
         Self::from(&args)
     }
 }
 
-impl From<&autoeq_optim_types::OptimizationConfig> for OptimizationParamsSerializable {
-    fn from(args: &autoeq_optim_types::OptimizationConfig) -> Self {
+impl From<&autoeq_core::optim_types::OptimizationConfig> for OptimizationParamsSerializable {
+    fn from(args: &autoeq_core::optim_types::OptimizationConfig) -> Self {
         Self {
             num_filters: args.num_filters,
             sample_rate: args.sample_rate,
@@ -101,10 +101,10 @@ impl From<&autoeq_optim_types::OptimizationConfig> for OptimizationParamsSeriali
 }
 
 impl OptimizationParamsSerializable {
-    /// Convert to `autoeq_optim_types::OptimizationConfig`
+    /// Convert to `autoeq_core::optim_types::OptimizationConfig`
     #[must_use]
-    pub fn to_args(&self) -> autoeq_optim_types::OptimizationConfig {
-        let mut args = autoeq_optim_types::OptimizationConfig::speaker_defaults();
+    pub fn to_args(&self) -> autoeq_core::optim_types::OptimizationConfig {
+        let mut args = autoeq_core::optim_types::OptimizationConfig::speaker_defaults();
         args.num_filters = self.num_filters;
         args.sample_rate = self.sample_rate;
         args.min_db = self.min_db;

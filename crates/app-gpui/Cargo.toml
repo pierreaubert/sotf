@@ -81,9 +81,7 @@ plugins-gpui = { workspace = true }
 math-iir-fir = { workspace = true }
 autoeq-core = { workspace = true }
 autoeq-optim = { workspace = true }
-autoeq-optim-types = { workspace = true }
 autoeq-workflow = { workspace = true }
-roomeq-dsp = { workspace = true }
 roomeq-engine = { workspace = true }
 roomeq-model = { workspace = true }
 roomeq-workflow = { workspace = true }

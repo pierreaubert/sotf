@@ -310,7 +310,7 @@ impl PlayerView {
                 .background_executor()
                 .spawn(async move {
                     // Construct params using library defaults and override specific fields
-                    let mut params = autoeq_optim_types::OptimizationConfig::headphone_defaults();
+                    let mut params = autoeq_core::optim_types::OptimizationConfig::headphone_defaults();
                     params.num_filters = config.num_filters;
                     params.min_q = config.min_q;
                     params.max_q = config.max_q;

@@ -194,7 +194,7 @@ pub fn run_headphone_optimization(
     curve_path: &str,
     target: &str,
     target_custom_path: &str,
-    args: &autoeq_optim_types::OptimizationConfig,
+    args: &autoeq_core::optim_types::OptimizationConfig,
     _export_format: &str,
 ) -> Result<HeadphoneOptimizationResult, String> {
     // Load headphone measurement
@@ -225,7 +225,7 @@ pub fn run_headphone_optimization_with_callback<F>(
     curve_path: &str,
     target: &str,
     target_custom_path: &str,
-    args: &autoeq_optim_types::OptimizationConfig,
+    args: &autoeq_core::optim_types::OptimizationConfig,
     progress_callback: Option<F>,
 ) -> Result<HeadphoneOptimizationResult, String>
 where
