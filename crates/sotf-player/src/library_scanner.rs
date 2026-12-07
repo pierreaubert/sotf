@@ -9,7 +9,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use walkdir::WalkDir;
 
-const PROGRESS_UPDATE_TRACK_INTERVAL: usize = 5;
+const PROGRESS_UPDATE_TRACK_INTERVAL: usize = 50;
 const PROGRESS_UPDATE_TIME_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Throttles progress messages so the UI is updated periodically without
@@ -155,21 +155,9 @@ impl LibraryScanner {
                 log::info!("[LibraryScanner] Starting incremental background scan");
             }
 
-            let _ = message_tx.send(LibraryScanMessage::Progress {
-                tracks: 0,
-                albums: 0,
-                total_files: 0,
-                phase: "Counting files",
-            });
-            let total_files = count_supported_audio_files(&directories, &cancellation_token_clone);
-            let _ = message_tx.send(LibraryScanMessage::Progress {
-                tracks: 0,
-                albums: 0,
-                total_files,
-                phase: "Scanning metadata",
-            });
-
-            // Create a new library with database for scanning
+            // Create a new library with database for scanning before counting
+            // so incremental rescans of an already-indexed library can avoid a
+            // redundant full WalkDir pass over network/NAS shares.
             let mut library = match MusicLibrary::with_database() {
                 Ok(lib) => lib,
                 Err(e) => {
@@ -180,6 +168,29 @@ impl LibraryScanner {
                     return;
                 }
             };
+
+            let cached_track_count = if force {
+                0
+            } else {
+                library.known_local_track_count()
+            };
+            let total_files = if cached_track_count > 0 {
+                cached_track_count
+            } else {
+                let _ = message_tx.send(LibraryScanMessage::Progress {
+                    tracks: 0,
+                    albums: 0,
+                    total_files: 0,
+                    phase: "Counting files",
+                });
+                count_supported_audio_files(&directories, &cancellation_token_clone)
+            };
+            let _ = message_tx.send(LibraryScanMessage::Progress {
+                tracks: 0,
+                albums: 0,
+                total_files,
+                phase: "Scanning metadata",
+            });
 
             // Add directories to scan
             for dir in directories {
@@ -211,7 +222,7 @@ impl LibraryScanner {
                         let _ = message_tx_clone.send(LibraryScanMessage::Progress {
                             tracks,
                             albums,
-                            total_files,
+                            total_files: total_files.max(tracks),
                             phase: "Scanning metadata",
                         });
                     }
@@ -275,14 +286,14 @@ mod tests {
             "initial zero-track call should not fire until interval or time elapses"
         );
         assert!(!throttler.should_update(1));
-        assert!(!throttler.should_update(4));
+        assert!(!throttler.should_update(PROGRESS_UPDATE_TRACK_INTERVAL - 1));
         assert!(
-            throttler.should_update(5),
+            throttler.should_update(PROGRESS_UPDATE_TRACK_INTERVAL),
             "exactly one interval past the last count should fire"
         );
-        assert!(!throttler.should_update(6));
+        assert!(!throttler.should_update(PROGRESS_UPDATE_TRACK_INTERVAL + 1));
         assert!(
-            throttler.should_update(10),
+            throttler.should_update(PROGRESS_UPDATE_TRACK_INTERVAL * 2),
             "two intervals past the last count should fire"
         );
     }

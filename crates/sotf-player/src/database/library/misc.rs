@@ -15,7 +15,7 @@ impl MusicDatabase {
         let path_str = path.to_string_lossy();
         let mut stmt = self
             .conn
-            .prepare("SELECT file_mtime FROM tracks WHERE path = ?1")?;
+            .prepare_cached("SELECT file_mtime FROM tracks WHERE path = ?1")?;
 
         let result = stmt.query_row(params![path_str.as_ref()], |row| {
             crate::database::misc::row_unsigned::<u64>(row, 0)
@@ -26,6 +26,39 @@ impl MusicDatabase {
             Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
             Err(e) => Err(e),
         }
+    }
+
+    /// Preload all local track modification times in a single sequential scan.
+    ///
+    /// Avoids N individual prepared queries during incremental directory walks
+    /// on large libraries.
+    ///
+    /// # Errors
+    /// Returns an error if SQLite cannot execute the query.
+    pub fn get_all_track_mtimes(&self) -> SqlResult<HashMap<PathBuf, u64>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT path, file_mtime FROM tracks
+             WHERE file_mtime IS NOT NULL AND path NOT LIKE 'federation:%'",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            let path: String = row.get(0)?;
+            let mtime = crate::database::misc::row_unsigned::<u64>(row, 1)?;
+            Ok((PathBuf::from(path), mtime))
+        })?;
+        rows.collect()
+    }
+
+    /// Return the number of local (non-federated) tracks currently stored in SQLite.
+    ///
+    /// # Errors
+    /// Returns an error if SQLite cannot execute the query.
+    pub fn count_local_tracks(&self) -> SqlResult<usize> {
+        let count: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM tracks WHERE path NOT LIKE 'federation:%'",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(usize::try_from(count).unwrap_or(0))
     }
 
     /// Load all albums and tracks from database
@@ -73,24 +106,77 @@ impl MusicDatabase {
 
         let t2 = std::time::Instant::now();
 
-        // Prepare the tracks statement ONCE outside the loop (was N+1 before —
-        // preparing per album is expensive for large libraries)
-        let mut tracks_stmt = self.conn.prepare(
-            "SELECT t.path, t.title, t.artist, t.track_number, t.duration_secs, t.channels,
-                    t.sample_rate, t.bit_depth,
-                    t.replay_gain, t.replay_peak, t.album_gain, t.album_peak, t.waveform,
-                    t.genre, t.composer, t.disc_number, t.conductor, t.performer,
-                    t.isrc, t.album_artist, t.ensemble, t.edition,
-                    COALESCE(t.is_favorite, 0), t.uuid,
-                    (SELECT ts.audio_source_json FROM track_sources ts
-                     WHERE t.path LIKE 'federation:%'
-                       AND ts.track_id = t.id
-                       AND ts.audio_source_json IS NOT NULL
-                     LIMIT 1)
-             FROM tracks t
-             WHERE t.album_id = ?1
-             ORDER BY t.disc_number, t.track_number",
-        )?;
+        // Load all tracks in a single sequential scan and group by album_id in Rust
+        // instead of executing N per-album index probes on startup.
+        let mut tracks_by_album: HashMap<i64, Vec<Track>> =
+            HashMap::with_capacity(album_data.len());
+        {
+            let mut tracks_stmt = self.conn.prepare(
+                "SELECT t.album_id, t.path, t.title, t.artist, t.track_number, t.duration_secs, t.channels,
+                        t.sample_rate, t.bit_depth,
+                        t.replay_gain, t.replay_peak, t.album_gain, t.album_peak, t.waveform,
+                        t.genre, t.composer, t.disc_number, t.conductor, t.performer,
+                        t.isrc, t.album_artist, t.ensemble, t.edition,
+                        COALESCE(t.is_favorite, 0), t.uuid,
+                        CASE
+                            WHEN t.path LIKE 'federation:%' THEN (
+                                SELECT ts.audio_source_json FROM track_sources ts
+                                WHERE ts.track_id = t.id
+                                  AND ts.audio_source_json IS NOT NULL
+                                LIMIT 1
+                            )
+                            ELSE NULL
+                        END
+                 FROM tracks t
+                 ORDER BY t.album_id, t.disc_number, t.track_number",
+            )?;
+
+            let track_rows = tracks_stmt.query_map([], |row| {
+                let album_id = row.get::<_, i64>(0)?;
+                let path_str = row.get::<_, String>(1)?;
+                let is_fav = row.get::<_, i64>(23)? != 0;
+                let play_count = track_play_counts.get(&path_str).copied().unwrap_or(0);
+                let waveform = row
+                    .get::<_, Option<Vec<u8>>>(13)?
+                    .and_then(|bytes| normalize_waveform_samples(&bytes));
+                let track = Track {
+                    path: PathBuf::from(path_str),
+                    title: row.get::<_, Option<String>>(2)?,
+                    artist: row.get::<_, Option<String>>(3)?,
+                    track_number: row.get::<_, Option<u32>>(4)?,
+                    duration_secs: crate::database::misc::row_optional_unsigned::<u64>(row, 5)?,
+                    channels: row.get::<_, Option<u32>>(6)?,
+                    sample_rate: row.get::<_, Option<u32>>(7)?,
+                    bit_depth: row.get::<_, Option<u32>>(8)?,
+                    replay_gain: row.get::<_, Option<f64>>(9)?,
+                    replay_peak: row.get::<_, Option<f64>>(10)?,
+                    album_gain: row.get::<_, Option<f64>>(11)?,
+                    album_peak: row.get::<_, Option<f64>>(12)?,
+                    waveform,
+                    genre: row.get::<_, Option<String>>(14)?,
+                    composer: row.get::<_, Option<String>>(15)?,
+                    disc_number: row.get::<_, Option<u32>>(16)?,
+                    conductor: row.get::<_, Option<String>>(17)?,
+                    performer: row.get::<_, Option<String>>(18)?,
+                    isrc: row.get::<_, Option<String>>(19)?,
+                    album_artist: row.get::<_, Option<String>>(20)?,
+                    ensemble: row.get::<_, Option<String>>(21)?,
+                    edition: row.get::<_, Option<String>>(22)?,
+                    is_favorite: is_fav,
+                    play_count,
+                    source: row
+                        .get::<_, Option<String>>(25)?
+                        .and_then(|json| serde_json::from_str(&json).ok()),
+                    uuid: row.get::<_, Option<String>>(24)?,
+                };
+                Ok((album_id, track))
+            })?;
+
+            for row in track_rows {
+                let (album_id, track) = row?;
+                tracks_by_album.entry(album_id).or_default().push(track);
+            }
+        }
 
         albums.reserve(album_data.len());
 
@@ -105,47 +191,7 @@ impl MusicDatabase {
             album_edition,
         ) in album_data
         {
-            let tracks = tracks_stmt
-                .query_map(params![album_id], |row| {
-                    let path_str = row.get::<_, String>(0)?;
-                    let is_fav = row.get::<_, i64>(22)? != 0;
-                    let play_count = track_play_counts.get(&path_str).copied().unwrap_or(0);
-                    let waveform = row
-                        .get::<_, Option<Vec<u8>>>(12)?
-                        .and_then(|bytes| normalize_waveform_samples(&bytes));
-                    Ok(Track {
-                        path: PathBuf::from(path_str),
-                        title: row.get::<_, Option<String>>(1)?,
-                        artist: row.get::<_, Option<String>>(2)?,
-                        track_number: row.get::<_, Option<u32>>(3)?,
-                        duration_secs: crate::database::misc::row_optional_unsigned::<u64>(row, 4)?,
-                        channels: row.get::<_, Option<u32>>(5)?,
-                        sample_rate: row.get::<_, Option<u32>>(6)?,
-                        bit_depth: row.get::<_, Option<u32>>(7)?,
-                        replay_gain: row.get::<_, Option<f64>>(8)?,
-                        replay_peak: row.get::<_, Option<f64>>(9)?,
-                        album_gain: row.get::<_, Option<f64>>(10)?,
-                        album_peak: row.get::<_, Option<f64>>(11)?,
-                        waveform,
-                        genre: row.get::<_, Option<String>>(13)?,
-                        composer: row.get::<_, Option<String>>(14)?,
-                        disc_number: row.get::<_, Option<u32>>(15)?,
-                        conductor: row.get::<_, Option<String>>(16)?,
-                        performer: row.get::<_, Option<String>>(17)?,
-                        isrc: row.get::<_, Option<String>>(18)?,
-                        album_artist: row.get::<_, Option<String>>(19)?,
-                        ensemble: row.get::<_, Option<String>>(20)?,
-                        edition: row.get::<_, Option<String>>(21)?,
-                        is_favorite: is_fav,
-                        play_count,
-                        source: row
-                            .get::<_, Option<String>>(24)?
-                            .and_then(|json| serde_json::from_str(&json).ok()),
-                        uuid: row.get::<_, Option<String>>(23)?,
-                    })
-                })?
-                .collect::<SqlResult<Vec<_>>>()?;
-
+            let tracks = tracks_by_album.remove(&album_id).unwrap_or_default();
             let play_count = *play_counts.get(&album_id).unwrap_or(&0);
 
             albums.push(Album {
@@ -245,7 +291,7 @@ impl MusicDatabase {
 
             // Insert or update album
             // Note: We still insert artist for backwards compatibility, but it's derived from tracks
-            tx.execute(
+            tx.prepare_cached(
                 "INSERT INTO albums (artist, title, year, album_art_path, album_art_thumbnail, edition, created_at, updated_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
                  ON CONFLICT(artist, title) DO UPDATE SET
@@ -254,28 +300,26 @@ impl MusicDatabase {
                  album_art_thumbnail = COALESCE(excluded.album_art_thumbnail, album_art_thumbnail),
                  edition = excluded.edition,
                  updated_at = excluded.updated_at",
-                params![
-                    &album_artist,
-                    &album.title,
-                    album.year.map(i64::from),
-                    album
-                        .album_art_path
-                        .as_ref()
-                        .map(|p| p.to_string_lossy().to_string()),
-                    album.album_art_thumbnail.as_ref(),
-                    album.edition,
-                    now,
-                    now,
-                ],
-            )?;
+            )?
+            .execute(params![
+                &album_artist,
+                &album.title,
+                album.year.map(i64::from),
+                album
+                    .album_art_path
+                    .as_ref()
+                    .map(|p| p.to_string_lossy().to_string()),
+                album.album_art_thumbnail.as_ref(),
+                album.edition,
+                now,
+                now,
+            ])?;
 
             // Get album ID by title (artist may vary for compilations)
             // We use the computed artist for lookup to match the UNIQUE constraint
-            let album_id: i64 = tx.query_row(
-                "SELECT id FROM albums WHERE artist = ?1 AND title = ?2",
-                params![&album_artist, &album.title],
-                |row| row.get(0),
-            )?;
+            let album_id: i64 = tx
+                .prepare_cached("SELECT id FROM albums WHERE artist = ?1 AND title = ?2")?
+                .query_row(params![&album_artist, &album.title], |row| row.get(0))?;
 
             // Insert or update tracks (now including artist)
             for track in &album.tracks {
@@ -287,7 +331,7 @@ impl MusicDatabase {
                 let path_str = track.path.to_string_lossy().to_string();
                 let waveform = track.waveform.as_deref().map(|samples| &samples[..]);
 
-                tx.execute(
+                tx.prepare_cached(
                     "INSERT INTO tracks (album_id, path, title, artist, track_number, duration_secs, channels,
                                         sample_rate, bit_depth,
                                         file_mtime, scanned_at, created_at, updated_at, waveform,
@@ -316,134 +360,115 @@ impl MusicDatabase {
                      album_artist = excluded.album_artist,
                      ensemble = excluded.ensemble,
                      edition = excluded.edition",
-                    params![
-                        album_id,
-                        &path_str,
-                        track.title,
-                        track.artist,
-                        track.track_number.map(i64::from),
-                        track.duration_secs.map(crate::database::misc::sql_integer).transpose()?,
-                        track.channels.map(i64::from),
-                        track.sample_rate.map(i64::from),
-                        track.bit_depth.map(i64::from),
-                        crate::database::misc::sql_integer(file_mtime)?,
-                        now,
-                        now,
-                        now,
-                        waveform,
-                        track.genre,
-                        track.composer,
-                        track.disc_number.map(i64::from),
-                        track.conductor,
-                        track.performer,
-                        track.isrc,
-                        track.album_artist,
-                        track.ensemble,
-                        track.edition,
-                    ],
-                )?;
+                )?
+                .execute(params![
+                    album_id,
+                    &path_str,
+                    track.title,
+                    track.artist,
+                    track.track_number.map(i64::from),
+                    track.duration_secs.map(crate::database::misc::sql_integer).transpose()?,
+                    track.channels.map(i64::from),
+                    track.sample_rate.map(i64::from),
+                    track.bit_depth.map(i64::from),
+                    crate::database::misc::sql_integer(file_mtime)?,
+                    now,
+                    now,
+                    now,
+                    waveform,
+                    track.genre,
+                    track.composer,
+                    track.disc_number.map(i64::from),
+                    track.conductor,
+                    track.performer,
+                    track.isrc,
+                    track.album_artist,
+                    track.ensemble,
+                    track.edition,
+                ])?;
 
                 // Get track ID for junction table updates
-                let track_id: i64 = tx.query_row(
-                    "SELECT id FROM tracks WHERE path = ?1",
-                    params![&path_str],
-                    |row| row.get(0),
-                )?;
+                let track_id: i64 = tx
+                    .prepare_cached("SELECT id FROM tracks WHERE path = ?1")?
+                    .query_row(params![&path_str], |row| row.get(0))?;
 
                 // Clear existing junction table entries for this track
-                tx.execute(
-                    "DELETE FROM track_genres WHERE track_id = ?1",
-                    params![track_id],
-                )?;
-                tx.execute(
-                    "DELETE FROM track_composers WHERE track_id = ?1",
-                    params![track_id],
-                )?;
-                tx.execute(
-                    "DELETE FROM track_conductors WHERE track_id = ?1",
-                    params![track_id],
-                )?;
-                tx.execute(
-                    "DELETE FROM track_performers WHERE track_id = ?1",
-                    params![track_id],
-                )?;
-                tx.execute(
-                    "DELETE FROM track_ensembles WHERE track_id = ?1",
-                    params![track_id],
-                )?;
+                tx.prepare_cached("DELETE FROM track_genres WHERE track_id = ?1")?
+                    .execute(params![track_id])?;
+                tx.prepare_cached("DELETE FROM track_composers WHERE track_id = ?1")?
+                    .execute(params![track_id])?;
+                tx.prepare_cached("DELETE FROM track_conductors WHERE track_id = ?1")?
+                    .execute(params![track_id])?;
+                tx.prepare_cached("DELETE FROM track_performers WHERE track_id = ?1")?
+                    .execute(params![track_id])?;
+                tx.prepare_cached("DELETE FROM track_ensembles WHERE track_id = ?1")?
+                    .execute(params![track_id])?;
 
                 // Insert into normalized tables and junction tables
                 // Genre, composer, and performer can contain multiple values separated by , / ;
                 // Genre uses special normalization (dots/underscores to spaces, title case)
                 if let Some(ref genre) = track.genre {
+                    let mut ins_genre =
+                        tx.prepare_cached("INSERT OR IGNORE INTO genres (name) VALUES (?1)")?;
+                    let mut link_genre = tx.prepare_cached(
+                        "INSERT OR IGNORE INTO track_genres (track_id, genre_id)
+                         SELECT ?1, id FROM genres WHERE name = ?2",
+                    )?;
                     for g in split_and_normalize_genres(genre) {
-                        tx.execute(
-                            "INSERT OR IGNORE INTO genres (name) VALUES (?1)",
-                            params![&g],
-                        )?;
-                        tx.execute(
-                            "INSERT OR IGNORE INTO track_genres (track_id, genre_id)
-                             SELECT ?1, id FROM genres WHERE name = ?2",
-                            params![track_id, &g],
-                        )?;
+                        ins_genre.execute(params![&g])?;
+                        link_genre.execute(params![track_id, &g])?;
                     }
                 }
 
                 if let Some(ref composer) = track.composer {
+                    let mut ins_comp =
+                        tx.prepare_cached("INSERT OR IGNORE INTO composers (name) VALUES (?1)")?;
+                    let mut link_comp = tx.prepare_cached(
+                        "INSERT OR IGNORE INTO track_composers (track_id, composer_id)
+                         SELECT ?1, id FROM composers WHERE name = ?2",
+                    )?;
                     for c in split_metadata_value(composer) {
-                        tx.execute(
-                            "INSERT OR IGNORE INTO composers (name) VALUES (?1)",
-                            params![&c],
-                        )?;
-                        tx.execute(
-                            "INSERT OR IGNORE INTO track_composers (track_id, composer_id)
-                             SELECT ?1, id FROM composers WHERE name = ?2",
-                            params![track_id, &c],
-                        )?;
+                        ins_comp.execute(params![&c])?;
+                        link_comp.execute(params![track_id, &c])?;
                     }
                 }
 
                 // Conductor is typically a single value
                 if let Some(ref conductor) = track.conductor {
                     if !conductor.is_empty() {
-                        tx.execute(
-                            "INSERT OR IGNORE INTO conductors (name) VALUES (?1)",
-                            params![conductor],
-                        )?;
-                        tx.execute(
+                        tx.prepare_cached("INSERT OR IGNORE INTO conductors (name) VALUES (?1)")?
+                            .execute(params![conductor])?;
+                        tx.prepare_cached(
                             "INSERT OR IGNORE INTO track_conductors (track_id, conductor_id)
                              SELECT ?1, id FROM conductors WHERE name = ?2",
-                            params![track_id, conductor],
-                        )?;
+                        )?
+                        .execute(params![track_id, conductor])?;
                     }
                 }
 
                 if let Some(ref performer) = track.performer {
+                    let mut ins_perf =
+                        tx.prepare_cached("INSERT OR IGNORE INTO performers (name) VALUES (?1)")?;
+                    let mut link_perf = tx.prepare_cached(
+                        "INSERT OR IGNORE INTO track_performers (track_id, performer_id)
+                         SELECT ?1, id FROM performers WHERE name = ?2",
+                    )?;
                     for p in split_metadata_value(performer) {
-                        tx.execute(
-                            "INSERT OR IGNORE INTO performers (name) VALUES (?1)",
-                            params![&p],
-                        )?;
-                        tx.execute(
-                            "INSERT OR IGNORE INTO track_performers (track_id, performer_id)
-                             SELECT ?1, id FROM performers WHERE name = ?2",
-                            params![track_id, &p],
-                        )?;
+                        ins_perf.execute(params![&p])?;
+                        link_perf.execute(params![track_id, &p])?;
                     }
                 }
 
                 // Ensemble is typically a single value
                 if let Some(ref ensemble) = track.ensemble {
                     if !ensemble.is_empty() {
-                        tx.execute(
-                            "INSERT OR IGNORE INTO ensembles (name) VALUES (?1)",
-                            params![ensemble],
-                        )?;
-                        tx.execute(
+                        tx.prepare_cached("INSERT OR IGNORE INTO ensembles (name) VALUES (?1)")?
+                            .execute(params![ensemble])?;
+                        tx.prepare_cached(
                             "INSERT OR IGNORE INTO track_ensembles (track_id, ensemble_id)
                              SELECT ?1, id FROM ensembles WHERE name = ?2",
-                            params![track_id, ensemble],
-                        )?;
+                        )?
+                        .execute(params![track_id, ensemble])?;
                     }
                 }
 

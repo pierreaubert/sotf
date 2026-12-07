@@ -508,8 +508,16 @@ impl MusicLibrary {
             false
         }
 
-        let stats_clone = self.dir_stats_cache.clone();
-        toggle_recursive(&mut self.directories, target_path, &stats_clone)
+        toggle_recursive(&mut self.directories, target_path, &self.dir_stats_cache)
+    }
+
+    /// Return the number of local tracks currently recorded in SQLite, or 0 if unavailable.
+    #[must_use]
+    pub fn known_local_track_count(&self) -> usize {
+        self.db
+            .as_ref()
+            .and_then(|db| db.count_local_tracks().ok())
+            .unwrap_or(0)
     }
 
     /// Refresh the directory stats cache (e.g., after a scan).
@@ -808,6 +816,14 @@ impl MusicLibrary {
                 .collect::<Vec<_>>()
         );
 
+        let known_mtimes = if incremental {
+            self.db
+                .as_ref()
+                .and_then(|db| db.get_all_track_mtimes().ok())
+        } else {
+            None
+        };
+
         for dir_info in &self.directories {
             // We need to scan recursively and aggregate stats
             // But scan_directory already does a recursive walk
@@ -826,6 +842,7 @@ impl MusicLibrary {
                 &dir_info.path,
                 &mut album_map,
                 incremental,
+                known_mtimes.as_ref(),
                 &mut dir_stats,
                 &mut discovered_paths,
                 cancellation_token.clone(),
@@ -1143,6 +1160,7 @@ impl MusicLibrary {
         dir: &Path,
         album_map: &mut HashMap<String, Album>,
         incremental: bool,
+        known_mtimes: Option<&HashMap<PathBuf, u64>>,
         dir_stats: &mut HashMap<PathBuf, (usize, std::collections::HashSet<String>)>,
         discovered_paths: &mut HashSet<PathBuf>,
         cancellation_token: Option<Arc<AtomicBool>>,
@@ -1220,13 +1238,19 @@ impl MusicLibrary {
                     }
 
                     // Check if we should skip this file in incremental mode
-                    if incremental && let Some(db) = &self.db {
+                    if incremental {
                         let file_mtime = get_file_mtime(path).unwrap_or(0);
-                        if let Ok(Some(db_mtime)) = db.get_track_mtime(path) {
-                            // Skip if file hasn't been modified
-                            if file_mtime <= db_mtime {
-                                continue;
-                            }
+                        let db_mtime = match known_mtimes {
+                            Some(map) => map.get(path).copied(),
+                            None => self
+                                .db
+                                .as_ref()
+                                .and_then(|db| db.get_track_mtime(path).ok().flatten()),
+                        };
+                        if let Some(db_mtime) = db_mtime
+                            && file_mtime <= db_mtime
+                        {
+                            continue;
                         }
                     }
 

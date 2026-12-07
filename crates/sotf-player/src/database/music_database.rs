@@ -1,4 +1,4 @@
-const LATEST_VERSION: i64 = 22;
+const LATEST_VERSION: i64 = 24;
 use super::misc::current_timestamp;
 use crate::config;
 use rusqlite::{Connection, Result as SqlResult, params};
