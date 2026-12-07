@@ -168,7 +168,17 @@ impl Album {
     }
 
     pub fn sort_tracks(&mut self) {
-        self.tracks.sort_by_key(|t| t.track_number);
+        self.tracks.sort_by(|a, b| {
+            a.disc_number
+                .unwrap_or(1)
+                .cmp(&b.disc_number.unwrap_or(1))
+                .then_with(|| {
+                    a.track_number
+                        .unwrap_or(0)
+                        .cmp(&b.track_number.unwrap_or(0))
+                })
+                .then_with(|| a.path.cmp(&b.path))
+        });
     }
 }
 
@@ -619,4 +629,59 @@ pub fn group_and_merge_albums(albums: Vec<&Album>) -> Vec<Album> {
     }
 
     merged_albums
+}
+
+#[cfg(test)]
+mod sort_tracks_tests {
+    use super::*;
+
+    #[test]
+    fn sort_tracks_orders_by_disc_then_track_number() {
+        let mut album = Album {
+            title: "The Wall".to_string(),
+            tracks: vec![
+                Track {
+                    path: PathBuf::from("/music/d2t1.flac"),
+                    disc_number: Some(2),
+                    track_number: Some(1),
+                    ..Track::default()
+                },
+                Track {
+                    path: PathBuf::from("/music/d1t2.flac"),
+                    disc_number: Some(1),
+                    track_number: Some(2),
+                    ..Track::default()
+                },
+                Track {
+                    path: PathBuf::from("/music/d1t1.flac"),
+                    disc_number: Some(1),
+                    track_number: Some(1),
+                    ..Track::default()
+                },
+                Track {
+                    path: PathBuf::from("/music/d2t2.flac"),
+                    disc_number: Some(2),
+                    track_number: Some(2),
+                    ..Track::default()
+                },
+            ],
+            ..Album::default()
+        };
+
+        album.sort_tracks();
+        let ordered: Vec<(Option<u32>, Option<u32>)> = album
+            .tracks
+            .iter()
+            .map(|t| (t.disc_number, t.track_number))
+            .collect();
+        assert_eq!(
+            ordered,
+            vec![
+                (Some(1), Some(1)),
+                (Some(1), Some(2)),
+                (Some(2), Some(1)),
+                (Some(2), Some(2)),
+            ]
+        );
+    }
 }
