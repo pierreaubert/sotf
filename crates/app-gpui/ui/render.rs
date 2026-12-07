@@ -35,7 +35,20 @@ fn interactive_focus_handle(id: &ElementId, cx: &mut App) -> FocusHandle {
 }
 
 fn reset_interactive_focus_order() {
-    INTERACTIVE_FOCUS_ORDER.with(|order| order.borrow_mut().clear());
+    INTERACTIVE_FOCUS_ORDER.with(|order| {
+        let mut order = order.borrow_mut();
+        if !order.is_empty() {
+            INTERACTIVE_FOCUS_HANDLES.with(|handles| {
+                let mut handles = handles.borrow_mut();
+                if handles.len() > order.len().saturating_add(64) {
+                    let live: std::collections::HashSet<ElementId> =
+                        order.iter().cloned().collect();
+                    handles.retain(|id, _| live.contains(id));
+                }
+            });
+        }
+        order.clear();
+    });
 }
 
 fn focus_interactive_relative(window: &mut Window, cx: &mut App, backwards: bool) -> bool {

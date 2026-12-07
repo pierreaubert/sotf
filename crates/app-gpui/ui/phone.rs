@@ -323,7 +323,7 @@ impl PlayerView {
             .items_center()
             .justify_center()
             .flex_none()
-            .min_h(rems(1.25))
+            .min_h(rems(2.75))
             .bg(theme.surface)
             .border_t_1()
             .border_color(theme.border)
