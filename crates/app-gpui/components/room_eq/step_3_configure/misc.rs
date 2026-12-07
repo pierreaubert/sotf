@@ -1905,6 +1905,7 @@ impl PlayerView {
                     .size(ButtonSize::Xs)
                     .theme(theme.to_button_theme())
                     .build()
+                    // intentional: uniform fixed width across speed-preset buttons
                     .w(px(90.0))
                     .on_mouse_up(
                         MouseButton::Left,
