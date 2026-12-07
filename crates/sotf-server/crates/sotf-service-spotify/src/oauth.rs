@@ -20,6 +20,12 @@ use crate::token_store::WebApiToken;
 /// A half-open token endpoint must not hold the login flow indefinitely.
 const TOKEN_ENDPOINT_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// Maximum size of the HTTP request line accepted by the local OAuth callback listener.
+const MAX_CALLBACK_REQUEST_LINE_BYTES: u64 = 8 * 1024;
+
+/// Maximum size of the HTTP response body accepted from the OAuth token endpoint.
+const MAX_TOKEN_RESPONSE_BYTES: u64 = 64 * 1024;
+
 /// Everything the second half of the flow needs after the user has been sent
 /// to the authorize URL.
 pub(crate) struct PkceRequest {
@@ -83,81 +89,115 @@ pub(crate) fn await_auth_code(
         .map_err(|e| ServiceError::Other(format!("OAuth listener error: {e}")))?;
 
     let deadline = Instant::now() + timeout;
-    let stream = loop {
-        match listener.accept() {
-            Ok((stream, _)) => break stream,
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                if Instant::now() >= deadline {
-                    return Err(ServiceError::AuthError(
-                        "Timed out waiting for the Spotify OAuth callback; \
-                         login was not completed in the browser"
-                            .to_string(),
-                    ));
+    loop {
+        let stream = loop {
+            match listener.accept() {
+                Ok((stream, _)) => break stream,
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    if Instant::now() >= deadline {
+                        return Err(ServiceError::AuthError(
+                            "Timed out waiting for the Spotify OAuth callback; \
+                             login was not completed in the browser"
+                                .to_string(),
+                        ));
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
                 }
-                std::thread::sleep(Duration::from_millis(50));
+                Err(e) => {
+                    return Err(ServiceError::NetworkError(format!(
+                        "OAuth listener accept failed: {e}"
+                    )));
+                }
             }
-            Err(e) => {
-                return Err(ServiceError::NetworkError(format!(
-                    "OAuth listener accept failed: {e}"
-                )));
-            }
-        }
-    };
-    // The accepted stream must be blocking for the line read below.
-    let _ = stream.set_nonblocking(false);
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+        };
+        // The accepted stream must be blocking for the bounded line read below.
+        let _ = stream.set_nonblocking(false);
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        let read_timeout = remaining.clamp(Duration::from_millis(200), Duration::from_secs(10));
+        let _ = stream.set_read_timeout(Some(read_timeout));
 
-    let mut request_line = String::new();
-    BufReader::new(&stream)
-        .read_line(&mut request_line)
-        .map_err(|e| ServiceError::NetworkError(format!("OAuth callback read failed: {e}")))?;
-
-    let path = request_line
-        .split_whitespace()
-        .nth(1)
-        .ok_or_else(|| {
-            ServiceError::Other(format!(
-                "Malformed OAuth callback request: {request_line:?}"
-            ))
-        })?
-        .to_string();
-
-    // Tell the browser the flow is done before we go on to the exchange.
-    let message = "SOTF Spotify login complete — you can close this tab.";
-    let response = format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-        message.len(),
-        message
-    );
-    let _ = stream.try_clone().and_then(|mut s| {
-        s.write_all(response.as_bytes())?;
-        s.flush()
-    });
-
-    let url = url::Url::parse(&format!("http://127.0.0.1{path}"))
-        .map_err(|e| ServiceError::Other(format!("Malformed OAuth callback URI {path:?}: {e}")))?;
-    let params: std::collections::HashMap<String, String> =
-        url.query_pairs().into_owned().collect();
-
-    if let Some(error) = params.get("error") {
-        return Err(ServiceError::AuthError(format!(
-            "Spotify authorization failed: {error}"
-        )));
-    }
-
-    match params.get("state") {
-        Some(state) if state == expected_state.secret() => {}
-        _ => {
-            return Err(ServiceError::AuthError(
-                "OAuth state mismatch — refusing callback (possible CSRF)".to_string(),
+        let mut request_line = String::new();
+        let bytes_read = BufReader::new((&stream).take(MAX_CALLBACK_REQUEST_LINE_BYTES + 1))
+            .read_line(&mut request_line)
+            .map_err(|e| {
+                ServiceError::NetworkError(format!("OAuth callback read failed: {e}"))
+            })?;
+        if bytes_read as u64 > MAX_CALLBACK_REQUEST_LINE_BYTES {
+            return Err(ServiceError::Other(
+                "OAuth callback request line exceeded maximum allowed size".to_string(),
             ));
         }
-    }
 
-    let code = params.get("code").ok_or_else(|| {
-        ServiceError::AuthError("OAuth callback did not carry an authorization code".to_string())
-    })?;
-    Ok(AuthorizationCode::new(code.clone()))
+        let Some(path) = request_line.split_whitespace().nth(1).map(str::to_string) else {
+            return Err(ServiceError::Other(format!(
+                "Malformed OAuth callback request: {request_line:?}"
+            )));
+        };
+
+        let url = url::Url::parse(&format!("http://127.0.0.1{path}")).map_err(|e| {
+            ServiceError::Other(format!("Malformed OAuth callback URI {path:?}: {e}"))
+        })?;
+        let params: std::collections::HashMap<String, String> =
+            url.query_pairs().into_owned().collect();
+
+        // Ignore unrelated browser probes (e.g., /favicon.ico) and keep waiting
+        // until the actual OAuth callback arrives or the timeout expires.
+        if url.path() == "/favicon.ico"
+            || (!params.contains_key("code")
+                && !params.contains_key("state")
+                && !params.contains_key("error")
+                && url.path() != "/callback")
+        {
+            let not_found =
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            let _ = stream.try_clone().and_then(|mut s| {
+                s.write_all(not_found.as_bytes())?;
+                s.flush()
+            });
+            if Instant::now() >= deadline {
+                return Err(ServiceError::AuthError(
+                    "Timed out waiting for the Spotify OAuth callback; \
+                     login was not completed in the browser"
+                        .to_string(),
+                ));
+            }
+            continue;
+        }
+
+        // Tell the browser the flow is done before we go on to the exchange.
+        let message = "SOTF Spotify login complete — you can close this tab.";
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            message.len(),
+            message
+        );
+        let _ = stream.try_clone().and_then(|mut s| {
+            s.write_all(response.as_bytes())?;
+            s.flush()
+        });
+
+        if let Some(error) = params.get("error") {
+            return Err(ServiceError::AuthError(format!(
+                "Spotify authorization failed: {error}"
+            )));
+        }
+
+        match params.get("state") {
+            Some(state) if state == expected_state.secret() => {}
+            _ => {
+                return Err(ServiceError::AuthError(
+                    "OAuth state mismatch — refusing callback (possible CSRF)".to_string(),
+                ));
+            }
+        }
+
+        let code = params.get("code").ok_or_else(|| {
+            ServiceError::AuthError(
+                "OAuth callback did not carry an authorization code".to_string(),
+            )
+        })?;
+        return Ok(AuthorizationCode::new(code.clone()));
+    }
 }
 
 /// Blocking HTTP client for the token exchange, with a timeout and no redirects.
@@ -184,7 +224,15 @@ fn http_client_with_timeout(
         .map_err(std::io::Error::other)?;
 
     let mut body = Vec::new();
-    response.read_to_end(&mut body)?;
+    (&mut response)
+        .take(MAX_TOKEN_RESPONSE_BYTES + 1)
+        .read_to_end(&mut body)?;
+    if body.len() as u64 > MAX_TOKEN_RESPONSE_BYTES {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "OAuth token endpoint response exceeded maximum allowed size",
+        ));
+    }
 
     let status_code =
         http::StatusCode::from_u16(response.status().as_u16()).map_err(std::io::Error::other)?;
