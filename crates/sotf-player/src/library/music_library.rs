@@ -570,11 +570,8 @@ impl MusicLibrary {
         // 4. Sort
         match sort_order {
             LibrarySortOrder::Year => {
-                merged_albums.sort_by(|a, b| {
-                    b.year
-                        .cmp(&a.year)
-                        .then_with(|| a.artist().cmp(&b.artist()))
-                        .then_with(|| a.title.cmp(&b.title))
+                merged_albums.sort_by_cached_key(|a| {
+                    (std::cmp::Reverse(a.year), a.artist(), a.title.clone())
                 });
             }
             LibrarySortOrder::Genre => {
@@ -585,29 +582,26 @@ impl MusicLibrary {
                             .first()
                             .and_then(|track| track.genre.as_ref())
                             .map(|genre| genre.to_lowercase()),
-                        album.artist().clone(),
+                        album.artist(),
                         album.title.clone(),
                     )
                 });
             }
             LibrarySortOrder::Artist => {
-                merged_albums.sort_by(|a, b| {
-                    a.artist()
-                        .cmp(&b.artist())
-                        .then_with(|| a.year.cmp(&b.year).reverse()) // Newest first for same artist
-                        .then_with(|| a.title.cmp(&b.title))
+                merged_albums.sort_by_cached_key(|a| {
+                    (a.artist(), std::cmp::Reverse(a.year), a.title.clone())
                 });
             }
             LibrarySortOrder::Album => {
                 merged_albums.sort_by(|a, b| a.title.cmp(&b.title));
             }
             LibrarySortOrder::Tracks => {
-                merged_albums.sort_by(|a, b| {
-                    b.tracks
-                        .len()
-                        .cmp(&a.tracks.len())
-                        .then_with(|| a.artist().cmp(&b.artist()))
-                        .then_with(|| a.title.cmp(&b.title))
+                merged_albums.sort_by_cached_key(|a| {
+                    (
+                        std::cmp::Reverse(a.tracks.len()),
+                        a.artist(),
+                        a.title.clone(),
+                    )
                 });
             }
             LibrarySortOrder::Composer => {
@@ -1005,7 +999,7 @@ impl MusicLibrary {
         // Sort albums by artist (computed from tracks) and title
         let t0 = Instant::now();
         self.albums
-            .sort_by(|a, b| a.artist().cmp(&b.artist()).then(a.title.cmp(&b.title)));
+            .sort_by_cached_key(|a| (a.artist(), a.title.clone()));
         log::info!("[scan] sort albums took {} ms", t0.elapsed().as_millis());
 
         // Compute directory stats from the final album set, after incremental
@@ -1343,28 +1337,36 @@ impl MusicLibrary {
 
         let mut results = Vec::new();
         let mut indexed_ids = HashSet::new();
+        let mut fts_succeeded = false;
 
         // Use FTS5 search if database is available
-        if let Some(db) = &self.db {
-            if let Ok(album_ids) = db.search_library(query) {
-                indexed_ids.extend(album_ids);
-            }
+        if let Some(db) = &self.db
+            && let Ok(album_ids) = db.search_library(query)
+        {
+            indexed_ids.extend(album_ids);
+            fts_succeeded = true;
         }
 
-        // Supplement with in-memory search.
-        // This handles cases where:
-        // 1. Database is not available (e.g. tests, or initialization failed)
-        // 2. FTS index is out of sync or empty
-        // 3. Search query matches something not indexed or FTS is too strict (e.g. substring)
-        let query_lower = query.to_lowercase();
+        // Only run the expensive in-memory fallback on albums that are not yet
+        // persisted in SQLite (`album.id.is_none()`) or when FTS5 is unavailable.
+        let needs_in_memory_fallback =
+            !fts_succeeded || self.albums.iter().any(|album| album.id.is_none());
+        let query_lower = needs_in_memory_fallback.then(|| query.to_lowercase());
+
         for album in &self.albums {
-            let indexed_match = album
-                .id
-                .is_some_and(|album_id| indexed_ids.contains(&album_id));
-            if !indexed_match && !Self::album_matches_search_query(album, &query_lower) {
-                continue;
+            if let Some(album_id) = album.id {
+                if fts_succeeded {
+                    if indexed_ids.contains(&album_id) {
+                        results.push(album);
+                    }
+                    continue;
+                }
             }
-            results.push(album);
+            if let Some(ref query_lower) = query_lower
+                && Self::album_matches_search_query(album, query_lower)
+            {
+                results.push(album);
+            }
         }
 
         results

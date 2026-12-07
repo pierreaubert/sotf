@@ -74,7 +74,7 @@ pub enum AlbumChannelType {
 }
 
 /// Library sort order options
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum LibrarySortOrder {
     Year,
     Genre,
@@ -87,7 +87,7 @@ pub enum LibrarySortOrder {
 }
 
 /// Channel filter options
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ChannelFilter {
     #[default]
     All, // Show all albums

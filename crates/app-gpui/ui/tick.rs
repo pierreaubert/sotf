@@ -54,18 +54,27 @@ pub(crate) struct TickSnapshot {
     spotify_login_stage: u8,
 }
 
-/// Listening Test does not render playback position in its workbench, while
-/// rebuilding that screen at the engine's 100 ms polling cadence is costly.
-/// Keep the shared footer clock current to whole seconds on that screen and
-/// retain centisecond buckets everywhere else.
+/// Screens without live rack meters, spectrum analyzers, or a high-rate
+/// waveform scrubber only render whole-second footer clocks, while rebuilding
+/// large library/settings views at the engine's 100 ms polling cadence wastes
+/// CPU. Quantize position updates to whole seconds on those screens and retain
+/// centisecond buckets when sub-second visual feedback is visible.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "Terminal and pixel geometry deliberately quantizes display coordinates and percentages"
 )]
-fn playback_position_bucket(screen: Screen, position_secs: f64) -> u64 {
+fn playback_position_bucket(
+    screen: Screen,
+    layout_mode: crate::app::LayoutMode,
+    spectrum_active: bool,
+    position_secs: f64,
+) -> u64 {
     let centiseconds = (position_secs.max(0.0) * 100.0) as u64;
-    if screen == Screen::ListeningTest {
+    let needs_subsecond_updates = screen == Screen::NowPlaying
+        || screen_shows_rack_data(screen, layout_mode)
+        || spectrum_active;
+    if screen == Screen::ListeningTest || !needs_subsecond_updates {
         centiseconds / 100 * 100
     } else {
         centiseconds
@@ -154,8 +163,14 @@ impl PlayerView {
     fn tick_snapshot(view: &PlayerView, cx: &mut Context<Self>) -> TickSnapshot {
         let state = view.state.read(cx);
         let current_screen = state.app.ui_state.current_screen;
-        let position_centiseconds =
-            playback_position_bucket(current_screen, state.app.playback.position_secs);
+        let spectrum_active =
+            state.app.layout.spectrum_visible || current_screen == Screen::Spectrum;
+        let position_centiseconds = playback_position_bucket(
+            current_screen,
+            state.app.ui_state.layout_mode,
+            spectrum_active,
+            state.app.playback.position_secs,
+        );
         let duration_centiseconds = (state.app.playback.duration_secs.max(0.0) * 100.0) as u64;
         TickSnapshot {
             is_playing: state.app.playback.is_playing,

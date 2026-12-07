@@ -6,7 +6,7 @@ use crate::{
 use std::path::PathBuf;
 
 /// Ordering independent of the selected library browse view.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum LibraryResultOrder {
     #[default]
     Recent,
@@ -86,8 +86,8 @@ pub struct LibraryController {
     /// filter/search/selection fingerprint the snapshot was computed for,
     /// so direct field edits that bypass `invalidate_cache` are detected
     /// instead of serving stale rows. `None` means "not yet computed".
-    pub(super) cached_track_indices: Option<Vec<(usize, usize)>>,
-    pub(super) cached_track_key: u64,
+    pub(super) cached_track_indices: Option<(u64, Vec<(usize, usize)>)>,
+    pub(super) cached_albums_generation: u64,
 }
 
 impl Default for LibraryController {
@@ -135,7 +135,7 @@ impl LibraryController {
             cache_dirty: true,
             cached_selection_indices: None,
             cached_track_indices: None,
-            cached_track_key: 0,
+            cached_albums_generation: 0,
         }
     }
 
@@ -215,6 +215,7 @@ impl LibraryController {
             self.show_favorites_only,
         );
         self.cache_dirty = false;
+        self.cached_albums_generation = self.cached_albums_generation.wrapping_add(1);
         // Rebuilt cached_albums → any selection-cache snapshot keyed off the
         // old indices is stale.
         self.cached_selection_indices = None;
@@ -370,11 +371,16 @@ impl LibraryController {
     fn track_cache_key(&self) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        self.search_query.trim().to_lowercase().hash(&mut hasher);
-        format!("{:?}", self.filter).hash(&mut hasher);
+        for ch in self.search_query.trim().chars() {
+            for lower in ch.to_lowercase() {
+                lower.hash(&mut hasher);
+            }
+        }
+        0xffu8.hash(&mut hasher);
+        self.filter.hash(&mut hasher);
         self.show_favorites_only.hash(&mut hasher);
-        format!("{:?}", self.sort_order).hash(&mut hasher);
-        format!("{:?}", self.result_order).hash(&mut hasher);
+        self.sort_order.hash(&mut hasher);
+        self.result_order.hash(&mut hasher);
         self.selected_genre.hash(&mut hasher);
         self.selected_decade.hash(&mut hasher);
         self.selected_year.hash(&mut hasher);
@@ -384,10 +390,16 @@ impl LibraryController {
         self.selected_composer.hash(&mut hasher);
         self.selected_album_letter.hash(&mut hasher);
         self.selected_track_range.hash(&mut hasher);
+        self.cached_albums_generation.hash(&mut hasher);
         self.cached_albums.len().hash(&mut hasher);
-        for album in &self.cached_albums {
-            album.tracks.len().hash(&mut hasher);
-        }
+        self.cached_albums
+            .first()
+            .map(|a| (&a.title, a.tracks.len()))
+            .hash(&mut hasher);
+        self.cached_albums
+            .last()
+            .map(|a| (&a.title, a.tracks.len()))
+            .hash(&mut hasher);
         hasher.finish()
     }
 
@@ -397,8 +409,8 @@ impl LibraryController {
         if self.cache_dirty {
             return None;
         }
-        let indices = self.cached_track_indices.as_deref()?;
-        (self.cached_track_key == self.track_cache_key()).then_some(indices)
+        let (key, indices) = self.cached_track_indices.as_ref()?;
+        (*key == self.track_cache_key()).then_some(indices.as_slice())
     }
 
     /// Walk eligible albums/tracks once and collect matching indices.
@@ -446,8 +458,8 @@ impl LibraryController {
         if self.valid_cached_track_indices().is_some() {
             return;
         }
-        self.cached_track_indices = Some(self.compute_track_indices());
-        self.cached_track_key = self.track_cache_key();
+        let key = self.track_cache_key();
+        self.cached_track_indices = Some((key, self.compute_track_indices()));
     }
 
     /// `(cached_albums index, track index)` rows for the track view.

@@ -96,26 +96,6 @@ impl PlayerView {
             .collect();
         exact_multichannel_counts.sort_by_key(|&(channels, _)| channels);
 
-        let selected_genre = state.app.library_state.selected_genre.clone();
-        let selected_decade = state.app.library_state.selected_decade;
-        let selected_year = state.app.library_state.selected_year;
-        let selected_artist_letter = state.app.library_state.selected_artist_letter;
-        let selected_artist = state.app.library_state.selected_artist.clone();
-        let selected_composer_letter = state.app.library_state.selected_composer_letter;
-        let selected_composer = state.app.library_state.selected_composer.clone();
-        let selected_album_letter = state.app.library_state.selected_album_letter;
-        let selected_track_range = state.app.library_state.selected_track_range;
-
-        let genre_counts = stats.genre_counts.clone();
-        let year_counts = stats.year_counts.clone();
-        let decade_counts = stats.decade_counts.clone();
-        let artist_counts = stats.artist_counts.clone();
-        let artist_letter_counts = stats.artist_letter_counts.clone();
-        let composer_counts = stats.composer_counts.clone();
-        let composer_letter_counts = stats.composer_letter_counts.clone();
-        let album_letter_counts = stats.album_letter_counts.clone();
-        let track_range_counts = stats.track_range_counts.clone();
-
         let is_filter_mode = filter_menu_open;
         div()
             .id("library-screen-scroll")
@@ -285,32 +265,8 @@ impl PlayerView {
                             .child(if remote_library_active {
                                 self.render_remote_library_content(cx).into_any_element()
                             } else {
-                                self.render_library_content(
-                                    sort_order,
-                                    theme.clone(),
-                                    // Selection states
-                                    selected_genre,
-                                    selected_decade,
-                                    selected_year,
-                                    selected_artist_letter,
-                                    selected_artist,
-                                    selected_composer_letter,
-                                    selected_composer,
-                                    selected_album_letter,
-                                    selected_track_range,
-                                    // Count maps
-                                    genre_counts,
-                                    decade_counts,
-                                    year_counts,
-                                    artist_counts,
-                                    artist_letter_counts,
-                                    composer_counts,
-                                    composer_letter_counts,
-                                    album_letter_counts,
-                                    track_range_counts,
-                                    cx,
-                                )
-                                .into_any_element()
+                                self.render_library_content(sort_order, theme.clone(), cx)
+                                    .into_any_element()
                             }),
                     )
             })
@@ -557,35 +513,24 @@ impl PlayerView {
         &self,
         sort_order: crate::app::LibrarySortOrder,
         theme: crate::theme::Theme,
-        // Selection states
-        selected_genre: Option<String>,
-        selected_decade: Option<(i32, i32)>,
-        selected_year: Option<i32>,
-        selected_artist_letter: Option<char>,
-        selected_artist: Option<String>,
-        selected_composer_letter: Option<char>,
-        selected_composer: Option<String>,
-        selected_album_letter: Option<char>,
-        selected_track_range: Option<(usize, usize)>,
-        // Count maps
-        genre_counts: std::collections::HashMap<String, usize>,
-        decade_counts: Vec<(i32, i32, usize)>,
-        year_counts: std::collections::HashMap<i32, usize>,
-        artist_counts: std::collections::HashMap<String, usize>,
-        artist_letter_counts: std::collections::HashMap<char, usize>,
-        composer_counts: std::collections::HashMap<String, usize>,
-        composer_letter_counts: std::collections::HashMap<char, usize>,
-        album_letter_counts: std::collections::HashMap<char, usize>,
-        track_range_counts: Vec<(usize, usize, usize)>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         use crate::app::LibrarySortOrder;
 
-        // Year, Album, Artist, Composer, and Tracks tabs show filter bar + albums (always visible)
-        // Genre shows selection UI first, then albums with back button
+        // Clone only the single filter map used by the active sort tab instead
+        // of cloning all nine LibraryStats HashMaps on every render frame.
         match sort_order {
             LibrarySortOrder::Year => {
-                // Year tab: filter bar (decades/years) + album grid with year dividers
+                let (selected_decade, selected_year, decade_counts, year_counts) = {
+                    let state = self.state.read(cx);
+                    let stats = &state.app.library_view.stats;
+                    (
+                        state.app.library_state.selected_decade,
+                        state.app.library_state.selected_year,
+                        stats.decade_counts.clone(),
+                        stats.year_counts.clone(),
+                    )
+                };
                 self.render_year_tab_content(
                     selected_decade,
                     selected_year,
@@ -597,15 +542,35 @@ impl PlayerView {
                 .into_any_element()
             }
             LibrarySortOrder::Album => {
-                // Album tab: letter filter bar + album grid with letter dividers
+                let (selected_album_letter, album_letter_counts) = {
+                    let state = self.state.read(cx);
+                    (
+                        state.app.library_state.selected_album_letter,
+                        state.app.library_view.stats.album_letter_counts.clone(),
+                    )
+                };
                 self.render_album_tab_content(selected_album_letter, album_letter_counts, theme, cx)
                     .into_any_element()
             }
             LibrarySortOrder::Artist => {
-                // Artist tab: letter filter bar + artist names (top 20) + album grid with artist dividers
+                let (
+                    selected_artist_letter,
+                    selected_artist,
+                    artist_letter_counts,
+                    artist_counts,
+                ) = {
+                    let state = self.state.read(cx);
+                    let stats = &state.app.library_view.stats;
+                    (
+                        state.app.library_state.selected_artist_letter,
+                        state.app.library_state.selected_artist.clone(),
+                        stats.artist_letter_counts.clone(),
+                        stats.artist_counts.clone(),
+                    )
+                };
                 self.render_artist_tab_content(
                     selected_artist_letter,
-                    selected_artist.clone(),
+                    selected_artist,
                     artist_letter_counts,
                     artist_counts,
                     theme,
@@ -614,10 +579,24 @@ impl PlayerView {
                 .into_any_element()
             }
             LibrarySortOrder::Composer => {
-                // Composer tab: letter filter bar + composer names (top 20) + album grid with composer dividers
+                let (
+                    selected_composer_letter,
+                    selected_composer,
+                    composer_letter_counts,
+                    composer_counts,
+                ) = {
+                    let state = self.state.read(cx);
+                    let stats = &state.app.library_view.stats;
+                    (
+                        state.app.library_state.selected_composer_letter,
+                        state.app.library_state.selected_composer.clone(),
+                        stats.composer_letter_counts.clone(),
+                        stats.composer_counts.clone(),
+                    )
+                };
                 self.render_composer_tab_content(
                     selected_composer_letter,
-                    selected_composer.clone(),
+                    selected_composer,
                     composer_letter_counts,
                     composer_counts,
                     theme,
@@ -626,12 +605,24 @@ impl PlayerView {
                 .into_any_element()
             }
             LibrarySortOrder::Tracks => {
-                // Tracks tab: individual playable track rows
+                let (selected_track_range, track_range_counts) = {
+                    let state = self.state.read(cx);
+                    (
+                        state.app.library_state.selected_track_range,
+                        state.app.library_view.stats.track_range_counts.clone(),
+                    )
+                };
                 self.render_tracks_tab_content(selected_track_range, track_range_counts, theme, cx)
                     .into_any_element()
             }
             LibrarySortOrder::Genre => {
-                // Genre tab: selection UI first, then albums with back button
+                let (selected_genre, genre_counts) = {
+                    let state = self.state.read(cx);
+                    (
+                        state.app.library_state.selected_genre.clone(),
+                        state.app.library_view.stats.genre_counts.clone(),
+                    )
+                };
                 self.render_selection_based_content(
                     sort_order,
                     theme,
@@ -642,7 +633,6 @@ impl PlayerView {
                 .into_any_element()
             }
             LibrarySortOrder::Popularity => {
-                // Popularity tab: album grid sorted by play count (sorting handled in sort_albums)
                 div()
                     .size_full()
                     .flex()
