@@ -919,7 +919,7 @@ impl PlayerView {
                 .and_then(|track| track.sample_rate);
 
             let next_is_local_file = match next_track.source.as_ref() {
-                Some(sotf_audio_player::AudioSource::File(_)) => true,
+                Some(sotf_audio::decoder::AudioSource::File(_)) => true,
                 Some(_) => false,
                 None => !next_track
                     .path
