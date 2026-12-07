@@ -13,17 +13,17 @@ impl MusicDatabase {
             return Ok(Vec::new());
         }
 
-        // Build FTS5 query with prefix matching on each term
-        // For multi-word queries like "pink floyd", we use AND to require all terms
-        // e.g. "pink floyd" -> "pink* AND floyd*"
-        // This provides fuzzy matching while being more precise than OR
+        // Build FTS5 query with quoted prefix matching on each term so
+        // punctuation (`-`, `/`, `:`, `(`, `)`) and FTS5 operators (`AND`,
+        // `OR`, `NOT`, `NEAR`) are treated as literal tokens rather than
+        // query syntax.
+        // e.g. "pink floyd" -> "\"pink\"* AND \"floyd\"*"
         let terms: Vec<String> = query
             .split_whitespace()
-            .filter(|s| !s.is_empty())
+            .filter(|s| s.chars().any(char::is_alphanumeric))
             .map(|s| {
-                // Escape double quotes and add wildcard for prefix matching (fuzzy search)
-                let escaped = s.replace('"', "\"\"");
-                format!("{escaped}*")
+                let escaped = s.replace('\0', "").replace('"', "\"\"");
+                format!("\"{escaped}\"*")
             })
             .collect();
 
@@ -135,5 +135,56 @@ impl MusicDatabase {
             log::info!("WAL checkpoint complete: {checkpointed}/{log_pages} pages checkpointed");
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::library::{Album, Track};
+    use std::path::PathBuf;
+
+    fn test_db_with_albums() -> (tempfile::TempDir, MusicDatabase) {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("search_test.db");
+        let mut db = MusicDatabase::open_for_testing(&db_path).unwrap();
+        let albums = vec![
+            Album {
+                title: "Back in Black".to_string(),
+                tracks: vec![Track {
+                    path: PathBuf::from("/music/acdc/01.flac"),
+                    title: Some("Hells Bells".to_string()),
+                    artist: Some("AC/DC".to_string()),
+                    album_artist: Some("AC/DC".to_string()),
+                    ..Track::default()
+                }],
+                ..Album::default()
+            },
+            Album {
+                title: "Enema of the State".to_string(),
+                tracks: vec![Track {
+                    path: PathBuf::from("/music/blink/01.flac"),
+                    title: Some("Now and Then (Live)".to_string()),
+                    artist: Some("Blink-182".to_string()),
+                    album_artist: Some("Blink-182".to_string()),
+                    ..Track::default()
+                }],
+                ..Album::default()
+            },
+        ];
+        db.save_albums(&albums).unwrap();
+        db.sync_fts_index().unwrap();
+        (dir, db)
+    }
+
+    #[test]
+    fn search_library_handles_fts5_operators_and_punctuation() {
+        let (_dir, db) = test_db_with_albums();
+        assert_eq!(db.search_library("AC/DC").unwrap().len(), 1);
+        assert_eq!(db.search_library("Blink-182").unwrap().len(), 1);
+        assert_eq!(db.search_library("Now and Then").unwrap().len(), 1);
+        assert_eq!(db.search_library("(Live)").unwrap().len(), 1);
+        assert!(db.search_library("love or not near").unwrap().is_empty());
+        assert!(db.search_library("--- /// \"\"").unwrap().is_empty());
     }
 }
