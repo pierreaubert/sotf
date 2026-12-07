@@ -1177,6 +1177,14 @@ impl MusicLibrary {
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(err) => {
+                    // Fail fast when a configured root directory itself is
+                    // unavailable (e.g. an unmounted NAS share) so the reverse
+                    // cleanup pass never mistakes an unmounted volume for
+                    // deleted tracks. Skip broken symlinks and unreadable
+                    // child entries beneath a reachable root.
+                    if err.depth() == 0 {
+                        return Err(Box::new(err));
+                    }
                     log::warn!(
                         "Skipping unreadable entry while scanning {}: {err}",
                         dir.display()
