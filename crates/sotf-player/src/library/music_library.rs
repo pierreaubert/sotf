@@ -1162,7 +1162,16 @@ impl MusicLibrary {
         // We'll use a local map for this directory's albums
 
         for entry in WalkDir::new(dir).follow_links(true) {
-            let entry = entry?;
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(err) => {
+                    log::warn!(
+                        "Skipping unreadable entry while scanning {}: {err}",
+                        dir.display()
+                    );
+                    continue;
+                }
+            };
             let path = entry.path();
 
             // Periodically check cancellation (every file is too frequent? maybe every 100?)
@@ -1186,7 +1195,7 @@ impl MusicLibrary {
                 }
             }
 
-            if !path.is_file() {
+            if !entry.file_type().is_file() {
                 continue;
             }
 
@@ -1398,5 +1407,24 @@ impl MusicLibrary {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod scan_resilience_tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn scan_skips_broken_symlinks_instead_of_aborting() {
+        let dir = tempfile::tempdir().unwrap();
+        let broken_link = dir.path().join("dangling.flac");
+        std::os::unix::fs::symlink(dir.path().join("does-not-exist.flac"), &broken_link).unwrap();
+
+        let mut library = MusicLibrary::new();
+        library.add_directory(dir.path().to_path_buf()).unwrap();
+        library
+            .scan()
+            .expect("broken symlink must be skipped instead of aborting scan");
     }
 }
