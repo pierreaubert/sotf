@@ -185,10 +185,20 @@ class AudioManager: NSObject {
 
 // MARK: - Now Playing Info (called from Rust via @_cdecl)
 
+private func runOnMainThread(_ work: @escaping () -> Void) {
+    if Thread.isMainThread {
+        work()
+    } else {
+        DispatchQueue.main.async(execute: work)
+    }
+}
+
 @_cdecl("sotf_ios_clear_now_playing")
 func sotfIosClearNowPlaying() {
-    MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-    MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = false
+    runOnMainThread {
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = false
+    }
 }
 
 /// Update full Now Playing info (track change)
@@ -219,16 +229,20 @@ func sotfIosUpdateNowPlaying(
     info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
     info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
 
-    MPNowPlayingInfoCenter.default().nowPlayingInfo = info
-    MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = isSeekable
+    runOnMainThread {
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = isSeekable
+    }
 }
 
 /// Update position only (periodic update, no track metadata change)
 @_cdecl("sotf_ios_update_now_playing_position")
 func sotfIosUpdateNowPlayingPosition(position: Double, isPlaying: Bool) {
-    if var info = MPNowPlayingInfoCenter.default().nowPlayingInfo {
-        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
-        info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    runOnMainThread {
+        if var info = MPNowPlayingInfoCenter.default().nowPlayingInfo {
+            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
+            info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        }
     }
 }

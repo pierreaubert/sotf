@@ -19,6 +19,8 @@ class DocumentPicker: NSObject, UIDocumentPickerDelegate {
 
     /// Present the document picker from the key window's root view controller
     func presentPicker() {
+        // Note: `.folder` cannot be combined with `asCopy: true` in UIKit
+        // (doing so raises an NSInvalidArgumentException at runtime).
         let supportedTypes: [UTType] = [
             .audio,
             .mp3,
@@ -26,8 +28,7 @@ class DocumentPicker: NSObject, UIDocumentPickerDelegate {
             UTType("public.flac") ?? .audio,
             UTType("org.xiph.ogg-vorbis") ?? .audio,
             UTType("com.microsoft.waveform-audio") ?? .audio,
-            UTType("org.aomedia.iamf") ?? .audio,
-            .folder
+            UTType("org.aomedia.iamf") ?? .audio
         ]
 
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: supportedTypes, asCopy: true)
@@ -69,27 +70,29 @@ class DocumentPicker: NSObject, UIDocumentPickerDelegate {
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         let musicDir = DocumentPicker.musicDirectory
-        var importedPaths: [String] = []
+        DispatchQueue.global(qos: .userInitiated).async {
+            var importedPaths: [String] = []
 
-        for url in urls {
-            do {
-                let destination = try DocumentPicker.importItem(at: url, into: musicDir)
-                importedPaths.append(destination.path)
-                NSLog("[DocumentPicker] Imported: \(destination.lastPathComponent)")
-            } catch {
-                NSLog("[DocumentPicker] Failed to import \(url.lastPathComponent): \(error)")
+            for url in urls {
+                do {
+                    let destination = try DocumentPicker.importItem(at: url, into: musicDir)
+                    importedPaths.append(destination.path)
+                    NSLog("[DocumentPicker] Imported: \(destination.lastPathComponent)")
+                } catch {
+                    NSLog("[DocumentPicker] Failed to import \(url.lastPathComponent): \(error)")
+                }
             }
-        }
 
-        if !importedPaths.isEmpty {
-            // Notify Rust that files were imported
-            let json = try? JSONSerialization.data(
-                withJSONObject: importedPaths,
-                options: []
-            )
-            if let json = json, let jsonStr = String(data: json, encoding: .utf8) {
-                jsonStr.withCString { cStr in
-                    sotf_ios_files_imported(cStr)
+            if !importedPaths.isEmpty {
+                // Notify Rust that files were imported
+                let json = try? JSONSerialization.data(
+                    withJSONObject: importedPaths,
+                    options: []
+                )
+                if let json = json, let jsonStr = String(data: json, encoding: .utf8) {
+                    jsonStr.withCString { cStr in
+                        sotf_ios_files_imported(cStr)
+                    }
                 }
             }
         }

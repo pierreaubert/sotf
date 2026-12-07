@@ -11,6 +11,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -27,12 +28,16 @@ import java.lang.ref.WeakReference;
 /** Keeps the native player audible in the background while it owns media focus. */
 public final class PlaybackService extends Service {
     private static final String CHANNEL = "playback";
+    private static final String PLAY = "org.spinorama.sotf.PLAY";
     private static final String PAUSE = "org.spinorama.sotf.PAUSE";
     private static Focus active;
     private static PlaybackService running;
     private static WeakReference<Activity> currentActivity = new WeakReference<>(null);
     private MediaSession session;
     private Notification.Builder notification;
+    private PendingIntent openPlayerIntent;
+    private PendingIntent playIntent;
+    private PendingIntent pauseIntent;
     private MediaMetadata metadata;
     private PlaybackState transport;
 
@@ -134,31 +139,72 @@ public final class PlaybackService extends Service {
                 || !artist.equals(metadata.getString(MediaMetadata.METADATA_KEY_ARTIST))
                 || !album.equals(metadata.getString(MediaMetadata.METADATA_KEY_ALBUM))
                 || duration != metadata.getLong(MediaMetadata.METADATA_KEY_DURATION);
-        if (changed) {
+        int state = playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
+        boolean stateChanged = transport == null || transport.getState() != state;
+        if (changed || stateChanged) {
             metadata = new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title)
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, duration).build();
             session.setMetadata(metadata);
-            getSystemService(NotificationManager.class).notify(1,
-                    notification.setContentTitle(title).setContentText(artist).build());
+            notification = buildNotification(title, artist, playing);
+            getSystemService(NotificationManager.class).notify(1, notification.build());
         }
-        int state = playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
         long now = SystemClock.elapsedRealtime();
-        if (!changed && transport != null && transport.getState() == state) {
+        if (!changed && !stateChanged) {
             long expected = transport.getPosition() + (playing ? now - transport.getLastPositionUpdateTime() : 0);
             if (Math.abs(expected - position) < 1500) return;
         }
-        transport = new PlaybackState.Builder().setActions(PlaybackState.ACTION_PAUSE)
+        long actions = PlaybackState.ACTION_PLAY
+                | PlaybackState.ACTION_PAUSE
+                | PlaybackState.ACTION_PLAY_PAUSE
+                | PlaybackState.ACTION_STOP;
+        transport = new PlaybackState.Builder().setActions(actions)
                 .setState(state, position, playing ? 1.0f : 0.0f, now).build();
         session.setPlaybackState(transport);
     }
 
+    private Notification.Builder buildNotification(String title, String artist, boolean playing) {
+        Notification.Action toggleAction = playing
+                ? new Notification.Action.Builder(
+                        android.R.drawable.ic_media_pause, getString(R.string.pause), pauseIntent).build()
+                : new Notification.Action.Builder(
+                        android.R.drawable.ic_media_play, getString(R.string.play), playIntent).build();
+        return new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(playing ? android.R.drawable.ic_media_play : android.R.drawable.ic_media_pause)
+                .setContentTitle(title)
+                .setContentText(artist)
+                .setContentIntent(openPlayerIntent)
+                .setOngoing(playing)
+                .addAction(toggleAction)
+                .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())
+                        .setShowActionsInCompactView(0));
+    }
+
     private final BroadcastReceiver routeChanges = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) interrupt();
+            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) pauseSession();
         }
     };
+
+    private static synchronized void pauseSession() {
+        if (active != null) {
+            nativeFocusChanged(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+        }
+    }
+
+    private static synchronized void resumeSession() {
+        if (active != null) {
+            if (!active.granted) {
+                if (active.manager.requestAudioFocus(active.request)
+                        != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                    return;
+                }
+                active.granted = true;
+            }
+            nativeFocusChanged(AudioManager.AUDIOFOCUS_GAIN);
+        }
+    }
 
     private static synchronized void interrupt() {
         if (active != null) active.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS);
@@ -170,26 +216,26 @@ public final class PlaybackService extends Service {
                 new NotificationChannel(CHANNEL, getString(R.string.playback_channel),
                         NotificationManager.IMPORTANCE_LOW));
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        PendingIntent openPlayer = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent pause = PendingIntent.getService(this, 0,
+        openPlayerIntent = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
+        playIntent = PendingIntent.getService(this, 1,
+                new Intent(this, PlaybackService.class).setAction(PLAY), PendingIntent.FLAG_IMMUTABLE);
+        pauseIntent = PendingIntent.getService(this, 2,
                 new Intent(this, PlaybackService.class).setAction(PAUSE), PendingIntent.FLAG_IMMUTABLE);
         session = new MediaSession(this, "SOTF player");
-        session.setSessionActivity(openPlayer);
+        session.setSessionActivity(openPlayerIntent);
         session.setCallback(new MediaSession.Callback() {
-            @Override public void onPause() { interrupt(); }
+            @Override public void onPlay() { resumeSession(); }
+            @Override public void onPause() { pauseSession(); }
             @Override public void onStop() { interrupt(); }
         });
         session.setActive(true);
-        notification = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_media_play)
-                .setContentTitle(getString(R.string.app_name))
-                .setContentText(getString(R.string.playback_channel))
-                .setContentIntent(openPlayer)
-                .setOngoing(true)
-                .addAction(android.R.drawable.ic_media_pause, getString(R.string.pause), pause)
-                .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())
-                        .setShowActionsInCompactView(0));
-        startForeground(1, notification.build());
+        notification = buildNotification(
+                getString(R.string.app_name), getString(R.string.playback_channel), true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(1, notification.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        } else {
+            startForeground(1, notification.build());
+        }
         IntentFilter filter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(routeChanges, filter, RECEIVER_NOT_EXPORTED);
         else registerReceiver(routeChanges, filter);
@@ -198,7 +244,10 @@ public final class PlaybackService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         synchronized (PlaybackService.class) {
-            if (intent != null && PAUSE.equals(intent.getAction())) interrupt();
+            if (intent != null) {
+                if (PAUSE.equals(intent.getAction())) pauseSession();
+                else if (PLAY.equals(intent.getAction())) resumeSession();
+            }
             if (active == null) stopSelf(startId);
         }
         return START_NOT_STICKY;

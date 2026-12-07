@@ -2,5 +2,6 @@
 <resources>
     <string name="app_name">SOTF</string>
     <string name="playback_channel">Audio playback</string>
+    <string name="play">Play</string>
     <string name="pause">Pause</string>
 </resources>
