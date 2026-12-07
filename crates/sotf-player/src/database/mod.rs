@@ -20,3 +20,4 @@ mod tests;
 
 pub use misc::*;
 pub use music_database::*;
+pub(crate) use split::{split_and_normalize_genres, split_metadata_value};

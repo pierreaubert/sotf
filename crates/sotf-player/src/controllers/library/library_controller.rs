@@ -237,11 +237,13 @@ impl LibraryController {
         }
 
         if let Some(ref genre) = self.selected_genre
-            && !album
-                .tracks
-                .first()
-                .and_then(|t| t.genre.as_ref())
-                .is_some_and(|g| g.eq_ignore_ascii_case(genre))
+            && !album.tracks.iter().any(|t| {
+                t.genre.as_deref().is_some_and(|raw| {
+                    crate::database::split_and_normalize_genres(raw)
+                        .iter()
+                        .any(|g| g.eq_ignore_ascii_case(genre))
+                })
+            })
         {
             return false;
         }
@@ -284,30 +286,32 @@ impl LibraryController {
 
         if let Some(letter) = self.selected_composer_letter
             && self.selected_composer.is_none()
-            && !album
-                .tracks
-                .first()
-                .and_then(|t| t.composer.as_ref())
-                .is_some_and(|c| {
-                    c.chars().next().is_some_and(|ch| {
-                        let first = ch.to_ascii_uppercase();
-                        if letter == '#' {
-                            !first.is_ascii_alphabetic()
-                        } else {
-                            first == letter
-                        }
+            && !album.tracks.iter().any(|t| {
+                t.composer.as_deref().is_some_and(|raw| {
+                    crate::database::split_metadata_value(raw).iter().any(|c| {
+                        c.chars().next().is_some_and(|ch| {
+                            let first = ch.to_ascii_uppercase();
+                            if letter == '#' {
+                                !first.is_ascii_alphabetic()
+                            } else {
+                                first == letter
+                            }
+                        })
                     })
                 })
+            })
         {
             return false;
         }
 
         if let Some(ref composer) = self.selected_composer
-            && !album
-                .tracks
-                .first()
-                .and_then(|t| t.composer.as_ref())
-                .is_some_and(|c| c.eq_ignore_ascii_case(composer))
+            && !album.tracks.iter().any(|t| {
+                t.composer.as_deref().is_some_and(|raw| {
+                    crate::database::split_metadata_value(raw)
+                        .iter()
+                        .any(|c| c.eq_ignore_ascii_case(composer))
+                })
+            })
         {
             return false;
         }

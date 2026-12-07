@@ -72,15 +72,24 @@ impl PlayerView {
                                 .theme(theme.to_button_theme())
                                 .on_click_event(cx.listener(move |view, _, window, cx| {
                                     let album = identity.as_ref().and_then(|path| {
-                                        view.state
-                                            .read(cx)
+                                        let state = view.state.read(cx);
+                                        state
                                             .app
                                             .library_state
-                                            .library
-                                            .albums
+                                            .filtered_albums()
                                             .iter()
                                             .find(|album| {
                                                 album.tracks.iter().any(|track| &track.path == path)
+                                            })
+                                            .or_else(|| {
+                                                state.app.library_state.library.albums.iter().find(
+                                                    |album| {
+                                                        album
+                                                            .tracks
+                                                            .iter()
+                                                            .any(|track| &track.path == path)
+                                                    },
+                                                )
                                             })
                                             .cloned()
                                             .map(Arc::new)
