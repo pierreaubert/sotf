@@ -231,7 +231,7 @@ docker-windows-arm64: prepare-shared-report docker-base-win-arm64
 	# build-msix.sh stages both sotf-desktop.exe and sotf-tui.exe; the MSIX
 	# manifest declares the desktop app, so both binaries must be built.
 	docker run --rm -v "$(pwd)/..":/workspace -v sotf-target-win-arm64:/build-target -w /workspace/sotf "${docker_env[@]}" sotf-win-arm64 \
-		bash -c 'cargo build --profile dist --target aarch64-pc-windows-gnullvm -p sotf-tui --bin sotf-tui && cargo build --profile dist --target aarch64-pc-windows-gnullvm -p sotf-gpui --bin sotf-desktop --features report-export-bundled && ./scripts/build-msix.sh $MSIX_SIGN_FLAG --build-dir /build-target/aarch64-pc-windows-gnullvm/dist --arch arm64 && cp /build-target/aarch64-pc-windows-gnullvm/dist/sotf-tui.exe dist/'
+		bash -c 'cargo build --profile dist --target aarch64-pc-windows-gnullvm -p sotf-tui --no-default-features --features iamf,streaming,hls,tidal,spotify --bin sotf-tui && cargo build --profile dist --target aarch64-pc-windows-gnullvm -p sotf-gpui --bin sotf-desktop --features shipping && cargo build --profile dist --manifest-path /workspace/sotf-daw/Cargo.toml --target-dir /build-target --target aarch64-pc-windows-gnullvm -p sotf-host --bin sotf-external-plugin-worker --bin sotf-windows-sandbox-launcher && ./scripts/build-msix.sh $MSIX_SIGN_FLAG --build-dir /build-target/aarch64-pc-windows-gnullvm/dist --arch arm64 && cp /build-target/aarch64-pc-windows-gnullvm/dist/sotf-tui.exe dist/'
 	mv "dist/sotf-tui.exe" "dist/sotf-tui-${VERSION}-windows-arm64.exe"
 	echo "Done! dist/sotf-tui-${VERSION}-windows-arm64.exe + MSIX in dist/"
 
@@ -259,7 +259,7 @@ docker-windows-x86: prepare-shared-report docker-base-win-x86
 	# build-msix.sh stages both sotf-desktop.exe and sotf-tui.exe; the MSIX
 	# manifest declares the desktop app, so both binaries must be built.
 	docker run --rm --platform linux/amd64 -v "$(pwd)/..":/workspace -v sotf-target-win-x86:/build-target -w /workspace/sotf "${docker_env[@]}" sotf-win-x86 \
-		bash -c 'cargo build --profile dist --target x86_64-pc-windows-gnullvm -p sotf-tui --bin sotf-tui && cargo build --profile dist --target x86_64-pc-windows-gnullvm -p sotf-gpui --bin sotf-desktop --features report-export-bundled && ./scripts/build-msix.sh $MSIX_SIGN_FLAG --build-dir /build-target/x86_64-pc-windows-gnullvm/dist --arch x86_64 && cp /build-target/x86_64-pc-windows-gnullvm/dist/sotf-tui.exe dist/'
+		bash -c 'cargo build --profile dist --target x86_64-pc-windows-gnullvm -p sotf-tui --no-default-features --features iamf,streaming,hls,tidal,spotify --bin sotf-tui && cargo build --profile dist --target x86_64-pc-windows-gnullvm -p sotf-gpui --bin sotf-desktop --features shipping && cargo build --profile dist --manifest-path /workspace/sotf-daw/Cargo.toml --target-dir /build-target --target x86_64-pc-windows-gnullvm -p sotf-host --bin sotf-external-plugin-worker --bin sotf-windows-sandbox-launcher && ./scripts/build-msix.sh $MSIX_SIGN_FLAG --build-dir /build-target/x86_64-pc-windows-gnullvm/dist --arch x86_64 && cp /build-target/x86_64-pc-windows-gnullvm/dist/sotf-tui.exe dist/'
 	mv "dist/sotf-tui.exe" "dist/sotf-tui-${VERSION}-windows-x86_64.exe"
 	echo "Done! dist/sotf-tui-${VERSION}-windows-x86_64.exe + MSIX in dist/"
 
@@ -272,12 +272,14 @@ docker-windows-x86: prepare-shared-report docker-base-win-x86
 cross-macos-arm64: prepare-shared-report
 	#!/usr/bin/env bash
 	set -euo pipefail
+	source scripts/lib/macos_plugin_helpers.sh
 	VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
 	echo "Building macOS ARM64 binaries (profile=dist)..."
 	rustup target add aarch64-apple-darwin 2>/dev/null || true
 	# Release cuts use the `dist` profile (fat LTO + codegen-units=1).
-	cargo build --profile dist --target aarch64-apple-darwin -p sotf-tui --features hal,onnx
-	cargo build --profile dist --target aarch64-apple-darwin -p sotf-gpui --features hal,onnx,report-export-bundled
+	cargo build --profile dist --target aarch64-apple-darwin -p sotf-tui --features hal,onnx,iamf,tidal,spotify
+	cargo build --profile dist --target aarch64-apple-darwin -p sotf-gpui --features shipping,hal,onnx
+	build_macos_plugin_helpers "../sotf-daw" "target" aarch64-apple-darwin
 	mkdir -p dist
 	cp target/aarch64-apple-darwin/dist/sotf-tui "dist/sotf-tui-${VERSION}-macos-arm64"
 	cp target/aarch64-apple-darwin/dist/sotf-desktop "dist/sotf-desktop-${VERSION}-macos-arm64"
@@ -290,12 +292,14 @@ cross-macos-arm64: prepare-shared-report
 cross-macos-x86: prepare-shared-report
 	#!/usr/bin/env bash
 	set -euo pipefail
+	source scripts/lib/macos_plugin_helpers.sh
 	VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
 	echo "Building macOS x86_64 binaries (profile=dist)..."
 	rustup target add x86_64-apple-darwin 2>/dev/null || true
 	# Release cuts use the `dist` profile (fat LTO + codegen-units=1).
-	cargo build --profile dist --target x86_64-apple-darwin -p sotf-tui --features hal
-	cargo build --profile dist --target x86_64-apple-darwin -p sotf-gpui --features hal,report-export-bundled
+	cargo build --profile dist --target x86_64-apple-darwin -p sotf-tui --features hal,iamf,tidal,spotify
+	cargo build --profile dist --target x86_64-apple-darwin -p sotf-gpui --features shipping,hal
+	build_macos_plugin_helpers "../sotf-daw" "target" x86_64-apple-darwin
 	mkdir -p dist
 	cp target/x86_64-apple-darwin/dist/sotf-tui "dist/sotf-tui-${VERSION}-macos-x86_64"
 	cp target/x86_64-apple-darwin/dist/sotf-desktop "dist/sotf-desktop-${VERSION}-macos-x86_64"

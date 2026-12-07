@@ -72,3 +72,36 @@ sotf_prepare_report_assets() {
         return 1
     fi
 }
+
+# Canonical shipping feature sets across desktop release scripts.
+# Linux omits `report-webview` (webkit2gtk/wry) so portable AppImage/Docker
+# containers without WebKit2GTK headers build with full streaming/IAMF/3D support.
+export SOTF_GPUI_FEATURES_MACOS_ARM64="shipping,hal,onnx"
+export SOTF_GPUI_FEATURES_MACOS_X86="shipping,hal"
+export SOTF_GPUI_FEATURES_LINUX="report-export-bundled,gpu-2d,gpu-3d,iamf,streaming,hls,tidal,spotify,mimalloc-allocator,pipewire-io"
+export SOTF_GPUI_FEATURES_WINDOWS="shipping"
+export SOTF_TUI_FEATURES_PORTABLE="iamf,streaming,hls,tidal,spotify"
+export SOTF_TUI_FEATURES_LINUX="iamf,streaming,hls,tidal,spotify,pipewire-io"
+
+# Build the out-of-process external plugin worker (and Windows AppContainer
+# launcher when targeting Windows) from the sibling sotf-daw workspace.
+sotf_build_external_plugin_worker() {
+    local daw_root="$1"
+    local target_dir="$2"
+    local target="${3:-}"
+    local cargo_cmd="${4:-cargo}"
+    local -a args=(
+        build --profile dist
+        --manifest-path "$daw_root/Cargo.toml"
+        --target-dir "$target_dir"
+        -p sotf-host
+        --bin sotf-external-plugin-worker
+    )
+    if [[ "$target" == *windows* ]]; then
+        args+=(--bin sotf-windows-sandbox-launcher)
+    fi
+    if [ -n "$target" ]; then
+        args+=(--target "$target")
+    fi
+    "$cargo_cmd" "${args[@]}"
+}

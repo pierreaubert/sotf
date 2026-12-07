@@ -29,6 +29,7 @@ BINARY_NAME="sotf-desktop"
 PACKAGE_NAME="sotf-gpui"
 TUI_BINARY_NAME="sotf-tui"
 TUI_PACKAGE_NAME="sotf-tui"
+WORKER_BINARY_NAME="sotf-external-plugin-worker"
 
 # Paths
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -397,24 +398,52 @@ build_binary() {
 
     cd "$PROJECT_ROOT"
 
-    # onnx disabled: ort prebuilt binaries require glibc 2.38+ (__isoc23_strtol)
-    # which is newer than the Docker build containers provide
+    # Keep C/C++ build scripts (cc-rs / cmake) within the portable x86-64-v2
+    # CPU baseline on x86_64 Linux so host AVX/AVX2/SSE4a instructions never
+    # leak into shipped binaries.
+    local effective_arch="${TARGET:-$(uname -m)}"
+    if [[ "$effective_arch" == x86_64* ]]; then
+        export CFLAGS="${CFLAGS:-} -march=x86-64-v2 -mtune=generic"
+        export CXXFLAGS="${CXXFLAGS:-} -march=x86-64-v2 -mtune=generic"
+    fi
+
+    local gpui_features="${SOTF_GPUI_FEATURES_LINUX:-report-export-bundled,gpu-2d,gpu-3d,iamf,streaming,hls,tidal,spotify,mimalloc-allocator,pipewire-io}"
+    local tui_features="${SOTF_TUI_FEATURES_LINUX:-iamf,streaming,hls,tidal,spotify,pipewire-io}"
+    # Alpine musl TUI-only builds do not install libpipewire headers.
+    if [[ "$effective_arch" == *musl* ]]; then
+        tui_features="${SOTF_TUI_FEATURES_PORTABLE:-iamf,streaming,hls,tidal,spotify}"
+    fi
+
+    # onnx disabled by default in Linux containers where ort prebuilt binaries
+    # require glibc 2.38+ (__isoc23_strtol). Set SOTF_LINUX_ENABLE_ONNX=1 on
+    # glibc >= 2.38 hosts to opt in.
+    if [ "${SOTF_LINUX_ENABLE_ONNX:-0}" = "1" ]; then
+        gpui_features="${gpui_features},onnx"
+        tui_features="${tui_features},onnx"
+    fi
+
     if ! $TUI_ONLY; then
         sotf_prepare_report_assets "$PROJECT_ROOT" || exit 1
         if $CROSS_COMPILE; then
             log_info "Cross-compiling for $TARGET..."
-            CROSS_CONFIG=./builds/CrossFromMacARM.toml cross build --profile dist --package "$PACKAGE_NAME" --features report-export-bundled,pipewire-io --target "$TARGET"
+            CROSS_CONFIG=./builds/CrossFromMacARM.toml cross build --profile dist --package "$PACKAGE_NAME" --features "$gpui_features" --target "$TARGET"
+            CROSS_CONFIG=./builds/CrossFromMacARM.toml sotf_build_external_plugin_worker "$PROJECT_ROOT/../sotf-daw" "$TARGET_DIR" "$TARGET" cross
         else
             log_info "Building native Linux binary..."
-            cargo build --profile dist --package "$PACKAGE_NAME" --features report-export-bundled,pipewire-io
+            cargo build --profile dist --package "$PACKAGE_NAME" --features "$gpui_features"
+            sotf_build_external_plugin_worker "$PROJECT_ROOT/../sotf-daw" "$TARGET_DIR" "${CARGO_BUILD_TARGET:-}" cargo
         fi
 
         if [ ! -f "$BUILD_DIR/$BINARY_NAME" ]; then
             log_error "Binary not found at $BUILD_DIR/$BINARY_NAME"
             exit 1
         fi
+        if [ ! -f "$BUILD_DIR/$WORKER_BINARY_NAME" ]; then
+            log_error "External plugin worker not found at $BUILD_DIR/$WORKER_BINARY_NAME"
+            exit 1
+        fi
 
-        log_success "GPUI binary built successfully"
+        log_success "GPUI and external plugin worker binaries built successfully"
     else
         log_info "Skipping GPUI binary (--tui-only mode)"
     fi
@@ -422,9 +451,9 @@ build_binary() {
     # Build TUI binary
     log_info "Building TUI binary..."
     if $CROSS_COMPILE; then
-        CROSS_CONFIG=./builds/CrossFromMacARM.toml cross build --profile dist --package "$TUI_PACKAGE_NAME" --target "$TARGET"
+        CROSS_CONFIG=./builds/CrossFromMacARM.toml cross build --profile dist --no-default-features --features "$tui_features" --package "$TUI_PACKAGE_NAME" --target "$TARGET"
     else
-        cargo build --profile dist --package "$TUI_PACKAGE_NAME"
+        cargo build --profile dist --no-default-features --features "$tui_features" --package "$TUI_PACKAGE_NAME"
     fi
 
     if [ ! -f "$BUILD_DIR/$TUI_BINARY_NAME" ]; then
@@ -471,6 +500,10 @@ create_tarball() {
         cp "$BUILD_DIR/$BINARY_NAME" "$staging_dir/"
         chmod +x "$staging_dir/$BINARY_NAME"
     fi
+    if ! $TUI_ONLY && [ -f "$BUILD_DIR/$WORKER_BINARY_NAME" ]; then
+        cp "$BUILD_DIR/$WORKER_BINARY_NAME" "$staging_dir/"
+        chmod +x "$staging_dir/$WORKER_BINARY_NAME"
+    fi
     cp "$BUILD_DIR/$TUI_BINARY_NAME" "$staging_dir/"
     chmod +x "$staging_dir/$TUI_BINARY_NAME"
 
@@ -508,6 +541,7 @@ if [ "$1" = "--uninstall" ]; then
     rm -f "$PREFIX/applications/org.spinorama.sotf.desktop"
     rm -f "$PREFIX/icons/hicolor/256x256/apps/org.spinorama.sotf.png"
     rm -f "$BIN_DIR/sotf-desktop"
+    rm -f "$BIN_DIR/sotf-external-plugin-worker"
     rm -f "$BIN_DIR/sotf-tui"
     echo "sotf-desktop integration removed."
     exit 0
@@ -520,6 +554,10 @@ mkdir -p "$BIN_DIR"
 # Install binaries
 cp "$SCRIPT_DIR/sotf-desktop" "$BIN_DIR/sotf-desktop"
 chmod +x "$BIN_DIR/sotf-desktop"
+if [ -f "$SCRIPT_DIR/sotf-external-plugin-worker" ]; then
+    cp "$SCRIPT_DIR/sotf-external-plugin-worker" "$BIN_DIR/sotf-external-plugin-worker"
+    chmod +x "$BIN_DIR/sotf-external-plugin-worker"
+fi
 if [ -f "$SCRIPT_DIR/sotf-tui" ]; then
     cp "$SCRIPT_DIR/sotf-tui" "$BIN_DIR/sotf-tui"
     chmod +x "$BIN_DIR/sotf-tui"
@@ -700,9 +738,14 @@ create_appimage() {
 
     run_linuxdeploy "${deploy_args[@]}"
 
-    # Add TUI binary (linuxdeploy only handles one executable, add the second manually)
+    # Add TUI and isolated external plugin worker binaries (linuxdeploy only
+    # handles one primary executable, so stage helper binaries into usr/bin/).
     cp "$BUILD_DIR/$TUI_BINARY_NAME" "$appdir/usr/bin/"
     chmod +x "$appdir/usr/bin/$TUI_BINARY_NAME"
+    if [ -f "$BUILD_DIR/$WORKER_BINARY_NAME" ]; then
+        cp "$BUILD_DIR/$WORKER_BINARY_NAME" "$appdir/usr/bin/"
+        chmod +x "$appdir/usr/bin/$WORKER_BINARY_NAME"
+    fi
 
     # linuxdeploy's second pass writes the final AppImage; stage notices after
     # its initial AppDir population so they are present in that final image.
@@ -765,6 +808,10 @@ create_deb() {
     # Copy binaries
     cp "$BUILD_DIR/$BINARY_NAME" "$deb_dir/usr/bin/sotf-desktop"
     chmod 755 "$deb_dir/usr/bin/sotf-desktop"
+    if [ -f "$BUILD_DIR/$WORKER_BINARY_NAME" ]; then
+        cp "$BUILD_DIR/$WORKER_BINARY_NAME" "$deb_dir/usr/bin/$WORKER_BINARY_NAME"
+        chmod 755 "$deb_dir/usr/bin/$WORKER_BINARY_NAME"
+    fi
     cp "$BUILD_DIR/$TUI_BINARY_NAME" "$deb_dir/usr/bin/$TUI_BINARY_NAME"
     chmod 755 "$deb_dir/usr/bin/$TUI_BINARY_NAME"
 
@@ -792,7 +839,9 @@ Source: https://github.com/pierreaubert/sotf
 
 Files: *
 Copyright: $(date +%Y) SotF Authors
-License: MIT or Apache-2.0
+License: GPL-3.0-or-later
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in "/usr/share/common-licenses/GPL-3".
 EOF
 
     # Create changelog (minimal)

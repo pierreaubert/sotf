@@ -107,6 +107,11 @@ case "$*" in
         printf 'arm tar\n' > "dist/sotf-desktop-${VERSION}-linux-arm64.tar.gz"
         printf 'arm image\n' > "dist/sotf-desktop-${VERSION}-linux-arm64.AppImage"
         ;;
+    *docker-windows-arm64*)
+        mkdir -p dist
+        printf 'arm64 tui exe\n' > "dist/sotf-tui-${VERSION}-windows-arm64.exe"
+        printf 'arm64 msix\n' > "dist/sotf-desktop-${VERSION}-windows-arm64.msix"
+        ;;
     *)
         echo "unexpected mocked just command: $*" >&2
         exit 95
@@ -365,6 +370,9 @@ file() {
         *) return 1 ;;
     esac
 }
+verify_linux_artifact_floors() {
+    return 0
+}
 : > "$TEST_ROOT/just-commands.log"
 BUILD_RESULTS=()
 RELEASE_ARTIFACTS=()
@@ -573,6 +581,33 @@ done
     echo "unselected Windows ARM VM was started" >&2
     exit 1
 }
+
+# --windows-arm-backend=docker builds Windows ARM64 locally via Docker without
+# starting the UTM VM.
+rm -f "$DIST_DIR"/*"$VERSION"* "$DIST_DIR"/BUILD-SHA256SUMS-"$VERSION" "$DIST_DIR"/source-manifest-*
+: > "$TEST_ROOT/just-commands.log"
+BUILD_RESULTS=()
+RELEASE_ARTIFACTS=()
+BUILD_FAILED=false
+ARCH_SELECTION=arm64
+WINDOWS_ARM_BACKEND_OVERRIDE=docker
+MOCK_WIN_COMMANDS=""
+build_windows
+[ "$BUILD_FAILED" = false ] || { echo "mocked Windows arm64 Docker run was marked failed" >&2; exit 1; }
+for artifact in \
+    "$DIST_DIR/sotf-tui-${VERSION}-windows-arm64.exe" \
+    "$DIST_DIR/sotf-desktop-${VERSION}-windows-arm64.msix"; do
+    [ -s "$artifact" ] || { echo "missing mocked Windows arm64 Docker artifact: $artifact" >&2; exit 1; }
+done
+grep -q 'docker-windows-arm64' "$TEST_ROOT/just-commands.log" || {
+    echo "Windows arm64 Docker backend did not invoke docker-windows-arm64" >&2
+    exit 1
+}
+[[ "$MOCK_WIN_COMMANDS" != *"utm-start"* ]] || {
+    echo "Windows arm64 Docker backend unexpectedly started the UTM VM" >&2
+    exit 1
+}
+WINDOWS_ARM_BACKEND_OVERRIDE=""
 ARCH_SELECTION=all
 SKIP_SIGN=false
 

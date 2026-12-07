@@ -615,8 +615,8 @@ build_msix() {
     rm -rf "$staging"
     mkdir -p "$staging/assets"
 
-    # Copy binaries
-    for bin in sotf-desktop.exe sotf-tui.exe; do
+    # Copy binaries (including isolated external plugin worker + AppContainer launcher when built)
+    for bin in sotf-desktop.exe sotf-tui.exe sotf-external-plugin-worker.exe sotf-windows-sandbox-launcher.exe; do
         if [ -f "$BUILD_DIR/$bin" ]; then
             cp "$BUILD_DIR/$bin" "$staging/"
             log_info "Added $bin"
@@ -630,7 +630,7 @@ build_msix() {
 
     # Sign executables before packaging into MSIX
     if $SIGN; then
-        for bin in sotf-desktop.exe sotf-tui.exe; do
+        for bin in sotf-desktop.exe sotf-tui.exe sotf-external-plugin-worker.exe sotf-windows-sandbox-launcher.exe; do
             if [ -f "$staging/$bin" ]; then
                 sign_file "$staging/$bin" "SotF Player"
             fi

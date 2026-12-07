@@ -26,6 +26,7 @@
 #   ./build-release-local.sh --skip-site         # Skip site/docs update
 #   ./build-release-local.sh --deploy-site        # Also push site + binaries to the VPS via update_prod.sh
 #   ./build-release-local.sh --post-only         # Only post-build steps (sign, checksums, site)
+#   ./build-release-local.sh --windows-arm-backend <utm|docker> # Windows ARM64 backend on Mac
 #   ./build-release-local.sh --clean-remote      # Accepted for compatibility; builders always use fresh source snapshots
 #   ./build-release-local.sh --config <file>     # Use alternate config file
 #
@@ -82,6 +83,7 @@ POST_ONLY=false
 CLEAN_REMOTE=false
 INIT_CONFIG=false
 ARCH_SELECTION=all
+WINDOWS_ARM_BACKEND_OVERRIDE=""
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -96,6 +98,30 @@ while [[ $# -gt 0 ]]; do
         --post-only)     POST_ONLY=true; shift ;;
         --clean-remote)  CLEAN_REMOTE=true; shift ;;
         --init-config)   INIT_CONFIG=true; shift ;;
+        --windows-arm-backend)
+            if [ "$#" -lt 2 ]; then
+                echo "--windows-arm-backend requires utm or docker"
+                exit 1
+            fi
+            case "$2" in
+                utm|docker) WINDOWS_ARM_BACKEND_OVERRIDE="$2" ;;
+                *)
+                    echo "Invalid --windows-arm-backend '$2' (choose utm or docker)"
+                    exit 1
+                    ;;
+            esac
+            shift 2
+            ;;
+        --windows-arm-backend=*)
+            case "${1#*=}" in
+                utm|docker) WINDOWS_ARM_BACKEND_OVERRIDE="${1#*=}" ;;
+                *)
+                    echo "Invalid --windows-arm-backend '${1#*=}' (choose utm or docker)"
+                    exit 1
+                    ;;
+            esac
+            shift
+            ;;
         --arch)
             if [ "$#" -lt 2 ]; then
                 echo "--arch requires arm64, x86_64, or all"
@@ -164,13 +190,11 @@ LINUX_PROJECT_DIR="/home/user/src/sotf"
 # SSH identity file (optional, uses default SSH config if empty)
 LINUX_SSH_KEY=""
 
-# --- Windows ARM64: UTM VM on this Mac ---
-# The script starts the VM if needed, discovers its IP via utmctl, and then
-# works over SSH exactly like a remote Windows machine (Git Bash + rsync).
-# The VM must have: OpenSSH Server enabled with key auth for the user below,
-#   Git Bash (C:/Program Files/Git), rsync (e.g. MSYS2 rsync in C:/msys64),
-#   VS 2022 with the ARM64 MSVC component, and Rust
-#   stable-aarch64-pc-windows-msvc as the user's default toolchain.
+# --- Windows ARM64: UTM VM or local llvm-mingw Docker on this Mac ---
+# WINDOWS_ARM_BACKEND="utm" builds natively with MSVC inside UTM (default).
+# WINDOWS_ARM_BACKEND="docker" cross-compiles locally via Docker (just docker-windows-arm64)
+# without requiring a Windows 11 ARM VM.
+WINDOWS_ARM_BACKEND="utm"
 UTMCTL="/Applications/UTM.app/Contents/MacOS/utmctl"
 WINDOWS_ARM_VM_NAME="Win11 ARM AutoEQ"
 WINDOWS_ARM_USER="pierre"
@@ -246,6 +270,7 @@ source "$CONFIG_FILE"
 # Defaults for config values added after older config files were generated.
 # Existing configs keep working; --init-config writes the full set.
 UTMCTL="${UTMCTL:-/Applications/UTM.app/Contents/MacOS/utmctl}"
+WINDOWS_ARM_BACKEND="${WINDOWS_ARM_BACKEND_OVERRIDE:-${WINDOWS_ARM_BACKEND:-utm}}"
 WINDOWS_ARM_VM_NAME="${WINDOWS_ARM_VM_NAME:-Win11 ARM AutoEQ}"
 WINDOWS_ARM_USER="${WINDOWS_ARM_USER:-pierre}"
 WINDOWS_ARM_PROJECT_DIR="${WINDOWS_ARM_PROJECT_DIR:-/c/Users/${WINDOWS_ARM_USER}/source/repos/pierreaubert/sotf}"
@@ -1003,7 +1028,10 @@ sync_snapshot_windows() {
 # It is a hard gate: a missing checker fails the release rather than
 # silently skipping the floor check.
 verify_linux_artifact_floors() {
-    local checker="$PROJECT_ROOT/../scripts/check-linux-artifact.sh"
+    local checker="${AGGREGATE_ROOT:-$PROJECT_ROOT/..}/scripts/check-linux-artifact.sh"
+    if [ ! -x "$checker" ]; then
+        checker="$PROJECT_ROOT/../scripts/check-linux-artifact.sh"
+    fi
     if [ ! -x "$checker" ]; then
         log_error "Linux artifact floor checker not found: $checker"
         record_result "Linux artifact floors: FAILED (checker missing)"
@@ -1524,8 +1552,9 @@ build_windows_arm64_utm() {
     # installed in the VM but its installer does not update PATH.
     local win_build_cmd="cd ${remote_dir} && mkdir -p dist"
     win_build_cmd+=" && export PATH=\"/c/Program Files/LLVM/bin:\$PATH\""
-    win_build_cmd+=" && cargo build --profile dist -p sotf-tui --bin sotf-tui"
-    win_build_cmd+=" && cargo build --profile dist -p sotf-gpui --bin sotf-desktop --features report-export-bundled"
+    win_build_cmd+=" && cargo build --profile dist --no-default-features --features iamf,streaming,hls,tidal,spotify -p sotf-tui --bin sotf-tui"
+    win_build_cmd+=" && cargo build --profile dist -p sotf-gpui --bin sotf-desktop --features shipping"
+    win_build_cmd+=" && cargo build --profile dist --manifest-path ../sotf-daw/Cargo.toml --target-dir target -p sotf-host --bin sotf-external-plugin-worker --bin sotf-windows-sandbox-launcher"
     # Canonical artifact naming: <product>-<version>-<os>-<arch>.<ext>
     win_build_cmd+=" && cp target/dist/sotf-tui.exe dist/sotf-tui-${VERSION}-windows-arm64.exe"
     if ! win_ssh_cmd "$host" "$port" "$key" "$win_build_cmd"; then
@@ -1671,18 +1700,63 @@ build_windows_x86_spin() {
     return 1
 }
 
+build_windows_arm64_docker() {
+    log_step "Building Windows arm64 (local Docker/gnullvm, profile=dist)..."
+    cd "$PROJECT_ROOT"
+
+    local sign_env="SOTF_MSIX_SIGN=1"
+    $SKIP_SIGN && sign_env="SOTF_MSIX_SIGN=0"
+
+    if $DRY_RUN; then
+        log_dry "${sign_env} just docker-windows-arm64"
+        return 0
+    fi
+
+    rm -f "$DIST_DIR/sotf-tui-${VERSION}-windows-arm64.exe" \
+          "$DIST_DIR/sotf-desktop-${VERSION}-windows-arm64.msix"
+
+    if env "$sign_env" just docker-windows-arm64; then
+        record_result "Windows arm64 (Docker): OK"
+    else
+        log_error "Windows arm64 local Docker build failed"
+        record_result "Windows arm64 (Docker): FAILED"
+        return 1
+    fi
+
+    local fetched_ok=true windows_artifact
+    for windows_artifact in \
+        "$DIST_DIR/sotf-tui-${VERSION}-windows-arm64.exe" \
+        "$DIST_DIR/sotf-desktop-${VERSION}-windows-arm64.msix"; do
+        record_artifact "$windows_artifact" "Windows arm64 required artifact" || fetched_ok=false
+    done
+    if [ -s "$DIST_DIR/sotf-tui-${VERSION}-windows-arm64.exe" ] &&
+        ! verify_windows_exe_arch "$DIST_DIR/sotf-tui-${VERSION}-windows-arm64.exe" arm64; then
+        fetched_ok=false
+    fi
+    if [ "$fetched_ok" = true ]; then
+        record_result "Windows MSIX arm64: OK"
+        return 0
+    fi
+    return 1
+}
+
 build_windows() {
     if $SKIP_WINDOWS; then
         log_info "Skipping Windows builds (--skip-windows)"
         return
     fi
 
-    log_phase "Phase 3: Windows Builds (arm64: UTM VM native; x86_64: ${LINUX_HOST:-spin} Docker)"
+    local arm_backend="${WINDOWS_ARM_BACKEND_OVERRIDE:-${WINDOWS_ARM_BACKEND:-utm}}"
+    log_phase "Phase 3: Windows Builds (arm64: ${arm_backend}; x86_64: ${LINUX_HOST:-spin} Docker)"
     start_timer
     local first_result_index=${#BUILD_RESULTS[@]}
 
     if arch_is_selected arm64; then
-        build_windows_arm64_utm || true
+        if [ "$arm_backend" = "docker" ]; then
+            build_windows_arm64_docker || true
+        else
+            build_windows_arm64_utm || true
+        fi
     else
         log_info "Skipping Windows arm64 build (--arch ${ARCH_SELECTION})"
     fi
