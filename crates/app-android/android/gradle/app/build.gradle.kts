@@ -12,6 +12,21 @@ val workspaceVersion = providers.fileContents(workspace.file("Cargo.toml")).asTe
     .first { it.startsWith("version = ") }.substringAfter('"').substringBefore('"')
 // The player links Android's native MIDI library, introduced in API 29.
 val apiFloor = 29
+val requestedAbis = (providers.gradleProperty("sotfAbis").orNull
+    ?: System.getenv("SOTF_ANDROID_ABIS")
+    ?: "arm64-v8a")
+    .split(',')
+    .map(String::trim)
+    .filter(String::isNotEmpty)
+
+val keystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")?.takeIf(String::isNotBlank)
+val keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+val keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+val hasReleaseSigning = keystoreFile != null
+    && !keystorePassword.isNullOrBlank()
+    && !keyAlias.isNullOrBlank()
+    && !keyPassword.isNullOrBlank()
 
 android {
     namespace = "org.spinorama.sotf"
@@ -24,7 +39,25 @@ android {
         versionName = workspaceVersion
         val (major, minor, patch) = workspaceVersion.split('.').map(String::toInt)
         versionCode = major * 1_000_000 + minor * 1_000 + patch
-        ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters.addAll(requestedAbis) }
+    }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystoreFile!!)
+                storePassword = keystorePassword
+                this.keyAlias = keyAlias
+                this.keyPassword = keyPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 }
 
@@ -33,6 +66,7 @@ abstract class BuildAndroidPlayer : DefaultTask() {
     @get:Internal abstract val ndkDirectory: DirectoryProperty
     @get:Input abstract val releaseBuild: Property<Boolean>
     @get:Input abstract val apiLevel: Property<Int>
+    @get:Input abstract val abis: ListProperty<String>
     @get:OutputDirectory abstract val javaSources: DirectoryProperty
     @get:OutputDirectory abstract val nativeLibraries: DirectoryProperty
     @get:Inject abstract val commands: ExecOperations
@@ -63,8 +97,17 @@ abstract class BuildAndroidPlayer : DefaultTask() {
         commands.exec {
             workingDir(directory)
             environment("ANDROID_NDK_HOME", ndkDirectory.get().asFile.absolutePath)
-            commandLine("cargo", "ndk", "-t", "arm64-v8a", "-P", apiLevel.get().toString(),
-                "-o", nativeLibraries.get().asFile.absolutePath, "build", "--locked", "--lib", "-p", "sotf-android")
+            val ndkCmd = mutableListOf("cargo", "ndk")
+            for (abi in abis.get()) {
+                ndkCmd.add("-t")
+                ndkCmd.add(abi)
+            }
+            ndkCmd.addAll(listOf(
+                "-P", apiLevel.get().toString(),
+                "-o", nativeLibraries.get().asFile.absolutePath,
+                "build", "--locked", "--lib", "-p", "sotf-android"
+            ))
+            commandLine(ndkCmd)
             if (releaseBuild.get()) {
                 args("--release")
             } else {
@@ -80,6 +123,7 @@ androidComponents.onVariants { variant ->
         workspaceDirectory.set(workspace)
         ndkDirectory.set(androidComponents.sdkComponents.ndkDirectory)
         apiLevel.set(apiFloor)
+        abis.set(requestedAbis)
         releaseBuild.set(variant.buildType == "release")
         javaSources.set(layout.buildDirectory.dir("generated/gpui/${variant.name}/java"))
         nativeLibraries.set(layout.buildDirectory.dir("generated/rust/${variant.name}/jniLibs"))

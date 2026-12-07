@@ -119,12 +119,81 @@ showcase-build-device:
 # Aggregate targets
 # ----------------------------------------------------------------------
 
-# Build all iOS apps for simulator
+# Build SotF iOS app for simulator (decoupled from sibling gpui-toolkit checkout)
 [group('ios')]
-ios-sim: ios-build-sim showcase-build-sim
+ios-sim: ios-build-sim
+	@echo "SotF iOS simulator build complete"
+
+# Build SotF iOS app for device (decoupled from sibling gpui-toolkit checkout)
+[group('ios')]
+ios-device: ios-build-device
+	@echo "SotF iOS device build complete"
+
+# Build both SotF and gpui-toolkit Showcase iOS apps for simulator
+[group('ios')]
+ios-sim-all: ios-build-sim showcase-build-sim
 	@echo "All iOS simulator builds complete"
 
-# Build all iOS apps for device
+# Build both SotF and gpui-toolkit Showcase iOS apps for device
 [group('ios')]
-ios-device: ios-build-device showcase-build-device
+ios-device-all: ios-build-device showcase-build-device
 	@echo "All iOS device builds complete"
+
+# Archive SotF iOS app for distribution (.xcarchive in dist/)
+[group('ios')]
+ios-archive: ios-build-rust-device ios-xcodegen
+	#!/usr/bin/env bash
+	set -euo pipefail
+	VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
+	ARCHIVE_PATH="$(pwd)/dist/SotFPlayer-${VERSION}.xcarchive"
+	mkdir -p dist
+	rm -rf "$ARCHIVE_PATH"
+	cd crates/app-ios/ios
+	xcodebuild -project SotFPlayer.xcodeproj \
+		-scheme SotFPlayer \
+		-configuration Release \
+		-sdk iphoneos \
+		-destination "generic/platform=iOS" \
+		-archivePath "$ARCHIVE_PATH" \
+		archive
+	echo "Created iOS archive: $ARCHIVE_PATH"
+
+# Export signed SotF iOS .ipa to dist/ (customize via IOS_EXPORT_OPTIONS_PLIST or IOS_EXPORT_METHOD)
+[group('ios')]
+dist-ios-ipa: ios-archive
+	#!/usr/bin/env bash
+	set -euo pipefail
+	VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
+	ARCHIVE_PATH="$(pwd)/dist/SotFPlayer-${VERSION}.xcarchive"
+	EXPORT_DIR="$(pwd)/dist/ios-export-${VERSION}"
+	EXPORT_METHOD="${IOS_EXPORT_METHOD:-app-store-connect}"
+	EXPORT_PLIST="${IOS_EXPORT_OPTIONS_PLIST:-}"
+	rm -rf "$EXPORT_DIR"
+	mkdir -p "$EXPORT_DIR"
+	cleanup_plist=""
+	if [ -z "$EXPORT_PLIST" ]; then
+		EXPORT_PLIST="$EXPORT_DIR/ExportOptions.plist"
+		cleanup_plist="$EXPORT_PLIST"
+		cat > "$EXPORT_PLIST" <<-PLIST
+	<?xml version="1.0" encoding="UTF-8"?>
+	<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+	<plist version="1.0">
+	<dict>
+		<key>method</key>
+		<string>${EXPORT_METHOD}</string>
+		<key>signingStyle</key>
+		<string>automatic</string>
+	</dict>
+	</plist>
+	PLIST
+	fi
+	xcodebuild -exportArchive \
+		-archivePath "$ARCHIVE_PATH" \
+		-exportOptionsPlist "$EXPORT_PLIST" \
+		-exportPath "$EXPORT_DIR"
+	[ -n "$cleanup_plist" ] && rm -f "$cleanup_plist"
+	IPA_SRC=$(find "$EXPORT_DIR" -maxdepth 1 -name '*.ipa' | head -n 1)
+	if [ -n "$IPA_SRC" ] && [ -f "$IPA_SRC" ]; then
+		cp "$IPA_SRC" "dist/sotf-${VERSION}-ios-arm64.ipa"
+		echo "Exported IPA: dist/sotf-${VERSION}-ios-arm64.ipa"
+	fi
