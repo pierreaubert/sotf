@@ -727,16 +727,30 @@ pub(super) fn api_status_text(status: u16) -> &'static str {
     }
 }
 
+fn constant_time_secret_eq(provided: &str, expected: &str) -> bool {
+    let provided_digest = Sha256::digest(provided.as_bytes());
+    let expected_digest = Sha256::digest(expected.as_bytes());
+    let mut diff = 0u8;
+    for (a, b) in provided_digest.iter().zip(expected_digest.iter()) {
+        diff |= a ^ b;
+    }
+    diff == 0 && provided.len() == expected.len()
+}
+
 pub(super) fn api_auth_valid(headers: &[(String, String)], auth_token: &str) -> bool {
     let Some(value) = api_header(headers, "authorization") else {
         return false;
     };
-    value.trim() == format!("Bearer {auth_token}")
+    let Some(token) = value.trim().strip_prefix("Bearer ") else {
+        return false;
+    };
+    constant_time_secret_eq(token, auth_token)
 }
 
 pub(super) fn api_media_auth_valid(request: &ApiRequest, auth_token: &str) -> bool {
     api_auth_valid(&request.headers, auth_token)
-        || api_query_param(&request.path, "token").is_some_and(|token| token == auth_token)
+        || api_query_param(&request.path, "token")
+            .is_some_and(|token| constant_time_secret_eq(&token, auth_token))
 }
 
 pub(super) fn api_query_param(path: &str, name: &str) -> Option<String> {
