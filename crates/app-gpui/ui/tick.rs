@@ -903,7 +903,17 @@ impl PlayerView {
                 .and_then(|item| item.current_track())
                 .and_then(|track| track.sample_rate);
 
-            if next_ch == current_ch
+            let next_is_local_file = match next_track.source.as_ref() {
+                Some(sotf_audio_player::AudioSource::File(_)) => true,
+                Some(_) => false,
+                None => !next_track
+                    .path
+                    .to_str()
+                    .is_some_and(|p| p.starts_with("federation:")),
+            };
+
+            if next_is_local_file
+                && next_ch == current_ch
                 && current_rate.is_some()
                 && current_rate == next_track.sample_rate
             {
