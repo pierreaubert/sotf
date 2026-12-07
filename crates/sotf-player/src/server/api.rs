@@ -174,8 +174,9 @@ pub(super) fn api_outputs_json(state: &Arc<ServerState>) -> Value {
     })
 }
 
-pub(super) fn api_plugin_graph_json(_state: &Arc<ServerState>) -> Value {
+pub(super) fn api_plugin_graph_json(state: &Arc<ServerState>) -> Value {
     let graph = PluginGraph::new();
+    let engine_state = state.player.lock().get_engine_state();
     json!({
         "nodes": graph.nodes,
         "special_nodes": graph.special_nodes,
@@ -183,6 +184,11 @@ pub(super) fn api_plugin_graph_json(_state: &Arc<ServerState>) -> Value {
         "canvas": {
             "offset": graph.canvas_offset,
             "zoom": graph.canvas_zoom,
+        },
+        "engine": {
+            "sample_rate": engine_state.sample_rate,
+            "num_channels": engine_state.num_channels,
+            "diagnostics": engine_state.plugin_build_diagnostics,
         },
         "read_only": true,
     })
@@ -358,7 +364,20 @@ pub(super) fn api_library_album_artwork_response(
         .album_art_thumbnail
         .as_ref()
         .ok_or_else(|| "album artwork not found".to_string())?;
-    Ok(api_binary_response(200, "image/png", artwork))
+    let content_type = sniff_image_content_type(artwork);
+    Ok(api_binary_response(200, content_type, artwork))
+}
+
+fn sniff_image_content_type(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        "image/jpeg"
+    } else if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
+        "image/png"
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        "image/webp"
+    } else {
+        "application/octet-stream"
+    }
 }
 
 pub(super) fn api_add_album_to_queue(
