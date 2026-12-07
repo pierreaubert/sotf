@@ -286,7 +286,7 @@ fn parse_callback(value: &str) -> Option<Callback> {
         (hostname.to_string(), port, format!("{hostname}:{port}"))
     };
 
-    if port == 0 || path.len() > 2048 {
+    if port == 0 || path.len() > 2048 || !is_allowed_gena_callback_host(&connect_host) {
         return None;
     }
     Some(Callback {
@@ -295,6 +295,35 @@ fn parse_callback(value: &str) -> Option<Callback> {
         port,
         path: format!("/{}", path.trim_start_matches('/')),
     })
+}
+
+/// Prevent UPnP/GENA "CallStranger" (CVE-2020-12695) SSRF and WAN reflection:
+/// require a numeric IP literal on a local/private network (never public WAN
+/// addresses, DNS hostnames, multicast/unspecified, or cloud metadata IPs).
+fn is_allowed_gena_callback_host(host: &str) -> bool {
+    let Ok(ip) = host.parse::<std::net::IpAddr>() else {
+        return false;
+    };
+    match ip {
+        std::net::IpAddr::V4(v4) => {
+            if v4.is_unspecified()
+                || v4.is_broadcast()
+                || v4.is_multicast()
+                || v4 == std::net::Ipv4Addr::new(169, 254, 169, 254)
+            {
+                return false;
+            }
+            v4.is_private() || v4.is_loopback() || v4.is_link_local()
+        }
+        std::net::IpAddr::V6(v6) => {
+            if v6.is_unspecified() || v6.is_multicast() {
+                return false;
+            }
+            v6.is_loopback()
+                || v6.is_unique_local()
+                || v6.is_unicast_link_local()
+        }
+    }
 }
 
 async fn send_notify(
@@ -371,6 +400,10 @@ mod tests {
         assert!(parse_callback("<https://127.0.0.1/events>").is_none());
         assert!(parse_callback("<http://user@127.0.0.1/events>").is_none());
         assert!(parse_callback("<http://127.0.0.1:0/events>").is_none());
+        assert!(parse_callback("<http://example.com/events>").is_none());
+        assert!(parse_callback("<http://8.8.8.8/events>").is_none());
+        assert!(parse_callback("<http://169.254.169.254/latest/meta-data/>").is_none());
+        assert!(parse_callback("<http://192.168.1.50:8080/events>").is_some());
     }
 
     #[test]
