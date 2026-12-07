@@ -110,9 +110,9 @@ pub(super) fn run_app<B: ratatui::backend::Backend<Error: 'static>>(
         // Handle events
         let event = next_app_event(headless_dev_api, media_controls.as_ref())?;
         if let Some(event) = event {
-            app.ui.needs_redraw = true;
             match event {
                 AppEvent::Key(key) => {
+                    app.ui.needs_redraw = true;
                     if let Some(cmd) = handle_key_event(app, key) {
                         if let Err(e) = handle_player_command(player, app, cmd) {
                             log::error!("[TUI] Player command error: {e}");
@@ -124,6 +124,7 @@ pub(super) fn run_app<B: ratatui::backend::Backend<Error: 'static>>(
                     }
                 }
                 AppEvent::MediaControl(event) => {
+                    app.ui.needs_redraw = true;
                     if let Some(cmd) = handle_media_control_event(app, event) {
                         if let Err(e) = handle_player_command(player, app, cmd) {
                             log::error!("[TUI] Media control command error: {e}");
