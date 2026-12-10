@@ -302,7 +302,7 @@ version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "76a5cf9d05ffa9c878c447b33b069605e890ebcd36d2761f86367873c2ecaa7f"
 dependencies = [
- "windows-sys 0.101.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -313,7 +313,7 @@ checksum = "2c2d00c1b2d84cef823d89d4da02ad8ff1e76c969e029da990b40f16dc834221"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.101.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -873,15 +873,17 @@ dependencies = [
  "autoeq-core",
  "autoeq-measurements",
  "log",
+ "math-autodiff",
  "math-dsp",
  "math-iir-fir",
- "math-optimisation 0.6.0",
+ "math-optimisation",
  "ndarray",
  "num-complex",
  "num_cpus",
  "rand 0.10.4",
  "rand_chacha 0.10.0",
  "rayon",
+ "rustfft",
  "schemars",
  "serde",
  "serde_json",
@@ -2691,7 +2693,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.101.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5952,11 +5954,28 @@ dependencies = [
 
 [[package]]
 name = "math-analog"
-version = "0.5.6"
-source = "git+https://github.com/pierreaubert/math-audio?rev=df9d84095835ace6af4b8a2b79bd65c6a5250cf6#df9d84095835ace6af4b8a2b79bd65c6a5250cf6"
+version = "0.5.7"
+source = "git+https://github.com/pierreaubert/math-audio?rev=7373753147899a886ab716bb7749e4ee11feef18#7373753147899a886ab716bb7749e4ee11feef18"
 dependencies = [
  "math-dsp",
  "math-iir-fir",
+ "rustfft",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "math-autodiff"
+version = "0.6.0"
+source = "git+https://github.com/pierreaubert/math-audio?rev=7373753147899a886ab716bb7749e4ee11feef18#7373753147899a886ab716bb7749e4ee11feef18"
+dependencies = [
+ "math-dsp",
+ "math-iir-fir",
+ "nalgebra",
+ "ndarray",
+ "num-complex",
+ "num-traits",
+ "rand 0.10.4",
+ "realfft",
  "rustfft",
  "thiserror 2.0.21",
 ]
@@ -5972,13 +5991,14 @@ dependencies = [
 
 [[package]]
 name = "math-dsp"
-version = "0.5.37"
-source = "git+https://github.com/pierreaubert/math-audio?rev=df9d84095835ace6af4b8a2b79bd65c6a5250cf6#df9d84095835ace6af4b8a2b79bd65c6a5250cf6"
+version = "0.5.38"
+source = "git+https://github.com/pierreaubert/math-audio?rev=7373753147899a886ab716bb7749e4ee11feef18#7373753147899a886ab716bb7749e4ee11feef18"
 dependencies = [
  "clap",
  "hound",
  "log",
  "math-iir-fir",
+ "nalgebra",
  "ndarray",
  "num-complex",
  "oxiblas-ndarray",
@@ -5989,13 +6009,12 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
- "sotf-nalgebra",
 ]
 
 [[package]]
 name = "math-iir-fir"
-version = "0.5.29"
-source = "git+https://github.com/pierreaubert/math-audio?rev=df9d84095835ace6af4b8a2b79bd65c6a5250cf6#df9d84095835ace6af4b8a2b79bd65c6a5250cf6"
+version = "0.5.30"
+source = "git+https://github.com/pierreaubert/math-audio?rev=7373753147899a886ab716bb7749e4ee11feef18#7373753147899a886ab716bb7749e4ee11feef18"
 dependencies = [
  "base64 0.23.1",
  "byteorder",
@@ -6011,46 +6030,27 @@ dependencies = [
 
 [[package]]
 name = "math-optimisation"
-version = "0.5.15"
-source = "git+https://github.com/pierreaubert/math-audio?rev=df9d84095835ace6af4b8a2b79bd65c6a5250cf6#df9d84095835ace6af4b8a2b79bd65c6a5250cf6"
+version = "0.6.2"
+source = "git+https://github.com/pierreaubert/math-audio?rev=7373753147899a886ab716bb7749e4ee11feef18#7373753147899a886ab716bb7749e4ee11feef18"
 dependencies = [
  "chacha20",
  "clap",
  "directories",
- "math-test-functions 0.5.4 (git+https://github.com/pierreaubert/math-audio?rev=df9d84095835ace6af4b8a2b79bd65c6a5250cf6)",
+ "math-test-functions",
+ "nalgebra",
  "ndarray",
  "oxiblas-ndarray",
  "rand 0.10.4",
  "rayon",
  "serde",
  "sha2 0.11.3",
- "sotf-nalgebra",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "math-optimisation"
-version = "0.6.0"
-source = "git+https://github.com/pierreaubert/math-audio?rev=39487574616e2a8f6a54d41056f101c81e06d7aa#39487574616e2a8f6a54d41056f101c81e06d7aa"
-dependencies = [
- "chacha20",
- "clap",
- "directories",
- "math-test-functions 0.5.4 (git+https://github.com/pierreaubert/math-audio?rev=39487574616e2a8f6a54d41056f101c81e06d7aa)",
- "ndarray",
- "oxiblas-ndarray",
- "rand 0.10.4",
- "rayon",
- "serde",
- "sha2 0.11.3",
- "sotf-nalgebra",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "math-rir"
-version = "0.5.14"
-source = "git+https://github.com/pierreaubert/math-audio?rev=df9d84095835ace6af4b8a2b79bd65c6a5250cf6#df9d84095835ace6af4b8a2b79bd65c6a5250cf6"
+version = "0.5.15"
+source = "git+https://github.com/pierreaubert/math-audio?rev=7373753147899a886ab716bb7749e4ee11feef18#7373753147899a886ab716bb7749e4ee11feef18"
 dependencies = [
  "math-iir-fir",
  "rayon",
@@ -6058,20 +6058,10 @@ dependencies = [
 
 [[package]]
 name = "math-test-functions"
-version = "0.5.4"
-source = "git+https://github.com/pierreaubert/math-audio?rev=39487574616e2a8f6a54d41056f101c81e06d7aa#39487574616e2a8f6a54d41056f101c81e06d7aa"
+version = "0.5.5"
+source = "git+https://github.com/pierreaubert/math-audio?rev=7373753147899a886ab716bb7749e4ee11feef18#7373753147899a886ab716bb7749e4ee11feef18"
 dependencies = [
  "clap",
- "ndarray",
-]
-
-[[package]]
-name = "math-test-functions"
-version = "0.5.4"
-source = "git+https://github.com/pierreaubert/math-audio?rev=df9d84095835ace6af4b8a2b79bd65c6a5250cf6#df9d84095835ace6af4b8a2b79bd65c6a5250cf6"
-dependencies = [
- "clap",
- "directories",
  "ndarray",
 ]
 
@@ -9238,7 +9228,7 @@ dependencies = [
  "log",
  "math-dsp",
  "math-iir-fir",
- "math-optimisation 0.6.0",
+ "math-optimisation",
  "math-rir",
  "nalgebra",
  "ndarray",
@@ -10256,7 +10246,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-android"
-version = "0.7.19"
+version = "0.7.20"
 dependencies = [
  "android-activity",
  "android_logger",
@@ -10397,7 +10387,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-dev-api"
-version = "0.7.19"
+version = "0.7.20"
 dependencies = [
  "hex",
  "serde",
@@ -10439,7 +10429,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-docs-gen"
-version = "0.7.19"
+version = "0.7.20"
 dependencies = [
  "sotf-host",
  "sotf-plugins",
@@ -10526,7 +10516,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-gpui"
-version = "0.7.19"
+version = "0.7.20"
 dependencies = [
  "anyhow",
  "autoeq-core",
@@ -10562,7 +10552,7 @@ dependencies = [
  "jni 0.22.4",
  "log",
  "math-iir-fir",
- "math-optimisation 0.5.15",
+ "math-optimisation",
  "mimalloc",
  "ndarray",
  "num-complex",
@@ -11310,21 +11300,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sotf-nalgebra"
-version = "0.35.0"
-source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
-dependencies = [
- "approx",
- "glam 0.34.3",
- "matrixmultiply",
- "num-complex",
- "num-rational",
- "num-traits",
- "simba",
- "typenum",
-]
-
-[[package]]
 name = "sotf-nnnoiseless"
 version = "0.1.1"
 source = "git+https://github.com/pierreaubert/sotf-3rdparties#05f47ae9a5cede49d35f85b311c63459c2722130"
@@ -11398,7 +11373,7 @@ dependencies = [
  "log",
  "math-dsp",
  "math-iir-fir",
- "math-optimisation 0.5.15",
+ "math-optimisation",
  "math-rir",
  "ndarray",
  "num-complex",
@@ -12083,7 +12058,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-report-host"
-version = "0.7.19"
+version = "0.7.20"
 dependencies = [
  "anyhow",
  "autoeq-report-native",
@@ -13214,7 +13189,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
@@ -13248,7 +13223,7 @@ dependencies = [
  "parking_lot 0.12.5",
  "rustix 1.1.6",
  "signal-hook 0.3.18",
- "windows-sys 0.101.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
