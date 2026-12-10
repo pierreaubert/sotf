@@ -3,20 +3,21 @@
 
 [profile.default]
 # Default settings
-
-# Two sotf-daemon integration tests load a plugin chain via the testkit,
-# which starts the audio engine. The engine's playback-thread shutdown hangs
-# under the fake test driver, so these tests never terminate when run through
-# the normal test runner. They are pre-existing failures unrelated to the
-# workspace crate migration and must be run individually (with a manual stop
-# or under a debugger) until engine/test shutdown is fixed.
 #
 # Tests tagged with #[sotf_test::slow], #[sotf_test::requires_hardware], or
 # #[sotf_test::requires_network] expand to #[ignore = "..."] and are also
 # skipped by default. Run them with:
 #   cargo nextest run --run-ignored all
 # or use one of the profiles below together with --run-ignored all.
-default-filter = 'not (test(testkit_load_plugin_artifact_accepts_rack_chain_without_ui_flattening) | test(testkit_patch_channel_command_preserves_daemon_owned_plugins_and_input_channels))'
+#
+# The two sotf-daemon testkit tests that used to be excluded here
+# (testkit_load_plugin_artifact_accepts_rack_chain_without_ui_flattening and
+# testkit_patch_channel_command_preserves_daemon_owned_plugins_and_input_channels)
+# now live in the sotf-systemwide workspace, not this one. Their engine
+# shutdown hang is fixed: engine stop/shutdown responses and thread joins are
+# bounded, and both tests pass under cargo test and nextest there (scheduled
+# serially by sotf-systemwide/.config/nextest.toml's live-audio group). No
+# exclusion is needed in this workspace.
 
 # The audio-engine integration binaries moved to the sotf-daw workspace.
 # This workspace has no engine_*, loopback, or e2e_audio test binaries; a
@@ -29,17 +30,13 @@ default-filter = 'not (test(testkit_load_plugin_artifact_accepts_rack_chain_with
 # only` to run only the ignored ones).
 [profile.slow]
 # Intended for: cargo nextest run --profile slow --run-ignored all
-default-filter = 'not (test(testkit_load_plugin_artifact_accepts_rack_chain_without_ui_flattening) | test(testkit_patch_channel_command_preserves_daemon_owned_plugins_and_input_channels))'
 
 [profile.network]
 # Intended for: cargo nextest run --profile network --run-ignored all
-default-filter = 'not (test(testkit_load_plugin_artifact_accepts_rack_chain_without_ui_flattening) | test(testkit_patch_channel_command_preserves_daemon_owned_plugins_and_input_channels))'
 
 [profile.hardware]
 # Intended for: cargo nextest run --profile hardware --run-ignored all
-default-filter = 'not (test(testkit_load_plugin_artifact_accepts_rack_chain_without_ui_flattening) | test(testkit_patch_channel_command_preserves_daemon_owned_plugins_and_input_channels))'
 
 [profile.thorough]
 # Intended for: cargo nextest run --profile thorough --run-ignored all
-# Runs the full test suite (excluding only the two known-hanging daemon tests).
-default-filter = 'not (test(testkit_load_plugin_artifact_accepts_rack_chain_without_ui_flattening) | test(testkit_patch_channel_command_preserves_daemon_owned_plugins_and_input_channels))'
+# Runs the full test suite.
