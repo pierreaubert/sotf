@@ -3275,7 +3275,7 @@ fn render_group_delay_graph(
     let (primary_values, primary_label, primary_color) = if let Some(ref bv) = before_values {
         (bv.as_slice(), "Before", BLUE)
     } else if let Some(ref av) = after_values {
-        (av.as_slice(), "After", ORANGE)
+        (av.as_slice(), "After (computed)", ORANGE)
     } else {
         // Should not happen due to .when() guard, but handle gracefully
         return div().into_any_element();
@@ -3298,7 +3298,8 @@ fn render_group_delay_graph(
     if before_values.is_some()
         && let Some(ref av) = after_values
     {
-        chart_builder = chart_builder.add_series(av, Some("After"), ORANGE, 1.5, 0.9);
+        chart_builder =
+            chart_builder.add_series(av, Some("After (computed)"), ORANGE, 1.5, 0.9);
     }
 
     let chart_element: Option<gpui::AnyElement> = chart_builder
@@ -3309,7 +3310,7 @@ fn render_group_delay_graph(
     VStack::new()
         .spacing(StackSpacing::Xs)
         .child(
-            Text::new(text.group_delay)
+            Text::new(format!("{} (computed from response)", text.group_delay))
                 .weight(TextWeight::Semibold)
                 .size(TextSize::Xs)
                 .color(theme.text_primary),
