@@ -82,7 +82,7 @@ tokio-rustls = { workspace = true }
 rand = { workspace = true }
 criterion = { workspace = true }
 assert_cmd = "2.0"
-predicates = { version = "3.1", package = "sotf-predicates", git = "https://github.com/pierreaubert/sotf-3rdparties" }
+predicates = { version = "3.1", package = "sotf-predicates", git = "https://github.com/pierreaubert/sotf-3rdparties", rev = "05f47ae9a5cede49d35f85b311c63459c2722130" }
 sotf-engine = { workspace = true }
 sotf-test = { workspace = true }
 sotf-testkit = { workspace = true }
