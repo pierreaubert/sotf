@@ -114,7 +114,7 @@ realfft = "3.5"
 math-iir-fir = { version = "0.5", git = "https://github.com/pierreaubert/math-audio", rev = "7373753147899a886ab716bb7749e4ee11feef18" }
 math-optimisation = { version = "0.6", git = "https://github.com/pierreaubert/math-audio", rev = "7373753147899a886ab716bb7749e4ee11feef18" }
 math-dsp = { version = "0.5", git = "https://github.com/pierreaubert/math-audio", rev = "7373753147899a886ab716bb7749e4ee11feef18" }
-math-rir = { version = "0.5", git = "https://github.com/pierreaubert/math-audio", rev = "7373753147899a886ab716bb7749e4ee11feef18" }
+math-rir = { version = "0.5.12", git = "https://github.com/pierreaubert/math-audio", rev = "7373753147899a886ab716bb7749e4ee11feef18" }
 autoeq-core = { path = "../autoeq/crates/autoeq-core" }
 autoeq-optim = { path = "../autoeq/crates/autoeq-optim" }
 autoeq-workflow = { path = "../autoeq/crates/autoeq-workflow" }
@@ -163,7 +163,7 @@ driver-hal = { path = "../sotf-daw/crates/driver-hal" }  # macOS only
 # audio
 cpal = "0.18.2"
 hound = "3.5"
-id3 = "1"
+id3 = "1.16.3"
 lofty = "0.25.5"
 rubato = { version = "5.0.0",  package = "sotf-rubato",  git = "https://github.com/pierreaubert/sotf-3rdparties", rev = "e2bd32ed1594103ad31a77b79ae078ff0cf8f395" }
 symphonia = { version = "0.6", default-features = false }
