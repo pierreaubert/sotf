@@ -51,7 +51,8 @@ impl SotfRemoteServerStore {
                 .map_err(|err| SotfApiClientError::InvalidConfig(err.to_string()))?;
         }
         let json = serde_json::to_string_pretty(self).map_err(SotfApiClientError::Json)?;
-        std::fs::write(path, json).map_err(|err| SotfApiClientError::InvalidConfig(err.to_string()))
+        crate::atomic_write::write_atomically(path, json.as_bytes())
+            .map_err(|err| SotfApiClientError::InvalidConfig(err.to_string()))
     }
 
     pub fn upsert(&mut self, server: SotfRemoteServer) {

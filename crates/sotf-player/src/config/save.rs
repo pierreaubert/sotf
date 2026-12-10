@@ -17,7 +17,7 @@ pub fn save_microphone_presets(
     if let Some(path) = get_microphone_presets_path() {
         crate::security::validate_write_path(&path)?;
         let json = serde_json::to_string_pretty(config)?;
-        std::fs::write(path, json)?;
+        crate::atomic_write::write_atomically(&path, json.as_bytes())?;
         Ok(())
     } else {
         Err("Could not determine config directory".into())
@@ -35,7 +35,7 @@ pub fn save_plugin_sandbox_grants(
     if let Some(path) = get_plugin_sandbox_grants_path() {
         crate::security::validate_write_path(&path)?;
         let json = serde_json::to_string_pretty(grants)?;
-        std::fs::write(path, json)?;
+        crate::atomic_write::write_atomically(&path, json.as_bytes())?;
         Ok(())
     } else {
         Err("Could not determine config directory".into())
@@ -52,7 +52,7 @@ pub fn save_server_config(
     if let Some(path) = get_server_config_path() {
         crate::security::validate_write_path(&path)?;
         let json = serde_json::to_string_pretty(config)?;
-        std::fs::write(path, json)?;
+        crate::atomic_write::write_atomically(&path, json.as_bytes())?;
         Ok(())
     } else {
         Err("Could not determine config directory".into())
@@ -69,7 +69,7 @@ pub fn save_metadata_services_config(
     if let Some(path) = get_metadata_services_config_path() {
         crate::security::validate_write_path(&path)?;
         let json = serde_json::to_string_pretty(config)?;
-        std::fs::write(path, json)?;
+        crate::atomic_write::write_atomically(&path, json.as_bytes())?;
         Ok(())
     } else {
         Err("Could not determine config directory".into())
@@ -124,7 +124,7 @@ pub fn save_app_config(config: &AppConfig) -> Result<(), Box<dyn std::error::Err
         crate::security::validate_write_path(&path)?;
 
         let json = serde_json::to_string_pretty(config)?;
-        std::fs::write(path, json)?;
+        crate::atomic_write::write_atomically(&path, json.as_bytes())?;
         Ok(())
     } else {
         Err("Could not determine config directory".into())

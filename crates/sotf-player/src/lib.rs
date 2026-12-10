@@ -3,6 +3,7 @@
     reason = "Separate checks preserve the existing fallback and validation flow"
 )]
 pub mod album_art_generation;
+pub(crate) mod atomic_write;
 pub mod audio_device;
 pub mod autoeq;
 pub mod bliss;

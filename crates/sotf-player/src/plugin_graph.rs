@@ -2202,7 +2202,7 @@ impl PluginGraph {
                 version: 3,
                 graph: self,
             })?;
-            std::fs::write(&full_path, json)?;
+            crate::atomic_write::write_atomically(&full_path, json.as_bytes())?;
             return Ok(());
         }
 
@@ -2217,7 +2217,7 @@ impl PluginGraph {
         };
 
         let json = serde_json::to_string_pretty(&preset)?;
-        std::fs::write(&full_path, json)?;
+        crate::atomic_write::write_atomically(&full_path, json.as_bytes())?;
 
         log::info!("Saved plugin graph to {}", full_path.display());
         Ok(())

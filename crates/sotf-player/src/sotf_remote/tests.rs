@@ -155,6 +155,41 @@ fn token_store_file_is_owner_only_on_unix() {
     assert_eq!(mode, 0o600);
 }
 
+#[cfg(unix)]
+#[test]
+fn failed_token_store_save_leaves_previous_file_intact() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("remote_server_tokens.json");
+    let mut store = SotfRemoteTokenStore::default();
+    store.set("remote-key", "original-token");
+    store.save_to_path(&path).unwrap();
+    let original = std::fs::read(&path).unwrap();
+
+    // A read-only directory prevents creating the replacement temp file.
+    // The previous file must survive the failed save byte-for-byte.
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o500)).unwrap();
+    let mut replacement = SotfRemoteTokenStore::default();
+    replacement.set("remote-key", "replacement-token");
+    let result = replacement.save_to_path(&path);
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+
+    assert!(result.is_err(), "save into a read-only directory must fail");
+    assert_eq!(std::fs::read(&path).unwrap(), original);
+    let loaded = SotfRemoteTokenStore::load_from_path(&path).unwrap();
+    assert_eq!(loaded.get("remote-key"), Some("original-token"));
+    let leftovers: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name())
+        .collect();
+    assert_eq!(
+        leftovers,
+        [std::ffi::OsString::from("remote_server_tokens.json")]
+    );
+}
+
 #[test]
 fn token_store_deserializes_missing_version_as_current() {
     let store: SotfRemoteTokenStore =
