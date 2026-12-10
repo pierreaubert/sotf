@@ -47,6 +47,7 @@ fn fixture() -> (Golden, RawCaptureManifest, Vec<f32>, Vec<f32>) {
         position_uncertainty_mm: 0.1,
         sound_speed_m_s: golden.sound_speed_m_s,
         sound_speed_uncertainty_m_s: 0.1,
+        emitter_delay_calibration_ms: None,
     });
     let session = plan.validate().unwrap();
     let stimulus = prepare_capture_stimulus(&session).unwrap();
