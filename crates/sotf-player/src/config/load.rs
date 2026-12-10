@@ -1,6 +1,5 @@
-const LATEST_VERSION: u32 = 1;
 use super::app_config::AppConfig;
-use super::app_config::migrate_app_config;
+use super::app_config::validate_app_config_version;
 use super::get::get_metadata_services_config_path;
 use super::get::get_microphone_presets_path;
 use super::get::get_plugin_sandbox_grants_path;
@@ -8,7 +7,6 @@ use super::get::get_remote_server_tokens_path;
 use super::get::get_remote_servers_path;
 use super::get::get_server_config_path;
 use super::get::get_tui_state_path;
-use super::save::save_app_config;
 
 /// Load microphone presets from disk
 ///
@@ -126,10 +124,14 @@ pub fn load_remote_server_token(key: &str) -> Result<Option<String>, Box<dyn std
     }
 }
 
-/// Load TUI app configuration from disk, applying migrations if needed
+/// Load TUI app configuration from disk.
+///
+/// Files predating the `version` field deserialize as the current version
+/// (see `validate_app_config_version`); any other explicit version errors.
 ///
 /// # Errors
-/// Returns an error if the configuration directory is unavailable or the saved configuration cannot be read or decoded.
+/// Returns an error if the configuration directory is unavailable, the saved
+/// configuration cannot be read or decoded, or its version is unsupported.
 pub fn load_app_config() -> Result<AppConfig, Box<dyn std::error::Error>> {
     if let Some(path) = get_tui_state_path() {
         if path.exists() {
@@ -137,26 +139,8 @@ pub fn load_app_config() -> Result<AppConfig, Box<dyn std::error::Error>> {
             crate::security::validate_config_read_path(&path)?;
 
             let json = std::fs::read_to_string(&path)?;
-            let mut config: AppConfig = serde_json::from_str(&json)?;
-
-            // Check if migration is needed
-            let original_version = config.version;
-
-            if config.version < LATEST_VERSION {
-                log::info!(
-                    "Migrating AppConfig from version {original_version} to {LATEST_VERSION}"
-                );
-
-                // Apply migrations
-                config = migrate_app_config(config)?;
-
-                // Save upgraded config back to disk
-                save_app_config(&config)?;
-
-                log::info!(
-                    "Successfully migrated AppConfig from version {original_version} to {LATEST_VERSION}"
-                );
-            }
+            let config: AppConfig = serde_json::from_str(&json)?;
+            validate_app_config_version(&config)?;
 
             Ok(config)
         } else {

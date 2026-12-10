@@ -33,8 +33,12 @@ pub(crate) fn test_config_dir() -> PathBuf {
     CONFIG_DIR_OVERRIDE.get().cloned().unwrap_or(dir)
 }
 
+/// Current `AppConfig` schema version. Bump only together with a real
+/// migration in `validate_app_config_version` (see `app_config.rs`).
+pub(super) const APP_CONFIG_VERSION: u32 = 1;
+
 pub(super) fn default_app_config_version() -> u32 {
-    1
+    APP_CONFIG_VERSION
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]

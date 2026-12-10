@@ -9,8 +9,10 @@ use super::get::get_plugin_sandbox_grants_path;
 use super::get::get_recordings_dir;
 use super::get::get_remote_server_tokens_path;
 use super::get::get_remote_servers_path;
+use super::get::get_tui_state_path;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use super::install::install_authorized_runtime_plugin_sandbox;
+use super::load::load_app_config;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use super::load::load_plugin_sandbox_grants;
 use super::load::load_remote_server_token;
@@ -484,12 +486,98 @@ fn app_config_rejects_version_below_minimum() {
         version: 0,
         ..Default::default()
     };
-    let result = super::app_config::migrate_app_config(config);
+    let result = super::app_config::validate_app_config_version(&config);
     assert!(result.is_err());
     assert!(
         result
             .unwrap_err()
             .to_string()
-            .contains("Unsupported AppConfig version")
+            .contains("Unsupported AppConfig version 0")
     );
+}
+
+#[test]
+fn app_config_rejects_future_version() {
+    let config = AppConfig {
+        version: 2,
+        ..Default::default()
+    };
+    let result = super::app_config::validate_app_config_version(&config);
+    assert!(result.is_err());
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("Unsupported AppConfig version 2")
+    );
+}
+
+fn app_config_file_test_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
+}
+
+/// Historical v0 shape (pre-df5748e45): no `version` field, same five fields.
+/// It must load as version 1 with every field preserved.
+#[test]
+fn app_config_version_less_v0_fixture_preserves_fields() {
+    let json = r#"{
+        "output_device": "Built-in Output",
+        "queue": [["Artist", "Album"]],
+        "queue_index": 0,
+        "track_index": 3,
+        "plugin_preset": "preset"
+    }"#;
+
+    let config: AppConfig = serde_json::from_str(json).unwrap();
+    assert_eq!(config.version, 1);
+    assert_eq!(config.output_device.as_deref(), Some("Built-in Output"));
+    assert_eq!(
+        config.queue,
+        vec![("Artist".to_string(), "Album".to_string())]
+    );
+    assert_eq!(config.queue_index, Some(0));
+    assert_eq!(config.track_index, 3);
+    assert_eq!(config.plugin_preset.as_deref(), Some("preset"));
+}
+
+#[test]
+fn load_app_config_rejects_future_version_on_disk() {
+    let _guard = app_config_file_test_lock();
+    let _config_dir = test_config_dir();
+    let path = get_tui_state_path().unwrap();
+    std::fs::write(&path, r#"{"version": 2, "queue": [], "track_index": 0}"#).unwrap();
+
+    let result = load_app_config();
+    let _ = std::fs::remove_file(&path);
+    let err = result.unwrap_err().to_string();
+    assert!(
+        err.contains("Unsupported AppConfig version 2"),
+        "future version must error explicitly, got: {err}"
+    );
+}
+
+#[test]
+fn load_app_config_loads_version_less_v0_on_disk() {
+    let _guard = app_config_file_test_lock();
+    let _config_dir = test_config_dir();
+    let path = get_tui_state_path().unwrap();
+    std::fs::write(
+        &path,
+        r#"{
+            "output_device": "Built-in Output",
+            "queue": [["Artist", "Album"]],
+            "queue_index": 0,
+            "track_index": 3,
+            "plugin_preset": "preset"
+        }"#,
+    )
+    .unwrap();
+
+    let result = load_app_config();
+    let _ = std::fs::remove_file(&path);
+    let config = result.unwrap();
+    assert_eq!(config.version, 1);
+    assert_eq!(config.output_device.as_deref(), Some("Built-in Output"));
+    assert_eq!(config.track_index, 3);
 }

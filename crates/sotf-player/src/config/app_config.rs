@@ -1,3 +1,4 @@
+use super::misc::APP_CONFIG_VERSION;
 use super::misc::default_app_config_version;
 use serde::{Deserialize, Serialize};
 
@@ -38,20 +39,23 @@ impl Default for AppConfig {
     }
 }
 
-/// Apply all necessary migrations to bring `AppConfig` to the latest version
-pub(super) fn migrate_app_config(
-    config: AppConfig,
-) -> Result<AppConfig, Box<dyn std::error::Error>> {
-    const LATEST_VERSION: u32 = 1;
-
-    // Reject corrupt configs with version below minimum
-    if config.version < LATEST_VERSION {
+/// Reject any config whose explicit `version` is not the current version.
+///
+/// History: before df5748e45 there was no `version` field; that commit added
+/// `version: 1` with a serde default of 1, so genuine v0 files (version-less,
+/// same five fields) already deserialize as v1 above. No shipped writer has
+/// ever written an explicit `version: 0` or a version above
+/// `APP_CONFIG_VERSION`, so both are unsupported here rather than silently
+/// accepted or defaulted. Delete the config file to recreate it.
+pub(super) fn validate_app_config_version(
+    config: &AppConfig,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if config.version != APP_CONFIG_VERSION {
         return Err(format!(
-            "Unsupported AppConfig version {} (minimum: {})",
-            config.version, LATEST_VERSION
+            "Unsupported AppConfig version {} (supported: {})",
+            config.version, APP_CONFIG_VERSION
         )
         .into());
     }
-
-    Ok(config)
+    Ok(())
 }
