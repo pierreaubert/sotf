@@ -4,6 +4,18 @@ use crate::config;
 use rusqlite::{Connection, Result as SqlResult, params};
 use std::path::{Path, PathBuf};
 
+/// Build an explicit error for an unusable stored schema version.
+///
+/// `SQLITE_CONSTRAINT` is used as the primary code because the stored
+/// version violates the supported-version constraint; the message carries
+/// the specific reason (future, negative, or missing migration).
+fn schema_version_error(message: String) -> rusqlite::Error {
+    rusqlite::Error::SqliteFailure(
+        rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CONSTRAINT),
+        Some(message),
+    )
+}
+
 /// Database manager for persistent music library storage
 #[derive(Debug)]
 pub struct MusicDatabase {
@@ -94,7 +106,23 @@ impl MusicDatabase {
 
     /// Initialize database schema and apply migrations
     pub(super) fn initialize_schema(&self) -> SqlResult<()> {
-        // Create schema_version table if it doesn't exist
+        let current_version = self.get_schema_version()?;
+        log::info!("Current database schema version: {current_version}");
+
+        if current_version < 0 {
+            return Err(schema_version_error(format!(
+                "Database schema version {current_version} is invalid (negative)"
+            )));
+        }
+        if current_version > LATEST_VERSION {
+            return Err(schema_version_error(format!(
+                "Database schema version {current_version} is newer than the latest \
+                 supported version {LATEST_VERSION}; refusing to open a database \
+                 written by a newer build"
+            )));
+        }
+
+        // Create schema_version table if it doesn't exist (fresh database).
         self.conn.execute(
             "CREATE TABLE IF NOT EXISTS schema_version (
                 version INTEGER PRIMARY KEY,
@@ -104,23 +132,54 @@ impl MusicDatabase {
             [],
         )?;
 
-        // Get current schema version
-        let current_version = self.get_schema_version()?;
-        log::info!("Current database schema version: {current_version}");
-
-        // Define all migrations
         let migrations = super::schema::get_migrations(self);
 
-        // Apply migrations sequentially from current version to latest
+        // Fail before applying anything if a needed migration is missing,
+        // instead of logging the hole and advancing past it.
         for version in (current_version + 1)..=LATEST_VERSION {
-            log::info!("Applying migration to version {version}...");
-            if let Some(migration) = migrations.get(&version) {
-                (migration.apply)(self)?;
-                self.update_schema_version(version, migration.description)?;
-                log::info!("Successfully applied migration to version {version}");
-            } else {
-                log::error!("Migration for version {version} not found");
+            if !migrations.contains_key(&version) {
+                return Err(schema_version_error(format!(
+                    "Missing database migration for schema version {version} \
+                     (current version {current_version}, latest supported {LATEST_VERSION})"
+                )));
             }
+        }
+
+        // Apply each migration and its version row in ONE transaction, so a
+        // crash or error mid-migration leaves the database at the previous
+        // version with no partial DDL, and a re-run starts clean.
+        for version in (current_version + 1)..=LATEST_VERSION {
+            let migration = migrations.get(&version).ok_or_else(|| {
+                schema_version_error(format!(
+                    "Missing database migration for schema version {version}"
+                ))
+            })?;
+            log::info!("Applying migration to version {version}...");
+            self.conn.execute("BEGIN IMMEDIATE", [])?;
+            let apply_result = (|| -> SqlResult<()> {
+                (migration.apply)(self)?;
+                self.update_schema_version(version, migration.description)
+            })();
+            match apply_result {
+                Ok(()) => {
+                    if let Err(commit_error) = self.conn.execute("COMMIT", []) {
+                        log::error!(
+                            "Failed to commit migration to version {version}: {commit_error}; rolling back"
+                        );
+                        let _ = self.conn.execute("ROLLBACK", []);
+                        return Err(commit_error);
+                    }
+                }
+                Err(error) => {
+                    if let Err(rollback_error) = self.conn.execute("ROLLBACK", []) {
+                        log::error!(
+                            "Failed to roll back migration to version {version}: {rollback_error}"
+                        );
+                    }
+                    return Err(error);
+                }
+            }
+            log::info!("Successfully applied migration to version {version}");
         }
 
         if current_version < LATEST_VERSION {
@@ -132,19 +191,34 @@ impl MusicDatabase {
         Ok(())
     }
 
-    /// Get the current schema version
+    /// Get the current schema version.
+    ///
+    /// Returns `0` only for a genuinely fresh database (no `schema_version`
+    /// table, or an empty one). Any SQLite failure while probing the file —
+    /// corrupt, truncated, or not a database at all — is returned as an
+    /// error instead of being masked as version `0`, which would re-run
+    /// every migration against a damaged file.
     pub(super) fn get_schema_version(&self) -> SqlResult<i64> {
-        let result = self
-            .conn
-            .query_row("SELECT MAX(version) FROM schema_version", [], |row| {
-                row.get::<_, Option<i64>>(0)
-            });
-
-        match result {
-            Ok(Some(version)) => Ok(version),
-            Ok(None) | Err(rusqlite::Error::SqliteFailure(_, _)) => Ok(0), // Fresh database, no version yet
-            // Table doesn't exist yet
-            Err(e) => Err(e),
+        let table_exists: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM sqlite_master \
+             WHERE type = 'table' AND name = 'schema_version'",
+            [],
+            |row| row.get(0),
+        )?;
+        if table_exists == 0 {
+            return Ok(0);
+        }
+        let version: Option<i64> =
+            self.conn
+                .query_row("SELECT MAX(version) FROM schema_version", [], |row| {
+                    row.get(0)
+                })?;
+        match version {
+            Some(version) if version >= 0 => Ok(version),
+            Some(version) => Err(schema_version_error(format!(
+                "Database schema version {version} is invalid (negative)"
+            ))),
+            None => Ok(0),
         }
     }
 

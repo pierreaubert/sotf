@@ -383,6 +383,265 @@ fn federation_merge_attaches_remote_source_to_matching_local_track_and_unmerges_
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// Build a database file whose schema is exactly at `upto`, using the real
+/// migration definitions, and seed it with one album and one track that must
+/// survive a later upgrade.
+fn build_fixture_at_version(dir: &Path, name: &str, upto: i64) -> PathBuf {
+    let path = dir.join(name);
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    conn.execute(
+        "CREATE TABLE schema_version (
+            version INTEGER PRIMARY KEY,
+            applied_at INTEGER NOT NULL,
+            description TEXT NOT NULL
+        )",
+        [],
+    )
+    .unwrap();
+    let db = MusicDatabase { conn };
+    let migrations = super::schema::get_migrations(&db);
+    for version in 1..=upto {
+        let migration = migrations.get(&version).unwrap();
+        (migration.apply)(&db).unwrap();
+        db.update_schema_version(version, migration.description)
+            .unwrap();
+    }
+    db.conn
+        .execute(
+            "INSERT INTO albums (artist, title, year, created_at, updated_at)
+             VALUES ('Fixture Artist', 'Fixture Album', 2001, 100, 100)",
+            [],
+        )
+        .unwrap();
+    db.conn
+        .execute(
+            "INSERT INTO tracks (album_id, path, title, file_mtime, scanned_at, created_at, updated_at)
+             VALUES (1, '/music/fixture/track1.flac', 'Fixture Track', 100, 100, 100, 100)",
+            [],
+        )
+        .unwrap();
+    path
+}
+
+fn assert_upgraded_to_latest(db: &MusicDatabase) {
+    let history = db.get_migration_history().unwrap();
+    assert_eq!(
+        history.last().map(|(version, _, _)| *version),
+        Some(24),
+        "schema should be at latest version 24, history: {history:?}"
+    );
+    let loaded = db.load_library().unwrap();
+    assert_eq!(loaded.len(), 1, "seeded album must survive upgrade");
+    assert_eq!(loaded[0].title, "Fixture Album");
+    assert_eq!(loaded[0].tracks.len(), 1);
+    assert_eq!(
+        loaded[0].tracks[0].path,
+        PathBuf::from("/music/fixture/track1.flac")
+    );
+    // Columns and objects added by later migrations must exist after upgrade.
+    db.conn
+        .prepare("SELECT uuid, is_favorite, edition FROM albums LIMIT 0")
+        .unwrap();
+    db.conn
+        .prepare("SELECT replay_gain_error, waveform_error, bliss_error FROM tracks LIMIT 0")
+        .unwrap();
+    db.conn
+        .prepare("SELECT is_available FROM library_sources LIMIT 0")
+        .unwrap();
+    db.conn
+        .prepare("SELECT channel_label FROM library_fts LIMIT 0")
+        .unwrap();
+}
+
+#[test]
+fn migration_upgrade_from_v1_preserves_data() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = build_fixture_at_version(dir.path(), "v1.db", 1);
+    let db = MusicDatabase::open_for_testing(&path).unwrap();
+    assert_upgraded_to_latest(&db);
+    // Reopening an up-to-date database must be a no-op.
+    drop(db);
+    let reopened = MusicDatabase::open_for_testing(&path).unwrap();
+    assert_upgraded_to_latest(&reopened);
+}
+
+#[test]
+fn migration_upgrade_from_v12_preserves_data() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = build_fixture_at_version(dir.path(), "v12.db", 12);
+    let db = MusicDatabase::open_for_testing(&path).unwrap();
+    assert_upgraded_to_latest(&db);
+}
+
+#[test]
+fn migration_upgrade_from_v23_preserves_data() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = build_fixture_at_version(dir.path(), "v23.db", 23);
+    let db = MusicDatabase::open_for_testing(&path).unwrap();
+    assert_upgraded_to_latest(&db);
+}
+
+#[test]
+fn migration_future_version_is_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("future.db");
+    {
+        let db = MusicDatabase::open_for_testing(&path).unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO schema_version (version, applied_at, description)
+                 VALUES (25, 100, 'from the future')",
+                [],
+            )
+            .unwrap();
+    };
+    let result = MusicDatabase::open_for_testing(&path);
+    assert!(
+        result.is_err(),
+        "a database newer than this build supports must be rejected, not silently accepted"
+    );
+    // The stored version must be untouched by the rejected open.
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    let max_version: i64 = conn
+        .query_row("SELECT MAX(version) FROM schema_version", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(max_version, 25);
+}
+
+#[test]
+fn migration_garbage_file_is_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("garbage.db");
+    std::fs::write(
+        &path,
+        b"this is not a sqlite database file at all, just junk bytes........",
+    )
+    .unwrap();
+    assert!(
+        MusicDatabase::open_for_testing(&path).is_err(),
+        "a corrupt/non-database file must error instead of being treated as fresh"
+    );
+}
+
+#[test]
+fn migration_truncated_file_is_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = build_fixture_at_version(dir.path(), "truncated.db", 24);
+    let bytes = std::fs::read(&path).unwrap();
+    assert!(
+        bytes.len() > 200,
+        "fixture should be larger than the cut point"
+    );
+    std::fs::write(&path, &bytes[..200]).unwrap();
+    let _ = std::fs::remove_file(dir.path().join("truncated.db-wal"));
+    let _ = std::fs::remove_file(dir.path().join("truncated.db-shm"));
+    assert!(
+        MusicDatabase::open_for_testing(&path).is_err(),
+        "a truncated database must error instead of being treated as fresh"
+    );
+}
+
+#[test]
+fn migration_reapplying_problem_migrations_is_idempotent() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("idempotent.db");
+    let mut db = MusicDatabase::open_for_testing(&path).unwrap();
+    db.save_albums(&[crate::library::Album {
+        title: "Idempotent Album".to_string(),
+        tracks: vec![crate::library::Track {
+            path: PathBuf::from("/music/idempotent/track1.flac"),
+            title: Some("Idempotent Track".to_string()),
+            ..Default::default()
+        }],
+        ..Default::default()
+    }])
+    .unwrap();
+    db.sync_fts_index().unwrap();
+    let fts_count = |db: &MusicDatabase| -> i64 {
+        db.conn
+            .query_row("SELECT COUNT(*) FROM library_fts", [], |row| row.get(0))
+            .unwrap()
+    };
+    let before = fts_count(&db);
+    assert_eq!(before, 1);
+
+    let migrations = super::schema::get_migrations(&db);
+    // v3 re-populates the FTS index; it must not duplicate rows on a re-run
+    // (a crash after the DDL but before the version row used to re-run it).
+    (migrations.get(&3).unwrap().apply)(&db).unwrap();
+    assert_eq!(
+        fts_count(&db),
+        before,
+        "v3 re-apply must not duplicate FTS rows"
+    );
+    // v17, v19, and v20 add columns unconditionally; re-applying must not fail.
+    for version in [17, 19, 20] {
+        (migrations.get(&version).unwrap().apply)(&db)
+            .unwrap_or_else(|e| panic!("migration {version} must be idempotent: {e}"));
+    }
+}
+
+#[test]
+fn migration_failure_rolls_back_and_keeps_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = build_fixture_at_version(dir.path(), "rollback.db", 22);
+    // Break migration 23 midway: it drops and recreates library_fts and its
+    // triggers before creating a trigger on tracks, which no longer exists.
+    // (Dropping tracks also drops its three triggers immediately; only
+    // albums_au remains before the migration runs.)
+    let triggers_before: i64 = {
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute("DROP TABLE tracks", []).unwrap();
+        conn.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('tracks_ai', 'tracks_ad', 'tracks_au', 'albums_au')",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        triggers_before, 1,
+        "only albums_au should remain after dropping tracks"
+    );
+    let result = MusicDatabase::open_for_testing(&path);
+    assert!(
+        result.is_err(),
+        "migration 23 must fail without a tracks table"
+    );
+
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    let max_version: i64 = conn
+        .query_row("SELECT MAX(version) FROM schema_version", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(
+        max_version, 22,
+        "failed migration must not record version 23"
+    );
+    let fts_tables: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'library_fts'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(fts_tables, 1, "rollback must restore the dropped FTS table");
+    let fts_triggers: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('tracks_ai', 'tracks_ad', 'tracks_au', 'albums_au')",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        fts_triggers, triggers_before,
+        "rollback must restore the FTS triggers migration 23 dropped before failing"
+    );
+}
+
 fn count_backups(dir: &Path) -> usize {
     std::fs::read_dir(dir)
         .unwrap()

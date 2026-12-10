@@ -10,6 +10,20 @@ pub struct Migration {
 }
 
 /// Define all database migrations
+///
+/// Idempotency audit (every migration must tolerate a re-run after a crash
+/// between its DDL and the version-row insert; the caller now wraps each
+/// migration plus its version row in one transaction, and re-runs must
+/// still succeed):
+/// - v1, v6, v8, v11, v18: `IF NOT EXISTS` DDL / `INSERT OR IGNORE` — already idempotent.
+/// - v2, v4, v5, v7, v9, v10, v13, v14, v16, v21, v22: guarded `ALTER TABLE`
+///   (column-existence check first) — already idempotent.
+/// - v3: fixed — the FTS repopulation now clears `library_fts` first instead
+///   of appending duplicate rows on a re-run.
+/// - v12, v15, v23, v24: `DROP ... IF EXISTS` immediately before each
+///   `CREATE TRIGGER`/`CREATE VIRTUAL TABLE` — already idempotent.
+/// - v17, v19 (uuid columns), v20: fixed — `ALTER TABLE ADD COLUMN` is now
+///   guarded by a column-existence check like the other migrations.
 #[expect(
     clippy::too_many_lines,
     reason = "Ordered migration definitions remain together as the database history"
@@ -201,7 +215,10 @@ pub fn get_migrations(_db: &MusicDatabase) -> HashMap<i64, Migration> {
                         [],
                     )?;
 
-                    // Populate FTS table with existing data
+                    // Populate FTS table with existing data. Clear first so a
+                    // re-run (crash before the version row was recorded) does
+                    // not append duplicate rows.
+                    db.conn.execute("DELETE FROM library_fts", [])?;
                     db.conn.execute(
                         "INSERT INTO library_fts(artist, album_title, track_title, album_id)
                          SELECT
@@ -1057,12 +1074,25 @@ pub fn get_migrations(_db: &MusicDatabase) -> HashMap<i64, Migration> {
         Migration {
             description: "Add error columns for replay_gain, waveform, and bliss scanners",
             apply: |db| {
-                db.conn
-                    .execute("ALTER TABLE tracks ADD COLUMN replay_gain_error TEXT", [])?;
-                db.conn
-                    .execute("ALTER TABLE tracks ADD COLUMN waveform_error TEXT", [])?;
-                db.conn
-                    .execute("ALTER TABLE tracks ADD COLUMN bliss_error TEXT", [])?;
+                // Guard each column so a re-run after a partial application
+                // does not fail with "duplicate column name".
+                for (column, sql_type) in [
+                    ("replay_gain_error", "TEXT"),
+                    ("waveform_error", "TEXT"),
+                    ("bliss_error", "TEXT"),
+                ] {
+                    let has_column = db
+                        .conn
+                        .prepare(&format!("SELECT {column} FROM tracks LIMIT 1"))
+                        .is_ok();
+                    if !has_column {
+                        db.conn.execute(
+                            &format!("ALTER TABLE tracks ADD COLUMN {column} {sql_type}"),
+                            [],
+                        )?;
+                        log::info!("Added {column} column to tracks table");
+                    }
+                }
                 log::info!("Added scanner error columns to tracks table");
                 Ok(())
             },
@@ -1162,15 +1192,28 @@ pub fn get_migrations(_db: &MusicDatabase) -> HashMap<i64, Migration> {
                         [],
                     )?;
 
-                    // Stable UUIDs for P2P readiness
-                    db.conn.execute(
-                        "ALTER TABLE albums ADD COLUMN uuid TEXT",
-                        [],
-                    )?;
-                    db.conn.execute(
-                        "ALTER TABLE tracks ADD COLUMN uuid TEXT",
-                        [],
-                    )?;
+                    // Stable UUIDs for P2P readiness (guarded so a re-run
+                    // after a partial application does not fail)
+                    let has_album_uuid = db
+                        .conn
+                        .prepare("SELECT uuid FROM albums LIMIT 1")
+                        .is_ok();
+                    if !has_album_uuid {
+                        db.conn.execute(
+                            "ALTER TABLE albums ADD COLUMN uuid TEXT",
+                            [],
+                        )?;
+                    }
+                    let has_track_uuid = db
+                        .conn
+                        .prepare("SELECT uuid FROM tracks LIMIT 1")
+                        .is_ok();
+                    if !has_track_uuid {
+                        db.conn.execute(
+                            "ALTER TABLE tracks ADD COLUMN uuid TEXT",
+                            [],
+                        )?;
+                    }
                     db.conn.execute(
                         "CREATE UNIQUE INDEX IF NOT EXISTS idx_albums_uuid ON albums(uuid) WHERE uuid IS NOT NULL",
                         [],
@@ -1222,10 +1265,18 @@ pub fn get_migrations(_db: &MusicDatabase) -> HashMap<i64, Migration> {
             Migration {
                 description: "Add is_available column to library_sources for tracking source reachability",
                 apply: |db| {
-                    db.conn.execute(
-                        "ALTER TABLE library_sources ADD COLUMN is_available INTEGER",
-                        [],
-                    )?;
+                    // Guarded so a re-run after a partial application does
+                    // not fail with "duplicate column name".
+                    let has_is_available = db
+                        .conn
+                        .prepare("SELECT is_available FROM library_sources LIMIT 1")
+                        .is_ok();
+                    if !has_is_available {
+                        db.conn.execute(
+                            "ALTER TABLE library_sources ADD COLUMN is_available INTEGER",
+                            [],
+                        )?;
+                    }
 
                     // Local source is always available
                     db.conn.execute(
