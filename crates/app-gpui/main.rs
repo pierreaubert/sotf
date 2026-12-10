@@ -22,7 +22,7 @@ use sotf_audio_player_gpui::app::{
     App, AppState, Screen,
     i18n::{Language, Translations},
 };
-use sotf_audio_player_gpui::config::Config;
+use sotf_audio_player_gpui::config::{Config, ConfigLoadStatus};
 use sotf_audio_player_gpui::keybindings::{KeymapPreset, get_keybindings_with_overrides};
 use sotf_audio_player_gpui::ui;
 use std::fs::OpenOptions;
@@ -296,7 +296,42 @@ fn main() {
                     reason = "Other platform and feature configurations require mutation"
                 )
             )]
-            let mut config = Config::load().ok();
+            // Surface corrupt-config recovery instead of silently falling
+            // back: a quarantined file has been backed up, a fresh start
+            // has not ignored anything, and other failures are errors.
+            let mut config = match Config::load_for_startup() {
+                Ok(report) => {
+                    match &report.status {
+                        ConfigLoadStatus::Fresh => {
+                            log::info!(
+                                "No saved configuration found; starting with defaults"
+                            );
+                        }
+                        ConfigLoadStatus::Loaded => {}
+                        ConfigLoadStatus::Migrated { from_version } => {
+                            log::info!(
+                                "Migrated legacy configuration schema version {from_version} to current version in memory"
+                            );
+                        }
+                        ConfigLoadStatus::Recovered {
+                            backup_path,
+                            error,
+                        } => {
+                            log::error!(
+                                "Saved configuration was corrupt ({error}); original backed up to {} and starting with defaults",
+                                backup_path.display()
+                            );
+                        }
+                    }
+                    Some(report.config)
+                }
+                Err(err) => {
+                    log::error!(
+                        "Failed to load configuration; starting with defaults in memory (saved file unchanged): {err}"
+                    );
+                    None
+                }
+            };
             #[cfg(feature = "dev-api")]
             if qa_mode
                 && !config_path_exists

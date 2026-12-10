@@ -1652,6 +1652,7 @@ impl App {
         // Update cache so future saves without geometry don't need disk I/O
         self.geometry.last_saved_geometry = Some(geometry.clone());
         let config = Config {
+            schema_version: crate::config::CURRENT_SCHEMA_VERSION,
             audio: self.audio_preferences(),
             directories: self.library_state.library.directories.clone(),
             last_loaded_plugin_preset: self.plugin_state.last_loaded_preset.clone(),

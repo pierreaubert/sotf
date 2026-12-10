@@ -343,6 +343,7 @@ fn test_config_serialization() {
 
     let schedule = ThemeSchedule::new(TimeOfDay::new(6, 30), TimeOfDay::new(21, 15));
     let config = Config {
+        schema_version: sotf_audio_player_gpui::config::CURRENT_SCHEMA_VERSION,
         audio: Default::default(),
         directories: Vec::new(),
         last_loaded_plugin_preset: Some("test_preset".to_string()),
@@ -379,6 +380,13 @@ fn test_config_serialization() {
         remote_library_identity: None,
     };
     let json = serde_json::to_string(&config).unwrap();
+    assert!(
+        json.contains(&format!(
+            "\"schema_version\":{}",
+            sotf_audio_player_gpui::config::CURRENT_SCHEMA_VERSION
+        )),
+        "serialized config must carry the schema version: {json}"
+    );
     assert!(json.contains("\"keymap_preset\""));
     assert!(json.contains("\"custom_keybindings\""));
     assert!(!json.contains("\"keymap\":"));
@@ -968,4 +976,258 @@ fn explicit_system_default_survives_refresh_and_config_restore() {
     preferences.output_device = None;
     app.restore_audio_preferences(&preferences).unwrap();
     assert_eq!(app.audio_preferences(), preferences);
+}
+
+// ---------------------------------------------------------------------------
+// H10: schema version, full numeric validation, corrupt-file quarantine.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn legacy_config_without_schema_version_migrates_in_memory() {
+    use sotf_audio_player_gpui::config::{CURRENT_SCHEMA_VERSION, ConfigLoadStatus};
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("state.json");
+    std::fs::write(&path, r#"{"directories":[]}"#).unwrap();
+
+    let loaded = Config::load_from_path(&path).unwrap();
+    assert_eq!(loaded.schema_version, CURRENT_SCHEMA_VERSION);
+
+    let report = Config::load_for_startup_from_path(&path).unwrap();
+    assert!(
+        matches!(
+            report.status,
+            ConfigLoadStatus::Migrated { from_version: 0 }
+        ),
+        "expected Migrated, got {:?}",
+        report.status
+    );
+    assert_eq!(report.config.schema_version, CURRENT_SCHEMA_VERSION);
+    // Migration is in-memory only: the legacy file is not quarantined.
+    assert!(path.exists());
+    let backups: Vec<_> = std::fs::read_dir(directory.path())
+        .unwrap()
+        .filter_map(std::result::Result::ok)
+        .filter(|entry| entry.file_name().to_string_lossy().contains(".bak-"))
+        .collect();
+    assert!(backups.is_empty(), "legacy file must not be quarantined");
+}
+
+#[test]
+fn current_schema_version_loads_without_migration() {
+    use sotf_audio_player_gpui::config::{CURRENT_SCHEMA_VERSION, ConfigLoadStatus};
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("state.json");
+    std::fs::write(
+        &path,
+        format!(r#"{{"schema_version":{CURRENT_SCHEMA_VERSION},"directories":[]}}"#),
+    )
+    .unwrap();
+
+    let report = Config::load_for_startup_from_path(&path).unwrap();
+    assert!(
+        matches!(report.status, ConfigLoadStatus::Loaded),
+        "expected Loaded, got {:?}",
+        report.status
+    );
+    assert_eq!(report.config.schema_version, CURRENT_SCHEMA_VERSION);
+}
+
+#[test]
+fn future_schema_version_errors_and_leaves_file_untouched() {
+    use sotf_audio_player_gpui::config::ConfigError;
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("state.json");
+    let contents = r#"{"schema_version":999,"directories":[]}"#;
+    std::fs::write(&path, contents).unwrap();
+
+    let err = Config::load_from_path(&path).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            ConfigError::UnsupportedSchemaVersion {
+                found: 999,
+                supported: 1,
+                ..
+            }
+        ),
+        "expected UnsupportedSchemaVersion, got {err:?}"
+    );
+    // Startup recovery must not quarantine a newer-version file either.
+    Config::load_for_startup_from_path(&path).unwrap_err();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), contents);
+}
+
+#[test]
+fn missing_config_file_is_fresh_start_with_current_version() {
+    use sotf_audio_player_gpui::config::{CURRENT_SCHEMA_VERSION, ConfigLoadStatus};
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("does-not-exist.json");
+
+    let report = Config::load_for_startup_from_path(&path).unwrap();
+    assert!(
+        matches!(report.status, ConfigLoadStatus::Fresh),
+        "expected Fresh, got {:?}",
+        report.status
+    );
+    assert_eq!(report.config.schema_version, CURRENT_SCHEMA_VERSION);
+    assert!(!path.exists(), "fresh load must not create the file");
+}
+
+#[test]
+fn corrupt_json_is_quarantined_and_defaults_returned() {
+    use sotf_audio_player_gpui::config::{CURRENT_SCHEMA_VERSION, ConfigLoadStatus};
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("state.json");
+    std::fs::write(&path, "{not json").unwrap();
+
+    let report = Config::load_for_startup_from_path(&path).unwrap();
+    let ConfigLoadStatus::Recovered {
+        backup_path,
+        ref error,
+    } = report.status
+    else {
+        panic!("expected Recovered, got {:?}", report.status);
+    };
+    assert_ne!(error, "");
+    assert!(backup_path.exists(), "backup must exist before defaults");
+    assert_eq!(std::fs::read_to_string(&backup_path).unwrap(), "{not json");
+    assert!(
+        backup_path
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .contains(".bak-"),
+        "backup name must be timestamped sibling: {backup_path:?}"
+    );
+    assert!(!path.exists(), "corrupt file must be moved aside");
+    assert_eq!(report.config.schema_version, CURRENT_SCHEMA_VERSION);
+    assert!((report.config.volume - default_volume()).abs() < 0.001);
+}
+
+#[test]
+fn truncated_config_is_quarantined() {
+    use sotf_audio_player_gpui::config::ConfigLoadStatus;
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("state.json");
+    std::fs::write(&path, r#"{"directories":[],"volume":0."#).unwrap();
+
+    let report = Config::load_for_startup_from_path(&path).unwrap();
+    assert!(
+        matches!(report.status, ConfigLoadStatus::Recovered { .. }),
+        "expected Recovered for truncated file, got {:?}",
+        report.status
+    );
+    assert!(!path.exists());
+}
+
+#[test]
+fn out_of_range_fields_are_quarantined_at_startup() {
+    use sotf_audio_player_gpui::config::ConfigLoadStatus;
+    let payloads = [
+        r#"{"directories":[],"volume":1.5}"#,
+        r#"{"directories":[],"volume":-0.1}"#,
+        r#"{"directories":[],"font_scale":3.0}"#,
+        r#"{"directories":[],"font_scale":0.1}"#,
+        r#"{"directories":[],"window_geometry":{"x":0.0,"y":0.0,"width":0.0,"height":800.0}}"#,
+        r#"{"directories":[],"window_geometry":{"x":0.0,"y":0.0,"width":1200.0,"height":-5.0}}"#,
+        r#"{"directories":[],"panel_layout":{"queue_ratio":1.5}}"#,
+        r#"{"directories":[],"panel_layout":{"lufs_ratio":-0.5}}"#,
+        r#"{"directories":[],"scanner_threads":0}"#,
+        r#"{"directories":[],"max_cpu_cores":0}"#,
+        r#"{"directories":[],"min_font_size_px":100.0}"#,
+        r#"{"directories":[],"min_font_size_px":20.0,"max_font_size_px":12.0}"#,
+    ];
+    for payload in payloads {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("state.json");
+        std::fs::write(&path, payload).unwrap();
+        let report = Config::load_for_startup_from_path(&path)
+            .unwrap_or_else(|err| panic!("payload {payload} must recover, got {err:?}"));
+        assert!(
+            matches!(report.status, ConfigLoadStatus::Recovered { .. }),
+            "payload {payload} must be quarantined, got {:?}",
+            report.status
+        );
+        assert!(!path.exists(), "payload {payload} must be moved aside");
+    }
+}
+
+#[test]
+fn validate_rejects_non_finite_and_recording_out_of_range() {
+    let mut config: Config = serde_json::from_str(r#"{"directories":[]}"#).unwrap();
+    assert!(config.validate().is_ok(), "legacy defaults must validate");
+
+    config.volume = f32::NAN;
+    assert!(config.validate().is_err(), "NaN volume must be rejected");
+    config.volume = f32::INFINITY;
+    assert!(
+        config.validate().is_err(),
+        "infinite volume must be rejected"
+    );
+    config.volume = default_volume();
+
+    config.window_geometry.width = f32::NAN;
+    assert!(config.validate().is_err(), "NaN width must be rejected");
+    config.window_geometry = WindowGeometry::default();
+
+    config.recording_config.signal_duration_secs = 0.0;
+    assert!(
+        config.validate().is_err(),
+        "zero signal duration must be rejected"
+    );
+    config.recording_config.signal_duration_secs = -3.0;
+    assert!(
+        config.validate().is_err(),
+        "negative signal duration must be rejected"
+    );
+    config.recording_config.signal_duration_secs = 5.0;
+
+    config.recording_config.signal_level_db = 5.0;
+    assert!(
+        config.validate().is_err(),
+        "signal level above 0 dBFS must be rejected"
+    );
+    config.recording_config.signal_level_db = -61.0;
+    assert!(
+        config.validate().is_err(),
+        "signal level below -60 dBFS must be rejected"
+    );
+}
+
+#[test]
+fn save_stamps_current_schema_version_for_legacy_config() {
+    use sotf_audio_player_gpui::config::CURRENT_SCHEMA_VERSION;
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("state.json");
+    std::fs::write(&path, r#"{"directories":[]}"#).unwrap();
+
+    let config = Config::load_from_path(&path).unwrap();
+    config.save_to_path(&path).unwrap();
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        saved.contains(&format!("\"schema_version\": {CURRENT_SCHEMA_VERSION}")),
+        "saved config must carry current schema version: {saved}"
+    );
+}
+
+#[test]
+fn repeated_quarantine_never_overwrites_earlier_backup() {
+    use sotf_audio_player_gpui::config::ConfigLoadStatus;
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("state.json");
+
+    let mut backup_paths = Vec::new();
+    for contents in ["{corrupt one", "{corrupt two"] {
+        std::fs::write(&path, contents).unwrap();
+        let report = Config::load_for_startup_from_path(&path).unwrap();
+        let ConfigLoadStatus::Recovered { backup_path, .. } = report.status else {
+            panic!("expected Recovered, got {:?}", report.status);
+        };
+        assert_eq!(std::fs::read_to_string(&backup_path).unwrap(), contents);
+        backup_paths.push(backup_path);
+    }
+    assert_ne!(
+        backup_paths[0], backup_paths[1],
+        "second quarantine must not overwrite the first backup"
+    );
 }
