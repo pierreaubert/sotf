@@ -501,8 +501,8 @@ pub fn search_command_palette_commands(
             source
                 .iter()
                 .find(|(_, key, _, description, category)| {
-                    *key == entry.key
-                        && *description == entry.description
+                    *key == *entry.key
+                        && *description == *entry.description
                         && category.as_str() == entry.category.name()
                 })
                 .map(

@@ -183,6 +183,20 @@ impl Theme {
             accent: self.accent,
             accent_hover: self.accent_hover,
             accent_muted: self.accent_muted,
+            // Toolkit default for the corresponding variant (white in both
+            // `Theme::dark()` and `Theme::light()`); app theme has no
+            // dedicated focus-ring field.
+            focus_ring: match id {
+                ThemeId::Light => UiKitTheme::light().focus_ring,
+                ThemeId::Dark => UiKitTheme::dark().focus_ring,
+                ThemeId::Midnight => UiKitTheme::dark().focus_ring,
+                ThemeId::Forest => UiKitTheme::dark().focus_ring,
+                ThemeId::BlackAndWhite => UiKitTheme::dark().focus_ring,
+                ThemeId::Onyx => UiKitTheme::dark().focus_ring,
+                ThemeId::Protanopia => UiKitTheme::dark().focus_ring,
+                ThemeId::Deuteranopia => UiKitTheme::dark().focus_ring,
+                ThemeId::Tritanopia => UiKitTheme::dark().focus_ring,
+            },
             success: self.success,
             warning: self.warning,
             error: self.error,
@@ -191,6 +205,9 @@ impl Theme {
             border_hover: self.border_focused,
             // Typography
             font_family: self.resolved_font_family(cx),
+            // Toolkit platform-default monospace family (used by
+            // `Theme::dark()`/`Theme::light()`); app theme has no mono field.
+            font_family_mono: gpui_ui_kit::theme::default_mono_font_family(),
             // Badge colors - derive from semantic colors
             badge_primary_bg: Self::opacity_20pct(self.accent),
             badge_primary_text: self.accent,
@@ -468,6 +485,9 @@ impl Theme {
         gpui_ui_kit::ButtonTheme {
             accent: self.accent,
             accent_hover: self.accent_hover,
+            // Toolkit `ButtonTheme` default (`0xffffff`, derived from
+            // `Theme.focus_ring`); app theme has no dedicated field.
+            focus_ring: UiKitTheme::default().focus_ring,
             surface: self.surface,
             surface_hover: self.surface_hover,
             text_primary: self.text_primary,
@@ -553,6 +573,9 @@ impl Theme {
             filled_hover_bg: self.surface_hover,
             accent: self.accent,
             accent_hover: self.accent_hover,
+            // Toolkit `IconButtonTheme` default (`0xffffffff`, derived from
+            // `Theme.focus_ring`); app theme has no dedicated field.
+            focus_ring: UiKitTheme::default().focus_ring,
             text: self.text_primary,
             text_on_accent: self.text_on_accent,
             border: self.border,

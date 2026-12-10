@@ -21,10 +21,6 @@ compile_error!(
 mod android_files;
 #[cfg(target_os = "android")]
 pub mod android_playback;
-#[cfg(target_os = "android")]
-extern crate gpui_px_android as gpui_px;
-#[cfg(target_os = "android")]
-extern crate gpui_themes_android as gpui_themes;
 
 mod album_art_mask;
 pub mod asset_cache;
