@@ -581,7 +581,8 @@ pub fn write_generated_cover(path: &Path, png_bytes: &[u8], force: bool) -> anyh
         .ok_or_else(|| anyhow!("{} does not have a parent directory", path.display()))?;
     std::fs::create_dir_all(parent)
         .with_context(|| format!("failed to create {}", parent.display()))?;
-    std::fs::write(path, png_bytes).with_context(|| format!("failed to write {}", path.display()))
+    crate::atomic_write::write_atomically(path, png_bytes)
+        .with_context(|| format!("failed to write {}", path.display()))
 }
 
 fn build_chat_request(model: &str, context: &AlbumArtPromptContext) -> ChatCompletionRequest {
@@ -1207,6 +1208,21 @@ mod tests {
             candidate.output_path,
             dir.path().join(DEFAULT_ALBUM_ART_FILENAME)
         );
+    }
+
+    #[test]
+    fn write_generated_cover_writes_bytes_and_force_overwrites() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("nested").join(DEFAULT_ALBUM_ART_FILENAME);
+
+        write_generated_cover(&path, b"png-one", false).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"png-one");
+
+        assert!(write_generated_cover(&path, b"png-two", false).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"png-one");
+
+        write_generated_cover(&path, b"png-two", true).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"png-two");
     }
 
     #[test]

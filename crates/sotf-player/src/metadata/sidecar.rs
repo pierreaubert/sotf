@@ -75,7 +75,7 @@ impl AlbumMetadataSidecar {
             std::fs::create_dir_all(parent)?;
         }
         let json = serde_json::to_vec_pretty(self)?;
-        std::fs::write(path, json)?;
+        crate::atomic_write::write_atomically(path, &json)?;
         Ok(())
     }
 }

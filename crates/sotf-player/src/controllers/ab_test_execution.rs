@@ -287,7 +287,8 @@ pub fn save_ab_test_session(
     session.validate()?;
     let json = serde_json::to_vec_pretty(session)
         .map_err(|error| AbTestError::Serialization(error.to_string()))?;
-    std::fs::write(path, json).map_err(|error| AbTestError::SessionIo(error.to_string()))
+    crate::atomic_write::write_atomically(path.as_ref(), &json)
+        .map_err(|error| AbTestError::SessionIo(error.to_string()))
 }
 
 /// Load and validate a session before exposing it to a UI shell.

@@ -97,7 +97,7 @@ impl SavedStreamStore {
         }
         crate::security::validate_write_path(&path).map_err(StreamStoreError::Security)?;
         let json = serde_json::to_string_pretty(self).map_err(StreamStoreError::Json)?;
-        std::fs::write(path, json).map_err(StreamStoreError::Io)
+        crate::atomic_write::write_atomically(&path, json.as_bytes()).map_err(StreamStoreError::Io)
     }
 
     pub fn upsert(&mut self, stream: SavedStream) {
@@ -445,5 +445,27 @@ mod tests {
                 "Tidal track id is required".into()
             ))
         );
+    }
+
+    #[test]
+    fn stream_store_save_and_load_round_trip() {
+        let path = crate::config::test_config_dir().join("h9-streams-roundtrip.json");
+        let _ = std::fs::remove_file(&path);
+        let mut store = SavedStreamStore::default();
+        store.upsert(
+            SavedStream::new(
+                "Radio",
+                "https://example.com/live.mp3",
+                Some("mp3".into()),
+                false,
+            )
+            .unwrap(),
+        );
+
+        store.save_to_path(&path).unwrap();
+        let loaded = SavedStreamStore::load_from_path(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+
+        assert_eq!(loaded, store);
     }
 }

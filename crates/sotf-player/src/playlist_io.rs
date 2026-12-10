@@ -70,7 +70,8 @@ pub fn export_m3u8(
         writeln!(content, "{}", entry.track_path.display()).unwrap();
     }
 
-    fs::write(output_path, content).map_err(|e| format!("Failed to write M3U8 file: {e}"))
+    crate::atomic_write::write_atomically(output_path, content.as_bytes())
+        .map_err(|e| format!("Failed to write M3U8 file: {e}"))
 }
 
 /// Import a playlist from an M3U/M3U8 file.

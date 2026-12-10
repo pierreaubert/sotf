@@ -1825,3 +1825,34 @@ fn linear_phase_eq_dense_query_addresses_cover_globals_and_placements() {
     }
     assert!(plugin_query(&controller.graph, &format!("{key}.param.202.name")).is_err());
 }
+
+#[test]
+fn plugin_preset_save_and_load_round_trip() {
+    let _config_dir = crate::config::test_config_dir();
+    let preset_name = "h9_atomic_roundtrip";
+    let mut ctrl = PluginController::new();
+    let id = ctrl.graph.add_user_plugin(&PluginType::EQ).unwrap();
+    let index = ctrl.graph.linear_index_of_node(id).unwrap();
+    let original = ctrl.graph.nodes[&id].plugin.settings.clone();
+    let original_json = serde_json::to_string(&original).unwrap();
+
+    if let Some(dir) = PluginController::plugin_preset_dir(&PluginType::EQ) {
+        let _ = std::fs::remove_file(dir.join(format!("{preset_name}.json")));
+    }
+
+    ctrl.save_plugin_preset(index, preset_name).unwrap();
+
+    // Mutate the settings, then loading the preset must restore them.
+    if let PluginSettings::EQ { filters, .. } =
+        &mut ctrl.graph.nodes.get_mut(&id).unwrap().plugin.settings
+    {
+        filters.clear();
+    }
+    ctrl.load_plugin_preset(index, preset_name).unwrap();
+
+    let restored_json = serde_json::to_string(&ctrl.graph.nodes[&id].plugin.settings).unwrap();
+    if let Some(dir) = PluginController::plugin_preset_dir(&PluginType::EQ) {
+        let _ = std::fs::remove_file(dir.join(format!("{preset_name}.json")));
+    }
+    assert_eq!(restored_json, original_json);
+}

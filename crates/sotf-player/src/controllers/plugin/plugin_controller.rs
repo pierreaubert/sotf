@@ -2529,7 +2529,7 @@ impl PluginController {
 
         let json = serde_json::to_string_pretty(&plugin.settings)
             .map_err(|e| format!("Serialization error: {e}"))?;
-        std::fs::write(&full_path, json)
+        crate::atomic_write::write_atomically(&full_path, json.as_bytes())
             .map_err(|e| format!("Could not write preset file: {e}"))?;
 
         log::info!(
