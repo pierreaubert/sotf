@@ -293,9 +293,9 @@ unused_result_ok = "warn"
 
 # May cause issues with structured logging otherwise.
 literal_string_with_formatting_args = "allow"
-# Transitive dependency conflicts (e.g. wit-bindgen 0.51 vs 0.57) are not
-# fixable from this workspace.
-multiple_crate_versions = "allow"
+# Duplicate transitive versions (e.g. wit-bindgen 0.51 vs 0.57) stay
+# visible as warnings instead of being silently allowed.
+multiple_crate_versions = "warn"
 # `if denom > 0 { a / denom } else { fallback }` reads more clearly than
 # `a.checked_div(denom).unwrap_or(fallback)` for percent / rate computations
 # scattered across the audio engine.
