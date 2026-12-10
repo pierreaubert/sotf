@@ -51,6 +51,10 @@ pub(crate) fn native_report_section_count(cx: &mut App) -> usize {
         .sum()
 }
 
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
+const FIELD_RETAKE_UNSUPPORTED_MESSAGE: &str =
+    "This report file operation is not available on iOS or tvOS yet";
+
 impl PlayerView {
     pub(crate) fn register_field_retake(&mut self, index: usize, cx: &mut Context<Self>) {
         #[cfg(target_os = "android")]
@@ -168,7 +172,9 @@ impl PlayerView {
             .detach();
         }
         #[cfg(any(target_os = "ios", target_os = "tvos"))]
-        let _ = (index, cx);
+        {
+            self.report_error(FIELD_RETAKE_UNSUPPORTED_MESSAGE.into(), cx);
+        }
     }
 
     pub(crate) fn field_retake_preset_id(&self, cx: &Context<Self>) -> Option<String> {
@@ -645,7 +651,10 @@ fn open_native_report_window(
 
 struct NativeReportWindow {
     view: Entity<ReportView>,
-    #[cfg(any(feature = "dev-api", not(any(target_os = "android", target_os = "ios", target_os = "tvos"))))]
+    #[cfg(any(
+        feature = "dev-api",
+        not(any(target_os = "android", target_os = "ios", target_os = "tvos"))
+    ))]
     document: Arc<ReportDocument>,
     #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
     save_label: &'static str,
@@ -1016,5 +1025,17 @@ impl Render for SharedReportWindow {
         div()
             .size_full()
             .when_some(self.error.as_ref(), |view, error| view.child(error.clone()))
+    }
+}
+
+#[cfg(all(test, any(target_os = "ios", target_os = "tvos")))]
+mod tests {
+    #[test]
+    fn register_field_retake_unsupported_message_names_platforms() {
+        assert!(
+            super::FIELD_RETAKE_UNSUPPORTED_MESSAGE.contains("iOS"),
+            "message should name the unsupported platforms: {}",
+            super::FIELD_RETAKE_UNSUPPORTED_MESSAGE
+        );
     }
 }
