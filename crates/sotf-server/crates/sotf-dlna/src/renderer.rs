@@ -258,6 +258,7 @@ async fn handle_http_request(
     adapter: &Arc<dyn RendererAdapter>,
     events: &GenaRegistry,
 ) -> Result<(), String> {
+    let peer_ip = stream.peer_addr().ok().map(|addr| addr.ip());
     let (reader, mut writer) = stream.into_split();
     let mut reader = BufReader::new(reader);
 
@@ -286,7 +287,7 @@ async fn handle_http_request(
         ("POST", "/ConnectionManager/control") => handle_connection_manager_action(&body_str),
         ("SUBSCRIBE", path) if renderer_event_body(path, adapter).is_some() => {
             let event = renderer_event_body(path, adapter).unwrap();
-            let result = events.subscribe(path, &req.headers, event);
+            let result = events.subscribe(path, &req.headers, event, peer_ip);
             http_response_with_headers(result.status, "text/plain", &result.headers, "")
         }
         ("UNSUBSCRIBE", path) if renderer_event_body(path, adapter).is_some() => {

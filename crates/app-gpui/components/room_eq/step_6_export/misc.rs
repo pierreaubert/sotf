@@ -297,19 +297,26 @@ impl PlayerView {
                                     "roomeq.export_target"
                                 ))
                                 .child({
-                                    let enabled = result_is_current && selected_unsupported_reason.is_none();
-                                    let button = Button::new("export_file", translations.roomeq_export_button)
-                                        .disabled(!enabled)
-                                        .variant(ButtonVariant::Primary)
-                                        .size(ButtonSize::Sm)
-                                        .theme(theme.to_button_theme())
-                                        .on_click_event(cx.listener(|view, _, _, cx| {
-                                            view.export_room_eq_format(cx);
-                                        }));
+                                    let enabled =
+                                        result_is_current && selected_unsupported_reason.is_none();
+                                    let button = Button::new(
+                                        "export_file",
+                                        translations.roomeq_export_button,
+                                    )
+                                    .disabled(!enabled)
+                                    .variant(ButtonVariant::Primary)
+                                    .size(ButtonSize::Sm)
+                                    .theme(theme.to_button_theme())
+                                    .on_click_event(cx.listener(|view, _, _, cx| {
+                                        view.export_room_eq_format(cx);
+                                    }));
                                     #[cfg(feature = "dev-api")]
                                     let button = {
                                         use crate::app::dev_api::{DevElementState, DevTrackExt};
-                                        button.dev_track_with_state("roomeq.export_file", DevElementState::default().enabled(enabled))
+                                        button.dev_track_with_state(
+                                            "roomeq.export_file",
+                                            DevElementState::default().enabled(enabled),
+                                        )
                                     };
                                     button
                                 }),
@@ -383,27 +390,35 @@ impl PlayerView {
                                                         }),
                                                 );
                                             if supported {
-                                                dev_track!(item.cursor_pointer()
-                                                    .hover(|s| s.bg(theme.surface_hover))
-                                                    .on_mouse_down(MouseButton::Left, {
-                                                        cx.listener(move |view, _, _, cx| {
-                                                            view.state.update(cx, |state, _| {
-                                                                state
-                                                                    .app
-                                                                    .measurement_state
-                                                                    .room_eq_state
-                                                                    .export_format_index = i;
-                                                                state
-                                                                    .app
-                                                                    .measurement_state
-                                                                    .room_eq_state
-                                                                    .dropdowns
-                                                                    .export_format_open = false;
-                                                            });
-                                                            cx.notify();
-                                                        })
-                                                    }), format!("roomeq.export_target.{i}"))
-                                                    .into_any_element()
+                                                dev_track!(
+                                                    item.cursor_pointer()
+                                                        .hover(|s| s.bg(theme.surface_hover))
+                                                        .on_mouse_down(MouseButton::Left, {
+                                                            cx.listener(move |view, _, _, cx| {
+                                                                view.state.update(
+                                                                    cx,
+                                                                    |state, _| {
+                                                                        state
+                                                                            .app
+                                                                            .measurement_state
+                                                                            .room_eq_state
+                                                                            .export_format_index =
+                                                                            i;
+                                                                        state
+                                                                            .app
+                                                                            .measurement_state
+                                                                            .room_eq_state
+                                                                            .dropdowns
+                                                                            .export_format_open =
+                                                                            false;
+                                                                    },
+                                                                );
+                                                                cx.notify();
+                                                            })
+                                                        }),
+                                                    format!("roomeq.export_target.{i}")
+                                                )
+                                                .into_any_element()
                                             } else {
                                                 item.into_any_element()
                                             }

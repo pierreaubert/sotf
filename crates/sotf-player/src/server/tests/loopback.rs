@@ -317,7 +317,7 @@ fn api_and_mpd_share_queue_state_across_protocols() {
                 port: mpd_port,
                 tls_enabled: false,
                 auth_mode: MpdAuthMode::Password,
-                password: None,
+                password: Some("loopback-test-password".to_string()),
                 ..Default::default()
             },
             adapter,
@@ -347,6 +347,13 @@ fn api_and_mpd_share_queue_state_across_protocols() {
         let mut greeting = String::new();
         reader.read_line(&mut greeting).await.unwrap();
         assert!(greeting.starts_with("OK MPD "), "greeting: {greeting}");
+
+        write_half
+            .write_all(b"password loopback-test-password\n")
+            .await
+            .unwrap();
+        let auth_reply = mpd_read_response(&mut reader).await;
+        assert!(auth_reply.contains("OK"), "auth reply: {auth_reply}");
 
         write_half.write_all(b"playlistinfo\n").await.unwrap();
         let playlist = mpd_read_response(&mut reader).await;

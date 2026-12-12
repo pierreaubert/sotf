@@ -1594,8 +1594,10 @@ impl PlayerView {
                 rec.validate_field_retake(&pending.request, &pending.registry, preset)
                     .and_then(|(index, output, microphone)| {
                         if index != channel_idx
-                            || rec.validated_imported_route(index, outputs, inputs)
-                                != Some((output as u16, microphone))
+                            || u16::try_from(output).ok().is_none_or(|out| {
+                                rec.validated_imported_route(index, outputs, inputs)
+                                    != Some((out, microphone))
+                            })
                         {
                             return Err(
                                 "The selected capture no longer matches the registered retake"
@@ -1620,7 +1622,7 @@ impl PlayerView {
                     .app
                     .measurement_state
                     .recording_state
-                    .pending_field_retake = None
+                    .pending_field_retake = None;
             });
         }
 

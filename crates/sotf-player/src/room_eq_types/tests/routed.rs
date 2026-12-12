@@ -489,22 +489,34 @@ fn test_build_room_eq_graph_preserves_non_routing_global_plugins() {
         "legacy global bass matrix should be replaced by factored routing nodes"
     );
     // The non-routing global plugin must wire into the factored chain
-    // (gain_pre is the first factored node).
+    // (room_eq_logical_inputs expands logical inputs into the factored chain).
+    let ingress_id = labeled_nodes
+        .iter()
+        .find(|(_, label)| *label == "room_eq_logical_inputs")
+        .map(|(id, _)| *id)
+        .expect("factored ingress node should be emitted");
     let gain_pre_id = labeled_nodes
         .iter()
         .find(|(_, label)| *label == "room_eq_input_0")
         .map(|(id, _)| *id)
         .expect("factored gain_pre should be emitted");
     assert!(
-        global_id < gain_pre_id,
+        global_id < ingress_id && ingress_id < gain_pre_id,
         "non-routing global plugins must precede the factored chain"
     );
     assert!(
         graph
             .edges
             .iter()
-            .any(|e| e.from_node == global_id && e.to_node == gain_pre_id),
-        "global plugin must wire into the factored gain_pre node"
+            .any(|e| e.from_node == global_id && e.to_node == ingress_id),
+        "global plugin must wire into the factored ingress node"
+    );
+    assert!(
+        graph
+            .edges
+            .iter()
+            .any(|e| e.from_node == ingress_id && e.to_node == gain_pre_id),
+        "factored ingress node must wire into room_eq_input_0"
     );
 }
 

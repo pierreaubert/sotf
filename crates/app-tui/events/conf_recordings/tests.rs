@@ -129,6 +129,8 @@ fn save_recordings_accepts_arbitrary_session_name_label() {
     app.recording.model.save_name = "../../evil\\name".to_string();
     app.recording.model.playback_config.channel_mappings = vec![ChannelMapping::single(0, "FL")];
     app.recording.model.playback_config.num_channels = 1;
+    app.recording.model.bass_anchor_capture.status =
+        sotf_audio_player::recording_types::BassAnchorCaptureStatus::Complete;
     let mut ch = ChannelRecording::new(0, "FL".to_string());
     ch.state = ChannelRecordingState::Done;
     ch.result = Some(done_recording_result(-10.0));
@@ -396,9 +398,13 @@ fn level_edit_accepts_negative_db() {
     assert_eq!(app.recording.model.signal_level_db, -12.5);
 }
 
+static PROBE_RESULT_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static BASS_ANCHOR_RESULT_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn poll_probe_capture_treats_cancelled_as_idle() {
     use sotf_audio_player::recording_types::ProbeCaptureStatus;
+    let _guard = PROBE_RESULT_TEST_LOCK.lock().unwrap();
     let mut app = make_app();
     app.recording.model.probe_capture.status = ProbeCaptureStatus::Running { started_at_ms: 0 };
     let slot = PROBE_CAPTURE_RESULT
@@ -418,6 +424,7 @@ fn poll_probe_capture_treats_cancelled_as_idle() {
 #[test]
 fn poll_bass_anchor_capture_treats_cancelled_as_idle() {
     use sotf_audio_player::recording_types::BassAnchorCaptureStatus;
+    let _guard = BASS_ANCHOR_RESULT_TEST_LOCK.lock().unwrap();
     let mut app = make_app();
     app.recording.model.bass_anchor_capture.status =
         BassAnchorCaptureStatus::Running { started_at_ms: 0 };
@@ -438,11 +445,12 @@ fn poll_bass_anchor_capture_treats_cancelled_as_idle() {
 #[test]
 fn auxiliary_capture_polls_discard_stale_probe_result() {
     use sotf_audio_player::recording_types::ProbeCaptureStatus;
+    let _guard = PROBE_RESULT_TEST_LOCK.lock().unwrap();
 
     let mut app = make_app();
-    app.recording.model.probe_capture.status = ProbeCaptureStatus::Running { started_at_ms: 0 };
     let stale_generation = app.recording.model.probe_capture.capture_generation;
     app.recording.model.probe_capture.next_capture_generation();
+    app.recording.model.probe_capture.status = ProbeCaptureStatus::Running { started_at_ms: 0 };
     let slot = PROBE_CAPTURE_RESULT
         .get_or_init(|| Arc::new(Mutex::new(None)))
         .clone();
@@ -510,15 +518,16 @@ fn auxiliary_capture_polls_discard_stale_spl_result() {
 #[test]
 fn auxiliary_capture_polls_discard_stale_bass_anchor_result() {
     use sotf_audio_player::recording_types::BassAnchorCaptureStatus;
+    let _guard = BASS_ANCHOR_RESULT_TEST_LOCK.lock().unwrap();
 
     let mut app = make_app();
-    app.recording.model.bass_anchor_capture.status =
-        BassAnchorCaptureStatus::Running { started_at_ms: 0 };
     let stale_generation = app.recording.model.bass_anchor_capture.capture_generation;
     app.recording
         .model
         .bass_anchor_capture
         .next_capture_generation();
+    app.recording.model.bass_anchor_capture.status =
+        BassAnchorCaptureStatus::Running { started_at_ms: 0 };
     let slot = BASS_ANCHOR_CAPTURE_RESULT
         .get_or_init(|| Arc::new(Mutex::new(None)))
         .clone();
@@ -633,6 +642,8 @@ fn save_recordings_writes_canonical_recordings_json() {
     app.recording.model.save_name = "my_session".to_string();
     app.recording.model.playback_config.channel_mappings = vec![ChannelMapping::single(0, "FL")];
     app.recording.model.playback_config.num_channels = 1;
+    app.recording.model.bass_anchor_capture.status =
+        sotf_audio_player::recording_types::BassAnchorCaptureStatus::Complete;
     let mut ch = ChannelRecording::new(0, "FL".to_string());
     ch.state = ChannelRecordingState::Done;
     ch.result = Some(done_recording_result(-10.0));

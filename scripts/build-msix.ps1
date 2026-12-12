@@ -320,12 +320,14 @@ Write-Info "Build dir: $BuildDir"
 # distributed separately as a standalone .exe download from spinorama.org;
 # bundling it here would either force AppListEntry="none" + Microsoft's
 # HeadlessAppBypass waiver, or clutter the Start menu with a duplicate tile.
-if (-not (Test-Path (Join-Path $BuildDir 'sotf-desktop.exe'))) {
-    Write-Err "sotf-desktop.exe not found in $BuildDir"
-    Write-Info "Build it first with: cargo build --profile dist -p sotf-gpui --bin sotf-desktop"
-    exit 1
+foreach ($requiredBin in @('sotf-desktop.exe', 'sotf-external-plugin-worker.exe', 'sotf-windows-sandbox-launcher.exe')) {
+    if (-not (Test-Path (Join-Path $BuildDir $requiredBin))) {
+        Write-Err "$requiredBin not found in $BuildDir"
+        Write-Info "Build sotf-desktop and the external plugin helpers first with the dist profile."
+        exit 1
+    }
+    Write-Info "  Found $requiredBin"
 }
-Write-Info "  Found sotf-desktop.exe"
 
 # ---------------------------------------------------------------------------
 # Stage
@@ -337,9 +339,11 @@ $Output  = Join-Path $DistDir "sotf-desktop-$Version-windows-$DistArch.msix"
 if (Test-Path $Staging) { Remove-Item -Recurse -Force $Staging }
 New-Item -ItemType Directory -Force -Path "$Staging\assets" | Out-Null
 
-$src = Join-Path $BuildDir 'sotf-desktop.exe'
-Copy-Item $src (Join-Path $Staging 'sotf-desktop.exe')
-Write-Info "Added sotf-desktop.exe"
+foreach ($bin in @('sotf-desktop.exe', 'sotf-external-plugin-worker.exe', 'sotf-windows-sandbox-launcher.exe')) {
+    $src = Join-Path $BuildDir $bin
+    Copy-Item $src (Join-Path $Staging $bin)
+    Write-Info "Added $bin"
+}
 # No native runtime DLLs are bundled. cobyla is in pure Rust now (nlopt.dll
 # removed) and the MSVC C/C++ runtime is satisfied via the
 # Microsoft.VCLibs.140.00.UWPDesktop framework dependency declared in
@@ -457,7 +461,7 @@ if ($Sign) {
         Write-Err "Set -CertThumbprint / -CertFile (or `$env:WINDOWS_CERT_THUMBPRINT / `$env:WINDOWS_CERT_FILE) for signing."
         exit 1
     }
-    foreach ($bin in @('sotf-desktop.exe')) {
+    foreach ($bin in @('sotf-desktop.exe', 'sotf-external-plugin-worker.exe', 'sotf-windows-sandbox-launcher.exe')) {
         $p = Join-Path $Staging $bin
         if (Test-Path $p) {
             Write-Info "Signing $bin..."

@@ -139,7 +139,7 @@ impl SpotifyService {
         cache_dir: &Path,
         open_url: impl FnOnce(&str),
     ) -> Result<(), ServiceError> {
-        self.rt.ensure_supported()?;
+        async_runtime::AsyncRuntime::ensure_supported()?;
         let client = oauth::build_client(
             consts::SPOTIFY_CLIENT_ID,
             consts::SPOTIFY_REDIRECT_URI,
@@ -199,7 +199,7 @@ impl SpotifyService {
         &mut self,
         cache_dir: &Path,
     ) -> Result<bool, ServiceError> {
-        self.rt.ensure_supported()?;
+        async_runtime::AsyncRuntime::ensure_supported()?;
         let cache = librespot_core::cache::Cache::new(Some(cache_dir), None, None, None)
             .map_err(|e| ServiceError::Other(format!("Failed to open credential cache: {e}")))?;
         let Some(credentials) = cache.credentials() else {
@@ -283,7 +283,7 @@ impl SpotifyService {
         cache_dir: Option<&Path>,
         web_token: Option<token_store::WebApiToken>,
     ) -> Result<(), ServiceError> {
-        self.rt.ensure_supported()?;
+        async_runtime::AsyncRuntime::ensure_supported()?;
         // `Session::new` requires an entered Tokio runtime.
         let cache = match cache_dir {
             Some(dir) => Some(

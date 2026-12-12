@@ -2,6 +2,11 @@
 // The Pseudo language is QA-only and excluded from Language::all().
 
 #[rustfmt::skip]
+#[allow(
+    clippy::wildcard_imports,
+    clippy::too_many_lines,
+    reason = "Generated pseudo-locale table imports parent translation structs and constructs the full table"
+)]
 mod pseudo_generated {
 use super::*;
 

@@ -219,6 +219,10 @@ impl App {
         }
     }
 
+    /// Approve a pending TOFU certificate fingerprint and start a background probe.
+    ///
+    /// # Panics
+    /// Panics if the OS fails to spawn the certificate approval worker thread.
     pub fn approve_remote_server_certificate(&mut self, server_id: &str) {
         if self.remote.server_probe_receiver.is_some() {
             return;

@@ -53,6 +53,55 @@ impl MusicLibrary {
         Self::default()
     }
 
+    fn rebase_directory(
+        directory: &mut DirectoryInfo,
+        root: &super::mobile_paths::MobileMusicRoot,
+    ) {
+        if let Some(path) = root.rebase(&directory.path) {
+            directory.path = path;
+        }
+        for child in &mut directory.subdirectories {
+            Self::rebase_directory(child, root);
+        }
+    }
+
+    fn merge_directory(existing: &mut DirectoryInfo, incoming: DirectoryInfo) {
+        existing.file_count = existing.file_count.max(incoming.file_count);
+        existing.album_count = existing.album_count.max(incoming.album_count);
+        existing.last_scanned = existing.last_scanned.max(incoming.last_scanned);
+        existing.expanded |= incoming.expanded;
+        existing.children_loaded |= incoming.children_loaded;
+        for child in incoming.subdirectories {
+            if let Some(previous) = existing
+                .subdirectories
+                .iter_mut()
+                .find(|item| item.path == child.path)
+            {
+                Self::merge_directory(previous, child);
+            } else {
+                existing.subdirectories.push(child);
+            }
+        }
+    }
+
+    fn check_scan_cancel_or_pause(
+        cancellation_token: Option<&Arc<AtomicBool>>,
+        pause_flag: Option<&Arc<AtomicBool>>,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        if cancellation_token.is_some_and(|token| token.load(Ordering::Relaxed)) {
+            return Err("Scan cancelled".into());
+        }
+        if let Some(pf) = pause_flag {
+            while pf.load(Ordering::Relaxed) {
+                if cancellation_token.is_some_and(|token| token.load(Ordering::Relaxed)) {
+                    return Err("Scan cancelled".into());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+        }
+        Ok(())
+    }
+
     /// Relocate the app-owned mobile Music directory after a container change.
     ///
     /// Updates matching local paths in the database and the loaded library.
@@ -96,35 +145,6 @@ impl MusicLibrary {
                 }
             }
         }
-        fn rebase_directory(
-            directory: &mut DirectoryInfo,
-            root: &super::mobile_paths::MobileMusicRoot,
-        ) {
-            if let Some(path) = root.rebase(&directory.path) {
-                directory.path = path;
-            }
-            for child in &mut directory.subdirectories {
-                rebase_directory(child, root);
-            }
-        }
-        fn merge_directory(existing: &mut DirectoryInfo, incoming: DirectoryInfo) {
-            existing.file_count = existing.file_count.max(incoming.file_count);
-            existing.album_count = existing.album_count.max(incoming.album_count);
-            existing.last_scanned = existing.last_scanned.max(incoming.last_scanned);
-            existing.expanded |= incoming.expanded;
-            existing.children_loaded |= incoming.children_loaded;
-            for child in incoming.subdirectories {
-                if let Some(previous) = existing
-                    .subdirectories
-                    .iter_mut()
-                    .find(|item| item.path == child.path)
-                {
-                    merge_directory(previous, child);
-                } else {
-                    existing.subdirectories.push(child);
-                }
-            }
-        }
         let old_roots: Vec<_> = self
             .directories
             .iter()
@@ -132,12 +152,12 @@ impl MusicLibrary {
             .collect();
         let mut directories: Vec<DirectoryInfo> = Vec::new();
         for mut directory in self.directories.clone() {
-            rebase_directory(&mut directory, &root);
+            Self::rebase_directory(&mut directory, &root);
             if let Some(existing) = directories
                 .iter_mut()
                 .find(|item| item.path == directory.path)
             {
-                merge_directory(existing, directory);
+                Self::merge_directory(existing, directory);
             } else {
                 directories.push(directory);
             }
@@ -1194,26 +1214,7 @@ impl MusicLibrary {
             };
             let path = entry.path();
 
-            // Periodically check cancellation (every file is too frequent? maybe every 100?)
-            // Or just check here since it's inside loop
-            if let Some(token) = &cancellation_token {
-                // Determine if we should check (using some counter might be better but atomic load is cheap on x86)
-                if token.load(Ordering::Relaxed) {
-                    return Err("Scan cancelled".into());
-                }
-            }
-
-            // Wait while paused (check every 200ms, also check for cancellation)
-            if let Some(pf) = &pause_flag {
-                while pf.load(Ordering::Relaxed) {
-                    if let Some(token) = &cancellation_token {
-                        if token.load(Ordering::Relaxed) {
-                            return Err("Scan cancelled".into());
-                        }
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(200));
-                }
-            }
+            Self::check_scan_cancel_or_pause(cancellation_token.as_ref(), pause_flag.as_ref())?;
 
             if !entry.file_type().is_file() {
                 continue;

@@ -931,18 +931,16 @@ impl PlayerView {
                 && next_ch == current_ch
                 && current_rate.is_some()
                 && current_rate == next_track.sample_rate
+                && let Some(queue_index) = app.playback.current_queue_index
+                && let Some(item) = app.queue_state.get(queue_index)
+                && let Some(current) = item.current_track()
             {
-                if let Some(queue_index) = app.playback.current_queue_index
-                    && let Some(item) = app.queue_state.get(queue_index)
-                    && let Some(current) = item.current_track()
-                {
-                    let _ = player.queue_next_once(
-                        queue_index,
-                        item.current_track_index,
-                        current.path.clone(),
-                        next_track.path.clone(),
-                    );
-                }
+                let _ = player.queue_next_once(
+                    queue_index,
+                    item.current_track_index,
+                    current.path.clone(),
+                    next_track.path.clone(),
+                );
             }
         }
     }

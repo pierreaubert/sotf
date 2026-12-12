@@ -506,8 +506,8 @@ impl PlayerView {
         reason = "GPUI rendering and callback interfaces accept the complete UI context"
     )]
     #[expect(
-        clippy::needless_pass_by_value,
-        reason = "Element builders accept owned snapshots and clone handles into deferred callbacks"
+        clippy::too_many_lines,
+        reason = "Keep the library sort tab dispatch together"
     )]
     pub(super) fn render_library_content(
         &self,
@@ -523,12 +523,12 @@ impl PlayerView {
             LibrarySortOrder::Year => {
                 let (selected_decade, selected_year, decade_counts, year_counts) = {
                     let state = self.state.read(cx);
-                    let stats = &state.app.library_view.stats;
+                    let library_stats = &state.app.library_view.stats;
                     (
                         state.app.library_state.selected_decade,
                         state.app.library_state.selected_year,
-                        stats.decade_counts.clone(),
-                        stats.year_counts.clone(),
+                        library_stats.decade_counts.clone(),
+                        library_stats.year_counts.clone(),
                     )
                 };
                 self.render_year_tab_content(
@@ -555,12 +555,12 @@ impl PlayerView {
             LibrarySortOrder::Artist => {
                 let (selected_artist_letter, selected_artist, artist_letter_counts, artist_counts) = {
                     let state = self.state.read(cx);
-                    let stats = &state.app.library_view.stats;
+                    let library_stats = &state.app.library_view.stats;
                     (
                         state.app.library_state.selected_artist_letter,
                         state.app.library_state.selected_artist.clone(),
-                        stats.artist_letter_counts.clone(),
-                        stats.artist_counts.clone(),
+                        library_stats.artist_letter_counts.clone(),
+                        library_stats.artist_counts.clone(),
                     )
                 };
                 self.render_artist_tab_content(
@@ -581,12 +581,12 @@ impl PlayerView {
                     composer_counts,
                 ) = {
                     let state = self.state.read(cx);
-                    let stats = &state.app.library_view.stats;
+                    let library_stats = &state.app.library_view.stats;
                     (
                         state.app.library_state.selected_composer_letter,
                         state.app.library_state.selected_composer.clone(),
-                        stats.composer_letter_counts.clone(),
-                        stats.composer_counts.clone(),
+                        library_stats.composer_letter_counts.clone(),
+                        library_stats.composer_counts.clone(),
                     )
                 };
                 self.render_composer_tab_content(

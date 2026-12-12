@@ -23,6 +23,7 @@ pub(super) async fn handle_server_request(
     adapter: &Arc<dyn MediaServerAdapter>,
     events: &GenaRegistry,
 ) -> Result<(), String> {
+    let peer_ip = stream.peer_addr().ok().map(|addr| addr.ip());
     let (reader, mut writer) = stream.into_split();
     let mut reader = BufReader::new(reader);
 
@@ -64,7 +65,7 @@ pub(super) async fn handle_server_request(
         }
         ("SUBSCRIBE", path) if server_event_body(path, adapter).is_some() => {
             let event = server_event_body(path, adapter).unwrap();
-            let result = events.subscribe(path, &req.headers, event);
+            let result = events.subscribe(path, &req.headers, event, peer_ip);
             let response =
                 http_response_with_headers(result.status, "text/plain", &result.headers, "");
             writer

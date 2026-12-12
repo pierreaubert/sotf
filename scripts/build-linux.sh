@@ -426,11 +426,11 @@ build_binary() {
         sotf_prepare_report_assets "$PROJECT_ROOT" || exit 1
         if $CROSS_COMPILE; then
             log_info "Cross-compiling for $TARGET..."
-            CROSS_CONFIG=./builds/CrossFromMacARM.toml cross build --profile dist --package "$PACKAGE_NAME" --features "$gpui_features" --target "$TARGET"
+            CROSS_CONFIG=./builds/CrossFromMacARM.toml cross build --profile dist --package "$PACKAGE_NAME" --no-default-features --features "$gpui_features" --target "$TARGET"
             CROSS_CONFIG=./builds/CrossFromMacARM.toml sotf_build_external_plugin_worker "$PROJECT_ROOT/../sotf-daw" "$TARGET_DIR" "$TARGET" cross
         else
             log_info "Building native Linux binary..."
-            cargo build --profile dist --package "$PACKAGE_NAME" --features "$gpui_features"
+            cargo build --profile dist --package "$PACKAGE_NAME" --no-default-features --features "$gpui_features"
             sotf_build_external_plugin_worker "$PROJECT_ROOT/../sotf-daw" "$TARGET_DIR" "${CARGO_BUILD_TARGET:-}" cargo
         fi
 

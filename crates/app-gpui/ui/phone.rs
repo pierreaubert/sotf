@@ -668,6 +668,10 @@ impl PlayerView {
             .into_any_element()
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Keep the phone home screen layout together"
+    )]
     fn render_home_screen_phone(&self, cx: &mut Context<Self>) -> AnyElement {
         let d = Ds::from_cx(cx);
         let text = self.phone_translations(cx);
@@ -2077,17 +2081,17 @@ impl PlayerView {
             (
                 state.app.ui_state.theme.clone(),
                 track
-                    .map(|track| track.display_title().unwrap_or_else(|| text.untitled()))
-                    .unwrap_or(text.nothing_playing)
+                    .map_or(text.nothing_playing, |track| {
+                        track.display_title().unwrap_or_else(|| text.untitled())
+                    })
                     .to_owned(),
                 track
-                    .map(|track| {
+                    .map_or(text.choose_music, |track| {
                         track
                             .artist
                             .as_deref()
                             .unwrap_or_else(|| text.unknown_artist())
                     })
-                    .unwrap_or(text.choose_music)
                     .to_owned(),
                 item.map_or_else(|| "SOTF".to_string(), |item| item.album.title.clone()),
                 item.and_then(|item| item.album.album_art_path.clone()),

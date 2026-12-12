@@ -17,6 +17,7 @@ use gpui_themes::{
 use gpui_ui_kit::theme::{Theme as UiKitTheme, ThemeVariant as UiKitThemeVariant};
 
 /// Use the font bundled with the tvOS app for every design language.
+#[must_use]
 pub fn platform_design_system(mut system: gpui_design::DesignSystem) -> gpui_design::DesignSystem {
     #[cfg(target_os = "tvos")]
     {
@@ -188,14 +189,14 @@ impl Theme {
             // dedicated focus-ring field.
             focus_ring: match id {
                 ThemeId::Light => UiKitTheme::light().focus_ring,
-                ThemeId::Dark => UiKitTheme::dark().focus_ring,
-                ThemeId::Midnight => UiKitTheme::dark().focus_ring,
-                ThemeId::Forest => UiKitTheme::dark().focus_ring,
-                ThemeId::BlackAndWhite => UiKitTheme::dark().focus_ring,
-                ThemeId::Onyx => UiKitTheme::dark().focus_ring,
-                ThemeId::Protanopia => UiKitTheme::dark().focus_ring,
-                ThemeId::Deuteranopia => UiKitTheme::dark().focus_ring,
-                ThemeId::Tritanopia => UiKitTheme::dark().focus_ring,
+                ThemeId::Dark
+                | ThemeId::Midnight
+                | ThemeId::Forest
+                | ThemeId::BlackAndWhite
+                | ThemeId::Onyx
+                | ThemeId::Protanopia
+                | ThemeId::Deuteranopia
+                | ThemeId::Tritanopia => UiKitTheme::dark().focus_ring,
             },
             success: self.success,
             warning: self.warning,
@@ -354,7 +355,7 @@ impl Theme {
         theme.plugin_palette.band_colors = editor_theme
             .band_colors
             .iter()
-            .map(|color| color.to_rgba())
+            .map(gpui_ui_kit::Color::to_rgba)
             .collect();
         theme.plugin_palette.channel_colors = theme.plugin_palette.band_colors.clone();
         theme.plugin_palette.eq_curve_colors = EQCurveColors {

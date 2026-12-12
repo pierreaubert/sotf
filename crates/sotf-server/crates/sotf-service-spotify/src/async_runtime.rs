@@ -34,7 +34,7 @@ impl AsyncRuntime {
     }
 
     /// Reject contexts where a synchronous bridge cannot drive the caller's runtime.
-    pub(super) fn ensure_supported(&self) -> Result<(), ServiceError> {
+    pub(super) fn ensure_supported() -> Result<(), ServiceError> {
         if let Ok(handle) = tokio::runtime::Handle::try_current()
             && !matches!(
                 handle.runtime_flavor(),
@@ -52,7 +52,7 @@ impl AsyncRuntime {
         &self,
         fut: impl std::future::Future<Output = Result<T, ServiceError>>,
     ) -> Result<T, ServiceError> {
-        self.ensure_supported()?;
+        Self::ensure_supported()?;
         match tokio::runtime::Handle::try_current() {
             Ok(handle) => tokio::task::block_in_place(|| handle.block_on(fut)),
             Err(_) => self.fallback().block_on(fut),

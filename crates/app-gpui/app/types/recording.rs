@@ -389,6 +389,9 @@ impl RecordingState {
     }
 
     /// Compute the identity an explicit retake registry must bind.
+    ///
+    /// # Errors
+    /// Returns an error if no saved imported recording is open or any take lacks a source address.
     pub fn field_retake_session_id(&self) -> Result<String, String> {
         if self.imported_session.is_none()
             || self
@@ -403,7 +406,7 @@ impl RecordingState {
             .iter()
             .map(|take| take.imported_source.as_ref())
             .collect();
-        if sources.is_empty() || sources.iter().any(|source| source.is_none()) {
+        if sources.is_empty() || sources.iter().any(Option::is_none) {
             return Err("The recording has unknown source addresses".into());
         }
         let snapshot = serde_json::json!({"inputs": self.model.capture_input_snapshot(), "directory": self.recording_directory, "sources": sources});
@@ -413,6 +416,13 @@ impl RecordingState {
     }
 
     /// Build a one-route registry from the explicitly selected acquisition.
+    ///
+    /// # Errors
+    /// Returns an error if capture is busy, the preset mismatches, or routing/devices are incomplete.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "Public API matches validate_field_retake and stage_field_retake"
+    )]
     pub fn field_retake_registration(
         &self,
         request: &sotf_report_host::FieldRetakeRequest,
@@ -458,12 +468,15 @@ impl RecordingState {
                 input_device_id: self.recording_config.device_id.clone(),
                 output_channel,
                 input_channel: u16::try_from(input_channel)
-                    .map_err(|_| "Input channel exceeds supported range")?,
+                    .map_err(|_err| "Input channel exceeds supported range")?,
             }],
         })
     }
 
     /// Validate the requested route against the current wizard without mutation.
+    ///
+    /// # Errors
+    /// Returns an error if the session identity, devices, acquisition, or microphone mapping does not match.
     pub fn validate_field_retake(
         &self,
         request: &sotf_report_host::FieldRetakeRequest,
@@ -520,6 +533,9 @@ impl RecordingState {
     }
 
     /// Preselect one validated route; this never starts capture.
+    ///
+    /// # Errors
+    /// Returns an error if route validation fails.
     pub fn stage_field_retake(
         &mut self,
         request: sotf_report_host::FieldRetakeRequest,

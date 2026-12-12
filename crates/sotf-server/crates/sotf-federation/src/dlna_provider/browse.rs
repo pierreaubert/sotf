@@ -3,13 +3,15 @@ use super::extract::extract_xml_text;
 use super::parse::soap_post;
 use crate::provider::ProviderError;
 
-/// Browse a ContentDirectory page and return its reported counts.
+pub(super) type BrowseCountsPage = (String, Option<u32>, Option<u32>, Option<String>);
+
+/// Browse a `ContentDirectory` page and return its reported counts.
 pub(super) fn browse_with_counts_blocking(
     control_url: &str,
     object_id: &str,
     start: u32,
     count: u32,
-) -> Result<(String, Option<u32>, Option<u32>, Option<String>), ProviderError> {
+) -> Result<BrowseCountsPage, ProviderError> {
     let body = format!(
         r#"<?xml version="1.0" encoding="utf-8"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">

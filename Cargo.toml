@@ -24,10 +24,9 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.7.19"
+version = "0.7.20"
 authors = ["Pierre F. Aubert pierre@spinorama.org"]
 edition = "2024"
-rust-version = "1.99.0"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/pierreaubert/sotf"
 keywords = ["audio", "dsp", "eq"]
@@ -112,10 +111,10 @@ rustfft = "6.4"
 realfft = "3.5"
 
 # Shared numerical and acoustic crates from sibling workspaces.
-math-iir-fir = { version = "0.5", git = "https://github.com/pierreaubert/math-audio", rev = "7373753147899a886ab716bb7749e4ee11feef18" }
-math-optimisation = { version = "0.6", git = "https://github.com/pierreaubert/math-audio", rev = "7373753147899a886ab716bb7749e4ee11feef18" }
-math-dsp = { version = "0.5", git = "https://github.com/pierreaubert/math-audio", rev = "7373753147899a886ab716bb7749e4ee11feef18" }
-math-rir = { version = "0.5.12", git = "https://github.com/pierreaubert/math-audio", rev = "7373753147899a886ab716bb7749e4ee11feef18" }
+math-iir-fir = { version = "0.5", git = "https://github.com/pierreaubert/math-audio", rev = "99312dd7baf398b2641184c1e55e818e28b78c01" }
+math-optimisation = { version = "0.6", git = "https://github.com/pierreaubert/math-audio", rev = "99312dd7baf398b2641184c1e55e818e28b78c01" }
+math-dsp = { version = "0.5", git = "https://github.com/pierreaubert/math-audio", rev = "99312dd7baf398b2641184c1e55e818e28b78c01" }
+math-rir = { version = "0.5.12", git = "https://github.com/pierreaubert/math-audio", rev = "99312dd7baf398b2641184c1e55e818e28b78c01" }
 autoeq-core = { path = "../autoeq/crates/autoeq-core" }
 autoeq-optim = { path = "../autoeq/crates/autoeq-optim" }
 autoeq-workflow = { path = "../autoeq/crates/autoeq-workflow" }
@@ -294,9 +293,9 @@ unused_result_ok = "warn"
 
 # May cause issues with structured logging otherwise.
 literal_string_with_formatting_args = "allow"
-# Duplicate transitive versions (e.g. wit-bindgen 0.51 vs 0.57) stay
-# visible as warnings instead of being silently allowed.
-multiple_crate_versions = "warn"
+# Transitive dependency conflicts (e.g. wit-bindgen 0.51 vs 0.57) are not
+# fixable from this workspace.
+multiple_crate_versions = "allow"
 # `if denom > 0 { a / denom } else { fallback }` reads more clearly than
 # `a.checked_div(denom).unwrap_or(fallback)` for percent / rate computations
 # scattered across the audio engine.

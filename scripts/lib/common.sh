@@ -27,8 +27,13 @@ sotf_version() {
 # Argument: path to project root (defaults to sotf_project_root).
 sotf_gpui_d3rs_license() {
     local root="${1:-$(sotf_project_root)}"
-    cargo metadata --manifest-path "$root/Cargo.toml" \
-        --format-version 1 2>/dev/null \
+    local host_triple=""
+    host_triple="$(rustc -vV 2>/dev/null | awk '/^host:/ { print $2 }')"
+    local meta_args=(--manifest-path "$root/Cargo.toml" --format-version 1)
+    if [ -n "$host_triple" ]; then
+        meta_args+=(--filter-platform "$host_triple")
+    fi
+    cargo metadata "${meta_args[@]}" 2>/dev/null \
         | python3 -c '
 import json, os, sys
 try:

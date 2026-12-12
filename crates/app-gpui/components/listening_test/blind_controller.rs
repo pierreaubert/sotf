@@ -311,10 +311,6 @@ impl PlayerView {
         clippy::too_many_lines,
         reason = "Keep the ordered UI workflow and its state updates in one operation"
     )]
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "Bounded UI controls deliberately round parameter values and navigation indices"
-    )]
     pub(super) fn prepare_current_listening_session(&mut self, cx: &mut Context<Self>) {
         if self.comparison_setup_locked(cx) {
             return;
@@ -764,6 +760,7 @@ impl PlayerView {
                         .map(|file| file.path().to_path_buf())
                 };
                 let Some(path) = path else { return };
+                #[allow(unused_mut, reason = "Mutated on Android when publish_export fails")]
                 let mut result = if load {
                     load_ab_test_session(&path).map(Some)
                 } else if let Some(session) = session.as_ref() {
@@ -829,7 +826,7 @@ impl PlayerView {
                             }
                         }
                         Ok(None) => listening.status = localized.session_saved.into(),
-                        Err(error) => listening.status = error.to_string(),
+                        Err(error) => listening.status = error,
                     }
                     cx.notify();
                 });

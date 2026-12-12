@@ -3,7 +3,7 @@ use super::types::BrowsePage;
 use crate::provider::ProviderError;
 use std::collections::HashSet;
 
-/// Source of paged ContentDirectory results.
+/// Source of paged `ContentDirectory` results.
 pub trait BrowseSource {
     /// Requests one page of browse results.
     ///

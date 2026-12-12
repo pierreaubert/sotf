@@ -56,10 +56,17 @@ const FIELD_RETAKE_UNSUPPORTED_MESSAGE: &str =
     "This report file operation is not available on iOS or tvOS yet";
 
 impl PlayerView {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Keep the field retake registration flow and atomic file write together"
+    )]
     pub(crate) fn register_field_retake(&mut self, index: usize, cx: &mut Context<Self>) {
         #[cfg(target_os = "android")]
         {
-            self.report_error("This report file operation is not available on Android yet".into(), cx);
+            self.report_error(
+                "This report file operation is not available on Android yet".into(),
+                cx,
+            );
         }
         #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
@@ -188,6 +195,14 @@ impl PlayerView {
         Some(roomeq_workflow::final_ledger::canonical_graph_identity(&graph).fingerprint)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "Used on Android to report unsupported report file operations"
+    )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Keep the field retake validation and staging workflow together"
+    )]
     fn request_field_retake(
         &mut self,
         request: sotf_report_host::FieldRetakeRequest,
@@ -198,7 +213,10 @@ impl PlayerView {
     ) {
         #[cfg(target_os = "android")]
         {
-            self.report_error("This report file operation is not available on Android yet".into(), cx);
+            self.report_error(
+                "This report file operation is not available on Android yet".into(),
+                cx,
+            );
         }
         #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         cx.spawn(async move |view, cx| {
@@ -285,16 +303,20 @@ impl PlayerView {
                         let preset = view.field_retake_preset_id(cx);
                         view.state.update(cx, |state, _| {
                             let recording = &mut state.app.measurement_state.recording_state;
-                            if recording.pending_field_retake.is_some() || recording.pending_field_registration.is_some() {
-                                return Err("Finish or cancel the current field retake first".to_string());
+                            if recording.pending_field_retake.is_some()
+                                || recording.pending_field_registration.is_some()
+                            {
+                                return Err(
+                                    "Finish or cancel the current field retake first".to_string()
+                                );
                             }
                             recording.stage_field_retake(
-                                    request,
-                                    registry,
-                                    preset,
-                                    graph_path,
-                                    report_path,
-                                )
+                                request,
+                                registry,
+                                preset,
+                                graph_path,
+                                report_path,
+                            )
                         })
                     });
                 match result {
@@ -315,7 +337,10 @@ impl PlayerView {
     pub(crate) fn open_saved_field_report(&mut self, cx: &mut Context<Self>) {
         #[cfg(target_os = "android")]
         {
-            self.report_error("This report file operation is not available on Android yet".into(), cx);
+            self.report_error(
+                "This report file operation is not available on Android yet".into(),
+                cx,
+            );
         }
         #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
         {
@@ -610,7 +635,10 @@ fn open_native_report_window(
             ..Default::default()
         },
         move |_, cx| {
-            #[cfg(any(feature = "dev-api", not(any(target_os = "android", target_os = "ios", target_os = "tvos"))))]
+            #[cfg(any(
+                feature = "dev-api",
+                not(any(target_os = "android", target_os = "ios", target_os = "tvos"))
+            ))]
             let document = std::sync::Arc::clone(report.document());
             let view = cx.new(|_| ReportView::from_prepared(report).with_dark_appearance(dark));
             cx.new(|cx| {
@@ -623,7 +651,7 @@ fn open_native_report_window(
                             let graph = origin.graph.clone();
                             let field = origin.field.clone();
                             let _ = origin.owner.update(cx, |view, cx| {
-                                view.request_field_retake(request, register, graph, field, cx)
+                                view.request_field_retake(request, register, graph, field, cx);
                             });
                         },
                     )
@@ -636,11 +664,23 @@ fn open_native_report_window(
                         not(any(target_os = "android", target_os = "ios", target_os = "tvos"))
                     ))]
                     document,
-                    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
+                    #[cfg(not(any(
+                        target_os = "android",
+                        target_os = "ios",
+                        target_os = "tvos"
+                    )))]
                     save_label,
-                    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
+                    #[cfg(not(any(
+                        target_os = "android",
+                        target_os = "ios",
+                        target_os = "tvos"
+                    )))]
                     saving: false,
-                    #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos")))]
+                    #[cfg(not(any(
+                        target_os = "android",
+                        target_os = "ios",
+                        target_os = "tvos"
+                    )))]
                     save_error: None,
                 }
             })

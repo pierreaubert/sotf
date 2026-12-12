@@ -74,7 +74,10 @@ pub struct AutoAcceptTofuVerifier {
     target_port: u16,
 }
 
-#[allow(deprecated)]
+#[allow(
+    deprecated,
+    reason = "implementing deprecated AutoAcceptTofuVerifier for compatibility"
+)]
 impl AutoAcceptTofuVerifier {
     /// Create a verifier that scopes TOFU entries to the given target port.
     pub fn with_port(store: Arc<Mutex<TofuStore>>, target_port: u16) -> Self {
@@ -96,13 +99,13 @@ struct ExpectedFingerprintVerifier(String);
 impl ServerCertVerifier for ExpectedFingerprintVerifier {
     fn verify_server_cert(
         &self,
-        cert: &CertificateDer<'_>,
+        end_entity: &CertificateDer<'_>,
         _intermediates: &[CertificateDer<'_>],
         _name: &ServerName<'_>,
         _ocsp: &[u8],
         _now: UnixTime,
     ) -> Result<ServerCertVerified, Error> {
-        if crate::cert_gen::fingerprint(cert) == self.0 {
+        if crate::cert_gen::fingerprint(end_entity) == self.0 {
             Ok(ServerCertVerified::assertion())
         } else {
             Err(Error::General(
@@ -190,8 +193,8 @@ impl ServerCertVerifier for ProbeVerifier {
 /// # Errors
 /// Returns an error if the endpoint cannot be reached or the TLS handshake fails.
 pub async fn probe_server_fingerprint(host: &str, port: u16) -> Result<String, String> {
-    let server_name =
-        ServerName::try_from(host.to_owned()).map_err(|_| "invalid TLS server name".to_string())?;
+    let server_name = ServerName::try_from(host.to_owned())
+        .map_err(|e| format!("invalid TLS server name: {e}"))?;
     let config = rustls::ClientConfig::builder()
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(ProbeVerifier))
@@ -316,7 +319,10 @@ impl ServerCertVerifier for TofuVerifier {
     }
 }
 
-#[allow(deprecated)]
+#[allow(
+    deprecated,
+    reason = "implementing ServerCertVerifier for deprecated AutoAcceptTofuVerifier"
+)]
 impl ServerCertVerifier for AutoAcceptTofuVerifier {
     fn verify_server_cert(
         &self,
@@ -400,7 +406,7 @@ pub fn build_client_tls_config(
 #[deprecated(
     note = "Pins before handshake verification and without consent; use probe_server_fingerprint and explicit approval with TofuVerifier"
 )]
-#[allow(deprecated)]
+#[allow(deprecated, reason = "forwarding to deprecated AutoAcceptTofuVerifier")]
 pub fn build_auto_accept_client_tls_config_for_port(
     tofu_store: Arc<Mutex<TofuStore>>,
     target_port: u16,

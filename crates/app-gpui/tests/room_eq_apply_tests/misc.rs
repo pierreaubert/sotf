@@ -1,8 +1,8 @@
 use math_audio_iir_fir::BiquadFilterType;
 use math_audio_iir_fir::{Biquad, BiquadFilterType as AutoeqBiquadFilterType};
-use roomeq_model::dsp::output::create_eq_plugin;
 use roomeq_engine::spectral_align::SpectralAlignmentResult;
 use roomeq_engine::spectral_align::create_alignment_plugins;
+use roomeq_model::dsp::output::create_eq_plugin;
 use sotf_audio_player::room_eq_types::{ChannelDspChain, DspPluginConfig};
 use sotf_audio_player::{EQFilter, PluginGraph, PluginSettings, PluginType};
 use sotf_audio_player_gpui::{classify_channel_eq_filters, upsert_named_room_eq_plugins};

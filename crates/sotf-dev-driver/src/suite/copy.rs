@@ -33,7 +33,10 @@ pub(super) fn copy_room_eq_quickstart(example: RoomEqQuickstart, qa_dir: &Path) 
         RoomEqQuickstart::MainsAndSub | RoomEqQuickstart::ProtectedMainsAndSub => "2.1.json",
     };
     let destination = qa_dir.join("room-eq-import");
-    copy_dir_recursive(&source.join("measurements"), &destination.join("measurements"))?;
+    copy_dir_recursive(
+        &source.join("measurements"),
+        &destination.join("measurements"),
+    )?;
     let input = source.join(name);
     let output = destination.join("room.json");
     if matches!(example, RoomEqQuickstart::ProtectedMainsAndSub) {

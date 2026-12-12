@@ -391,6 +391,10 @@ enum AssignmentScheme {
 }
 
 impl AssignmentScheme {
+    #[allow(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde skip_serializing_if requires &self"
+    )]
     fn is_legacy(&self) -> bool {
         *self == Self::LegacyPaired
     }

@@ -2275,10 +2275,9 @@ impl PlayerView {
     }
 
     /// Prepare output, graph, and receipt for a source with an explicit format.
-    #[allow(clippy::too_many_arguments)]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Keep the ordered playback workflow and state updates in one operation"
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Playback preparation accepts the explicit format and queue flags together"
     )]
     #[expect(
         clippy::float_cmp,

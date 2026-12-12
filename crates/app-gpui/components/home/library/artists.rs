@@ -24,6 +24,10 @@ impl PlayerView {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Keep the declarative album row list layout together"
+    )]
     fn render_album_rows(&self, artist_first: bool, cx: &mut Context<Self>) -> AnyElement {
         let state = self.state.read(cx);
         let count = state.app.filtered_albums().len();

@@ -200,8 +200,8 @@ impl TofuStore {
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
+            options.mode(0o600)
+        };
         let file = options
             .open(self.path.with_extension("lock"))
             .map_err(|e| format!("open known_hosts lock: {e}"))?;
@@ -467,7 +467,10 @@ mod tests {
         assert_eq!(store.list().len(), 8);
         for index in 0..8 {
             assert_eq!(
-                store.check(&format!("host{index}.example:443"), &format!("aa:{index:02}")),
+                store.check(
+                    &format!("host{index}.example:443"),
+                    &format!("aa:{index:02}")
+                ),
                 TofuResult::Trusted,
                 "host{index} lost under concurrent writes"
             );

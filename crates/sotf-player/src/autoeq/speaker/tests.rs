@@ -361,7 +361,7 @@ fn curve_optimization_preserves_response_without_inventing_spinorama_data() {
         ..Default::default()
     };
     let mut config = SpeakerOptimizationConfig::default();
-    config.args.maxeval = 10;
+    config.args.maxeval = 30;
     config.args.population = 10;
     config.args.num_filters = 1;
     let result = super::optimize::optimize_from_curve(&curve, &config, None)

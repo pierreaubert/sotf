@@ -1024,7 +1024,7 @@ impl PlayerView {
                         move |view, _: &ClickEvent, _window, cx| {
                             let server_id = server_id_for_approval.clone();
                             view.state.update(cx, |state, _cx| {
-                                state.app.approve_remote_server_certificate(&server_id)
+                                state.app.approve_remote_server_certificate(&server_id);
                             });
                             cx.notify();
                         },

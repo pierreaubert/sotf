@@ -77,11 +77,9 @@ impl TrustedClientStore {
         let previous = self.clients.clone();
         self.clients = read_clients(&self.path)?;
         let removed = self.clients.remove(fingerprint).is_some();
-        if removed {
-            if let Err(error) = self.save() {
-                self.clients = previous;
-                return Err(error);
-            }
+        if removed && let Err(error) = self.save() {
+            self.clients = previous;
+            return Err(error);
         }
         Ok(removed)
     }
@@ -119,8 +117,8 @@ impl TrustedClientStore {
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
+            options.mode(0o600)
+        };
         let file = options
             .open(self.path.with_extension("lock"))
             .map_err(|e| format!("open trusted_clients lock: {e}"))?;

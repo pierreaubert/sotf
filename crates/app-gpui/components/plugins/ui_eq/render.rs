@@ -3420,7 +3420,7 @@ pub(crate) fn adjust_eq_global_control(
                     ..
                 },
                 EqGlobalControl::StandardOversampling(factor),
-            ) if *topology != 1.0 => {
+            ) if (*topology - 1.0).abs() > f64::EPSILON => {
                 *oversampling = factor;
             }
             (PluginSettings::LinearPhaseEq { num_filters, .. }, EqGlobalControl::LpNumFilters) => {

@@ -175,8 +175,12 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           mkdir -p dist
-          cargo build --release -p sotf-tui --bin sotf-tui
-          cp target/release/sotf-tui.exe "dist/sotf-tui-${VERSION}-windows-x86_64.exe"
+          source scripts/lib/common.sh
+          sotf_prepare_report_assets "$PWD"
+          cargo build --profile dist -p sotf-tui --no-default-features --features iamf,streaming,hls,tidal,spotify --bin sotf-tui
+          cargo build --profile dist -p sotf-gpui --bin sotf-desktop --features shipping
+          cargo build --profile dist --manifest-path ../sotf-daw/Cargo.toml --target-dir target -p sotf-host --bin sotf-external-plugin-worker --bin sotf-windows-sandbox-launcher
+          cp target/dist/sotf-tui.exe "dist/sotf-tui-${VERSION}-windows-x86_64.exe"
 
       - name: Sign Windows executables
         if: env.WINDOWS_CERT_THUMBPRINT != ''

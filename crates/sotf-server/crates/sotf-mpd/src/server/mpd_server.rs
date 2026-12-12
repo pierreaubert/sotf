@@ -67,13 +67,7 @@ impl MpdServer {
         self.tls_acceptor = Some(acceptor);
     }
 
-    /// Start the MPD server. This runs until the cancellation token is triggered.
-    ///
-    /// # Errors
-    /// Returns an error if the server cannot bind to the configured address.
-    pub async fn run(&self, cancel: tokio::sync::watch::Receiver<bool>) -> Result<(), String> {
-        let addr = format!("{}:{}", self.config.bind_address, self.config.port);
-
+    fn validate_startup_config(&self, addr: &str) -> Result<(), String> {
         if self.config.auth_mode == MpdAuthMode::Certificate && !self.config.tls_enabled {
             return Err("MPD certificate authentication requires TLS".into());
         }
@@ -94,15 +88,26 @@ impl MpdServer {
         // failure mode for a network-facing service, so bail out instead of
         // silently accepting cleartext on `0.0.0.0:6600`.
         #[cfg(feature = "tls")]
-        {
-            if self.config.tls_enabled && self.tls_acceptor.is_none() {
-                return Err(format!(
-                    "MPD configured with tls_enabled=true but no TLS acceptor installed; \
-                     refusing to bind {addr} to avoid silently accepting plaintext. \
-                     Call MpdServer::set_tls_acceptor() before run(), or set tls_enabled=false."
-                ));
-            }
+        if self.config.tls_enabled && self.tls_acceptor.is_none() {
+            return Err(format!(
+                "MPD configured with tls_enabled=true but no TLS acceptor installed; \
+                 refusing to bind {addr} to avoid silently accepting plaintext. \
+                 Call MpdServer::set_tls_acceptor() before run(), or set tls_enabled=false."
+            ));
         }
+        #[cfg(not(feature = "tls"))]
+        let _ = addr;
+
+        Ok(())
+    }
+
+    /// Start the MPD server. This runs until the cancellation token is triggered.
+    ///
+    /// # Errors
+    /// Returns an error if the server cannot bind to the configured address.
+    pub async fn run(&self, cancel: tokio::sync::watch::Receiver<bool>) -> Result<(), String> {
+        let addr = format!("{}:{}", self.config.bind_address, self.config.port);
+        self.validate_startup_config(&addr)?;
 
         let listener = TcpListener::bind(&addr)
             .await

@@ -79,6 +79,10 @@ pub(crate) fn build_authorize_request(client: &SpotifyOAuthClient, scopes: &[&st
 
 /// Wait for the OAuth callback on `listener` and return the authorization
 /// code. Gives up after `timeout` and verifies the CSRF `state` parameter.
+#[allow(
+    clippy::too_many_lines,
+    reason = "Loopback OAuth listener handles preconnect retries, favicon probes, CSRF validation, and HTTP response"
+)]
 pub(crate) fn await_auth_code(
     listener: &TcpListener,
     expected_state: &CsrfToken,
@@ -117,9 +121,45 @@ pub(crate) fn await_auth_code(
         let _ = stream.set_read_timeout(Some(read_timeout));
 
         let mut request_line = String::new();
-        let bytes_read = BufReader::new((&stream).take(MAX_CALLBACK_REQUEST_LINE_BYTES + 1))
+        let bytes_read = match BufReader::new((&stream).take(MAX_CALLBACK_REQUEST_LINE_BYTES + 1))
             .read_line(&mut request_line)
-            .map_err(|e| ServiceError::NetworkError(format!("OAuth callback read failed: {e}")))?;
+        {
+            Ok(n) => n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::ConnectionReset
+                        | std::io::ErrorKind::BrokenPipe
+                        | std::io::ErrorKind::UnexpectedEof
+                ) =>
+            {
+                if Instant::now() >= deadline {
+                    return Err(ServiceError::AuthError(
+                        "Timed out waiting for the Spotify OAuth callback; \
+                         login was not completed in the browser"
+                            .to_string(),
+                    ));
+                }
+                continue;
+            }
+            Err(e) => {
+                return Err(ServiceError::NetworkError(format!(
+                    "OAuth callback read failed: {e}"
+                )));
+            }
+        };
+        if bytes_read == 0 || request_line.trim().is_empty() {
+            if Instant::now() >= deadline {
+                return Err(ServiceError::AuthError(
+                    "Timed out waiting for the Spotify OAuth callback; \
+                     login was not completed in the browser"
+                        .to_string(),
+                ));
+            }
+            continue;
+        }
         if bytes_read as u64 > MAX_CALLBACK_REQUEST_LINE_BYTES {
             return Err(ServiceError::Other(
                 "OAuth callback request line exceeded maximum allowed size".to_string(),
@@ -440,6 +480,31 @@ mod tests {
             }
             other => panic!("expected AuthError, got: {other:?}"),
         }
+    }
+
+    #[test]
+    fn await_auth_code_ignores_empty_preconnect_socket() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let state = CsrfToken::new("expected-state".to_string());
+
+        std::thread::spawn(move || {
+            // Simulate a browser speculative preconnect that closes without sending bytes.
+            let preconnect = std::net::TcpStream::connect(addr).unwrap();
+            drop(preconnect);
+
+            let mut stream = std::net::TcpStream::connect(addr).unwrap();
+            stream
+                .write_all(
+                    b"GET /callback?code=good-code&state=expected-state HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n",
+                )
+                .unwrap();
+            let mut buf = Vec::new();
+            let _ = stream.read_to_end(&mut buf);
+        });
+
+        let code = await_auth_code(&listener, &state, Duration::from_secs(5)).unwrap();
+        assert_eq!(code.secret(), "good-code");
     }
 
     #[test]

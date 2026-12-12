@@ -174,7 +174,7 @@ build_all() {
             # Release cuts use the `dist` profile (fat LTO + codegen-units=1).
             # See [profile.dist] in root Cargo.toml. Artifacts land in
             # target/<triple>/dist/ instead of target/<triple>/release/.
-            cargo build --profile dist --target aarch64-apple-darwin -p sotf-tui --features hal,onnx
+            cargo build --profile dist --target aarch64-apple-darwin -p sotf-tui --features hal,onnx,iamf,tidal,spotify
             cargo build --profile dist --target aarch64-apple-darwin -p sotf-gpui --features shipping,hal,onnx
             build_macos_plugin_helpers "$PROJECT_ROOT/../sotf-daw" "$PROJECT_ROOT/target" aarch64-apple-darwin
             cp "target/aarch64-apple-darwin/dist/sotf-tui"     "$DIST_DIR/sotf-tui-${VERSION}-macos-arm64"
@@ -184,7 +184,7 @@ build_all() {
         if should_build_arch "x86"; then
             log_info "=== macOS x86_64 (dynamic) ==="
             rustup target add x86_64-apple-darwin 2>/dev/null || true
-            cargo build --profile dist --target x86_64-apple-darwin -p sotf-tui --features hal
+            cargo build --profile dist --target x86_64-apple-darwin -p sotf-tui --features hal,iamf,tidal,spotify
             cargo build --profile dist --target x86_64-apple-darwin -p sotf-gpui --features shipping,hal
             build_macos_plugin_helpers "$PROJECT_ROOT/../sotf-daw" "$PROJECT_ROOT/target" x86_64-apple-darwin
             cp "target/x86_64-apple-darwin/dist/sotf-tui"     "$DIST_DIR/sotf-tui-${VERSION}-macos-x86_64"

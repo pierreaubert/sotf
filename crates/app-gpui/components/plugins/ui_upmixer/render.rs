@@ -1255,7 +1255,10 @@ fn render_compact_config_content(
 
 #[allow(
     clippy::too_many_arguments,
-    reason = "GPUI helpers share the complete rendering context"
+    clippy::too_many_lines,
+    clippy::needless_pass_by_value,
+    clippy::large_types_passed_by_value,
+    reason = "GPUI helpers share the complete rendering context and pass handles/translations by value"
 )]
 fn render_surround_bass_settings(
     d: &Ds,
@@ -1743,10 +1746,6 @@ fn render_summary_chip(
 #[expect(
     clippy::too_many_lines,
     reason = "Keep the declarative layout and its interaction handlers together"
-)]
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Element builders accept owned snapshots and clone handles into deferred callbacks"
 )]
 fn render_primary_control_strip(
     d: &Ds,

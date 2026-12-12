@@ -418,8 +418,7 @@ impl RoomEqScreenModel {
                 // Step 6 can disable formats that cannot represent
                 // this graph, with reasons, before the user clicks
                 // Export (sotf#192).
-                self.export_capabilities =
-                    roomeq_workflow::query_export_capabilities(&dsp_output);
+                self.export_capabilities = roomeq_workflow::query_export_capabilities(&dsp_output);
                 self.dsp_output = Some(*dsp_output);
                 self.artifact_dir = Some(artifact_dir);
                 // The event carries results of the run started at the

@@ -586,7 +586,7 @@ pub(crate) async fn probe_server_certificate_with_dir(
     dir: Option<&Path>,
 ) -> SotfApiResult<sotf_tls::TofuResult> {
     let url = url::Url::parse(base_url)
-        .map_err(|_| SotfApiClientError::InvalidConfig("invalid SOTF API URL".into()))?;
+        .map_err(|e| SotfApiClientError::InvalidConfig(format!("invalid SOTF API URL: {e}")))?;
     if url.scheme() != "https" {
         return Err(SotfApiClientError::InvalidConfig(
             "certificate probe requires HTTPS".into(),
@@ -604,14 +604,16 @@ pub(crate) async fn probe_server_certificate_with_dir(
         sotf_tls::client::probe_server_fingerprint(host, port),
     )
     .await
-    .map_err(|_| SotfApiClientError::InvalidConfig("certificate probe timed out".into()))?
+    .map_err(|_elapsed| SotfApiClientError::InvalidConfig("certificate probe timed out".into()))?
     .map_err(SotfApiClientError::InvalidConfig)?;
-    let options = sotf_api_tls_options(base_url, dir, None)?.expect("HTTPS has TLS options");
+    let options = sotf_api_tls_options(base_url, dir, None)?.ok_or_else(|| {
+        SotfApiClientError::InvalidConfig("certificate probe requires HTTPS".into())
+    })?;
     let key = canonical_url_host_port(&url, port)?;
     let mut store = options
         .store
         .lock()
-        .map_err(|_| SotfApiClientError::InvalidConfig("TOFU store lock poisoned".into()))?;
+        .map_err(|_poison| SotfApiClientError::InvalidConfig("TOFU store lock poisoned".into()))?;
     store.refresh().map_err(SotfApiClientError::InvalidConfig)?;
     Ok(store.check(&key, &fp))
 }
@@ -640,16 +642,18 @@ pub async fn rotate_server_certificate(base_url: &str, old: &str, new: &str) -> 
         ));
     }
     let url = url::Url::parse(base_url)
-        .map_err(|_| SotfApiClientError::InvalidConfig("invalid SOTF API URL".into()))?;
+        .map_err(|e| SotfApiClientError::InvalidConfig(format!("invalid SOTF API URL: {e}")))?;
     let port = url
         .port_or_known_default()
         .ok_or_else(|| SotfApiClientError::InvalidConfig("HTTPS URL has no port".into()))?;
     let key = canonical_url_host_port(&url, port)?;
-    let options = sotf_api_tls_options(base_url, None, None)?.expect("HTTPS has TLS options");
+    let options = sotf_api_tls_options(base_url, None, None)?.ok_or_else(|| {
+        SotfApiClientError::InvalidConfig("certificate rotation requires HTTPS".into())
+    })?;
     let mut store = options
         .store
         .lock()
-        .map_err(|_| SotfApiClientError::InvalidConfig("TOFU store lock poisoned".into()))?;
+        .map_err(|_poison| SotfApiClientError::InvalidConfig("TOFU store lock poisoned".into()))?;
     if store
         .replace_if_matches(&key, &old, &new)
         .map_err(SotfApiClientError::InvalidConfig)?
@@ -676,16 +680,18 @@ pub(crate) async fn approve_server_certificate_with_dir(
         ));
     }
     let url = url::Url::parse(base_url)
-        .map_err(|_| SotfApiClientError::InvalidConfig("invalid SOTF API URL".into()))?;
+        .map_err(|e| SotfApiClientError::InvalidConfig(format!("invalid SOTF API URL: {e}")))?;
     let port = url
         .port_or_known_default()
         .ok_or_else(|| SotfApiClientError::InvalidConfig("HTTPS URL has no port".into()))?;
     let key = canonical_url_host_port(&url, port)?;
-    let options = sotf_api_tls_options(base_url, dir, None)?.expect("HTTPS has TLS options");
+    let options = sotf_api_tls_options(base_url, dir, None)?.ok_or_else(|| {
+        SotfApiClientError::InvalidConfig("certificate approval requires HTTPS".into())
+    })?;
     let mut store = options
         .store
         .lock()
-        .map_err(|_| SotfApiClientError::InvalidConfig("TOFU store lock poisoned".into()))?;
+        .map_err(|_poison| SotfApiClientError::InvalidConfig("TOFU store lock poisoned".into()))?;
     match store
         .accept_unknown(&key, &expected, &key)
         .map_err(SotfApiClientError::InvalidConfig)?

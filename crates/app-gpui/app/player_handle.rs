@@ -289,6 +289,10 @@ impl PlayerHandle {
         }
     }
 
+    /// Seed a QA gapless transition event on the playback worker.
+    ///
+    /// # Errors
+    /// Returns an error if the playback worker command channel is disconnected.
     #[cfg(feature = "dev-api")]
     pub fn qa_seed_gapless_transition(
         &self,
@@ -305,6 +309,10 @@ impl PlayerHandle {
         })
     }
 
+    /// Enqueue a QA transport-replacement barrier on the playback worker.
+    ///
+    /// # Errors
+    /// Returns an error if the playback worker command channel is disconnected.
     #[cfg(feature = "dev-api")]
     pub fn qa_source_replacement_barrier(&self) -> Result<TransportReceipt, PlayerCommandError> {
         self.enqueue_replacing_transport("qa_source_replacement", true, |_| Ok(()))

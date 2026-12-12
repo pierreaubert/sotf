@@ -120,20 +120,29 @@ impl PlayerView {
             .get(selected_format_idx)
             .copied()
             .unwrap_or(EXPORT_FORMATS[0]);
-        let target_advice: Vec<&'static str> = export_format_for_index(selected_format_idx)
-            .map(|format| {
+        let target_advice: Vec<&'static str> =
+            export_format_for_index(selected_format_idx).map_or_default(|format| {
                 roomeq_workflow::query_config_export_advice(&room_config, format)
                     .into_iter()
                     .map(|item| match item.code {
-                        roomeq_workflow::ExportConfigAdviceCode::RoutedBassManagement => translations.roomeq_target_routed,
-                        roomeq_workflow::ExportConfigAdviceCode::RoutedBassManagementUnsupported => translations.roomeq_target_routing_unsupported,
-                        roomeq_workflow::ExportConfigAdviceCode::MandatoryRuntimeLimiter => translations.roomeq_target_limiter,
-                        roomeq_workflow::ExportConfigAdviceCode::NormalizedMagnitudeProfile => translations.roomeq_target_normalized_profile,
-                        roomeq_workflow::ExportConfigAdviceCode::FinalGraphRequired => translations.roomeq_target_final_check,
+                        roomeq_workflow::ExportConfigAdviceCode::RoutedBassManagement => {
+                            translations.roomeq_target_routed
+                        }
+                        roomeq_workflow::ExportConfigAdviceCode::RoutedBassManagementUnsupported => {
+                            translations.roomeq_target_routing_unsupported
+                        }
+                        roomeq_workflow::ExportConfigAdviceCode::MandatoryRuntimeLimiter => {
+                            translations.roomeq_target_limiter
+                        }
+                        roomeq_workflow::ExportConfigAdviceCode::NormalizedMagnitudeProfile => {
+                            translations.roomeq_target_normalized_profile
+                        }
+                        roomeq_workflow::ExportConfigAdviceCode::FinalGraphRequired => {
+                            translations.roomeq_target_final_check
+                        }
                     })
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         // Serialize only the optimizer config — RoomConfig itself can't serialize
         // because MeasurementSource::InMemory(Curve) has #[serde(skip)]
         let room_config_json =

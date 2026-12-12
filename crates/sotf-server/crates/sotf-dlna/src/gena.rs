@@ -50,6 +50,7 @@ impl GenaRegistry {
         service: &str,
         headers: &[(String, String)],
         initial_event: String,
+        peer_ip: Option<std::net::IpAddr>,
     ) -> GenaResponse {
         let sid_header = header(headers, "sid");
         let callback_header = header(headers, "callback");
@@ -82,7 +83,7 @@ impl GenaRegistry {
         let Some(callback_header) = callback_header else {
             return GenaResponse::error(412);
         };
-        let Some(callback) = parse_callback(callback_header) else {
+        let Some(callback) = parse_callback(callback_header, peer_ip) else {
             return GenaResponse::error(412);
         };
 
@@ -240,7 +241,7 @@ fn timeout_header(timeout: Duration) -> String {
     format!("Second-{}", timeout.as_secs())
 }
 
-fn parse_callback(value: &str) -> Option<Callback> {
+fn parse_callback(value: &str, peer_ip: Option<std::net::IpAddr>) -> Option<Callback> {
     let callback = value
         .split('<')
         .nth(1)
@@ -286,7 +287,7 @@ fn parse_callback(value: &str) -> Option<Callback> {
         (hostname.to_string(), port, format!("{hostname}:{port}"))
     };
 
-    if port == 0 || path.len() > 2048 || !is_allowed_gena_callback_host(&connect_host) {
+    if port == 0 || path.len() > 2048 || !is_allowed_gena_callback_host(&connect_host, peer_ip) {
         return None;
     }
     Some(Callback {
@@ -297,13 +298,17 @@ fn parse_callback(value: &str) -> Option<Callback> {
     })
 }
 
-/// Prevent UPnP/GENA "CallStranger" (CVE-2020-12695) SSRF and WAN reflection:
+/// Prevent UPnP/GENA "`CallStranger`" (CVE-2020-12695) SSRF and WAN reflection:
 /// require a numeric IP literal on a local/private network (never public WAN
 /// addresses, DNS hostnames, multicast/unspecified, or cloud metadata IPs).
-fn is_allowed_gena_callback_host(host: &str) -> bool {
+/// Loopback callbacks (`127.0.0.1` / `::1`) are only permitted when the
+/// subscribing peer itself connected from loopback, preventing a LAN peer from
+/// pivoting GENA `NOTIFY` requests into localhost-only services.
+fn is_allowed_gena_callback_host(host: &str, peer_ip: Option<std::net::IpAddr>) -> bool {
     let Ok(ip) = host.parse::<std::net::IpAddr>() else {
         return false;
     };
+    let peer_is_loopback = peer_ip.is_some_and(|addr| addr.is_loopback());
     match ip {
         std::net::IpAddr::V4(v4) => {
             if v4.is_unspecified()
@@ -313,13 +318,19 @@ fn is_allowed_gena_callback_host(host: &str) -> bool {
             {
                 return false;
             }
-            v4.is_private() || v4.is_loopback() || v4.is_link_local()
+            if v4.is_loopback() {
+                return peer_is_loopback;
+            }
+            v4.is_private() || v4.is_link_local()
         }
         std::net::IpAddr::V6(v6) => {
             if v6.is_unspecified() || v6.is_multicast() {
                 return false;
             }
-            v6.is_loopback() || v6.is_unique_local() || v6.is_unicast_link_local()
+            if v6.is_loopback() {
+                return peer_is_loopback;
+            }
+            v6.is_unique_local() || v6.is_unicast_link_local()
         }
     }
 }
@@ -387,7 +398,8 @@ mod tests {
 
     #[test]
     fn parses_callback_with_ipv4_and_default_port() {
-        let callback = parse_callback("<http://127.0.0.1/events>").unwrap();
+        let loopback = Some(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+        let callback = parse_callback("<http://127.0.0.1/events>", loopback).unwrap();
         assert_eq!(callback.connect_host, "127.0.0.1");
         assert_eq!(callback.port, 80);
         assert_eq!(callback.path, "/events");
@@ -395,13 +407,20 @@ mod tests {
 
     #[test]
     fn rejects_unsafe_callback_urls() {
-        assert!(parse_callback("<https://127.0.0.1/events>").is_none());
-        assert!(parse_callback("<http://user@127.0.0.1/events>").is_none());
-        assert!(parse_callback("<http://127.0.0.1:0/events>").is_none());
-        assert!(parse_callback("<http://example.com/events>").is_none());
-        assert!(parse_callback("<http://8.8.8.8/events>").is_none());
-        assert!(parse_callback("<http://169.254.169.254/latest/meta-data/>").is_none());
-        assert!(parse_callback("<http://192.168.1.50:8080/events>").is_some());
+        let loopback = Some(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+        let lan_peer = Some(std::net::IpAddr::V4(std::net::Ipv4Addr::new(
+            192, 168, 1, 50,
+        )));
+        assert!(parse_callback("<https://127.0.0.1/events>", loopback).is_none());
+        assert!(parse_callback("<http://user@127.0.0.1/events>", loopback).is_none());
+        assert!(parse_callback("<http://127.0.0.1:0/events>", loopback).is_none());
+        assert!(parse_callback("<http://example.com/events>", lan_peer).is_none());
+        assert!(parse_callback("<http://8.8.8.8/events>", lan_peer).is_none());
+        assert!(parse_callback("<http://169.254.169.254/latest/meta-data/>", lan_peer).is_none());
+        assert!(parse_callback("<http://127.0.0.1:8080/events>", lan_peer).is_none());
+        assert!(parse_callback("<http://[::1]:8080/events>", lan_peer).is_none());
+        assert!(parse_callback("<http://127.0.0.1:8080/events>", None).is_none());
+        assert!(parse_callback("<http://192.168.1.50:8080/events>", lan_peer).is_some());
     }
 
     #[test]
