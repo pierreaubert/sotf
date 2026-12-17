@@ -429,7 +429,11 @@ impl PlayerView {
 
                         export_content
                     }),
-            );
+            )
+            .when(has_result, |s| {
+                s.child(self.render_room_eq_verify_in_room_card(cx))
+                    .child(self.render_room_eq_blind_abx_card(cx))
+            });
 
         stack
     }

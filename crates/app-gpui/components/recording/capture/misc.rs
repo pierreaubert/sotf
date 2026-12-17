@@ -141,6 +141,7 @@ impl PlayerView {
                         this.state.update(cx, |state, _| {
                             state.app.measurement_state.recording_state.signal_type =
                                 match value.as_ref() {
+                                    "Synchronized Sweep" => RecordingSignalType::SynchronizedSweep,
                                     "White Noise" => RecordingSignalType::WhiteNoise,
                                     "Pink Noise" => RecordingSignalType::PinkNoise,
                                     "MLS" => RecordingSignalType::Mls,
@@ -656,13 +657,15 @@ impl PlayerView {
                     let label = format!("Rig {} · source {} · seat {} · {:?}. Confirm preset {} is applied before starting.", pending.request.rig_id, pending.request.source_id, pending.request.seat_id, pending.request.role, pending.request.preset_id);
                     let start = view.clone();
                     let cancel = view.clone();
+                    let runtime_text =
+                        crate::app::i18n::RuntimeMessageTranslations::for_language(language);
                     stack.child(Text::new(label).size(TextSize::Xs).color(theme.text_primary))
                         .child(HStack::new().spacing(StackSpacing::Xs)
-                        .child(Button::new("start-field-retake", "Start retake").variant(ButtonVariant::Primary).size(ButtonSize::Sm)
+                        .child(Button::new("start-field-retake", runtime_text.translate("Start retake").into_owned()).variant(ButtonVariant::Primary).size(ButtonSize::Sm)
                             .theme(theme.to_button_theme()).disabled(is_recording).on_click(move |_, cx| {
                                 start.update(cx, |view, cx| view.start_recording_channel(index, cx));
                             }))
-                        .child(Button::new("cancel-field-retake", "Cancel retake").variant(ButtonVariant::Secondary).size(ButtonSize::Sm)
+                        .child(Button::new("cancel-field-retake", runtime_text.translate("Cancel retake").into_owned()).variant(ButtonVariant::Secondary).size(ButtonSize::Sm)
                             .theme(theme.to_button_theme()).on_click(move |_, cx| {
                                 cancel.update(cx, |view, cx| view.state.update(cx, |state, cx| {
                                     state.app.measurement_state.recording_state.pending_field_retake = None;
@@ -2382,6 +2385,11 @@ impl PlayerView {
                                     );
                                 }
 
+                                let thd_db = RecordingResult::compute_thd_db_series(
+                                    &analysis_result.spl_db,
+                                    Some(&analysis_result.thd_percent),
+                                    Some(&analysis_result.harmonic_distortion_db),
+                                );
                                 let rec_result = RecordingResult {
                                     // Actual negotiated capture rate from
                                     // the engine, not the requested wizard
@@ -2403,6 +2411,8 @@ impl PlayerView {
                                     harmonic_distortion_db: Some(
                                         analysis_result.harmonic_distortion_db,
                                     ),
+                                    thd_db,
+                                    compression_db: None,
                                     rt60_ms: Some(analysis_result.rt60_ms),
                                     clarity_c50_db: Some(analysis_result.clarity_c50_db),
                                     clarity_c80_db: Some(analysis_result.clarity_c80_db),

@@ -64,7 +64,7 @@ fn provider_for(server: &common::MockServer) -> SpotifyProvider {
     SpotifyProvider::with_service(SourceId("spotify:test".to_string()), service)
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fetch_all_albums_maps_saved_albums_to_provider_albums() {
     let server = spawn_spotify_mock(saved_albums_page);
     let provider = provider_for(&server);
@@ -101,7 +101,7 @@ async fn fetch_all_albums_maps_saved_albums_to_provider_albums() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn resolve_source_defers_to_service_stream() {
     let server = spawn_spotify_mock(saved_albums_page);
     let provider = provider_for(&server);
@@ -116,7 +116,7 @@ async fn resolve_source_defers_to_service_stream() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fetch_album_art_downloads_cached_url() {
     let server = spawn_spotify_mock(saved_albums_page);
     let provider = provider_for(&server);
@@ -136,7 +136,7 @@ async fn fetch_album_art_downloads_cached_url() {
     assert!(art.is_none());
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn empty_saved_albums_yield_no_albums() {
     let server = spawn_spotify_mock(|_host| r#"{"items":[],"next":null}"#.to_string());
     let provider = provider_for(&server);
@@ -144,7 +144,7 @@ async fn empty_saved_albums_yield_no_albums() {
     assert!(albums.is_empty());
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn new_fails_without_cached_credentials() {
     let dir = tempfile::tempdir().expect("tempdir");
     let result = SpotifyProvider::new(
@@ -165,7 +165,7 @@ async fn new_fails_without_cached_credentials() {
 
 /// A failing saved-albums listing is a top-level scan error (HTTP 500 →
 /// `NetworkError` in the service crate → `ProviderError::Network`).
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn saved_albums_listing_failure_surfaces_network_error() {
     let server = spawn_mock_server(move |req| {
         if req.method == "GET" && req.path.starts_with("/me/albums") {
@@ -188,7 +188,7 @@ async fn saved_albums_listing_failure_surfaces_network_error() {
 
 /// One album's track listing 404s while another succeeds → the scan returns
 /// the good album (partial degradation instead of zeroing out the source).
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn album_tracks_failure_skips_only_that_album() {
     let server = spawn_mock_server(move |req| {
         if req.method == "GET" && req.path.starts_with("/me/albums") {

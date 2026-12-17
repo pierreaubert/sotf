@@ -138,5 +138,18 @@ expression: config
     "pre_mask_ms": 3.0,
     "post_mask_ms": 120.0
   },
-  "imported_from_file": false
+  "imported_from_file": false,
+  "finalization": {
+    "physical_drive": null,
+    "physical_drive_weight": 0.0,
+    "default_input_peak": 1.0,
+    "input_peak_limits": {},
+    "output_ceiling_dbfs": 0.0,
+    "max_attenuation_db": 12.0,
+    "max_useful_output_loss_db": 3.0,
+    "max_correlated_bass_regression_db": 3.0,
+    "subwoofer_limiter": false,
+    "min_primary_improvement_db": 0.25,
+    "min_improvement_lower_bound_db": 0.0
+  }
 }

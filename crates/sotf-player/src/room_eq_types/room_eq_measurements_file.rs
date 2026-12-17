@@ -605,6 +605,7 @@ impl RoomEqMeasurementsFile {
                             spectrogram_db: None,
                             quality: None,
                             stimulus_config: None,
+                            ..Default::default()
                         }
                     })
                     .filter(|res| !res.frequencies.is_empty())
@@ -634,6 +635,7 @@ impl RoomEqMeasurementsFile {
                         spectrogram_db: None,
                         quality: None,
                         stimulus_config: None,
+                        ..Default::default()
                     },
                     is_group: false,
                     group_drivers: Vec::new(),

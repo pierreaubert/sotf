@@ -369,6 +369,8 @@ fn done_recording_result(mag_db: f32) -> RecordingResult {
         spectrogram_db: None,
         quality: None,
         stimulus_config: None,
+        thd_db: None,
+        compression_db: None,
     }
 }
 

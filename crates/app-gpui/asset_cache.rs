@@ -61,7 +61,7 @@ mod tests {
     fn returns_empty_for_unknown_prefix() {
         let entries = ["fonts-per-test/a.ttf"];
         let list = cached_asset_list("missing-per-test/", entries.iter().copied());
-        assert!(list.is_empty());
+        assert_eq!(list, [] as [gpui::SharedString; 0]);
     }
 
     #[test]

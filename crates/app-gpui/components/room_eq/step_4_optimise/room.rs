@@ -248,6 +248,8 @@ impl PlayerView {
                         )
                     })
                     .children(target_advice.into_iter().enumerate().map(|(i, advice)| {
+                        #[cfg(not(feature = "dev-api"))]
+                        let _ = i;
                         let caption = Text::caption(advice).color(theme.text_secondary);
                         #[cfg(feature = "dev-api")]
                         let caption = {

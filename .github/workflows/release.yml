@@ -1,5 +1,8 @@
 name: Release
 
+# NOTE: The canonical release orchestrator is `scripts/build-release-local.sh`.
+# This workflow mirrors the Tier 1 release flow for tag-driven self-hosted runs.
+
 on:
   push:
     tags:
@@ -16,72 +19,126 @@ env:
 
 jobs:
   # -------------------------------------------------------------------
-  # macOS ARM64 runner — builds macOS ARM64 + macOS x86_64
+  # macOS ARM64 runner — builds macOS ARM64 + macOS x86_64 + AU plugins
   # -------------------------------------------------------------------
   macos:
     runs-on: [self-hosted, macOS, ARM64]
+    defaults:
+      run:
+        shell: bash
+        working-directory: sotf
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: sotf
+
+      - name: Check out sibling workspaces
+        uses: ./sotf/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.WORKSPACE_READ_TOKEN || github.token }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
 
-      - name: Extract version
+      - name: Extract and validate version
         id: version
         run: |
           VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          ./scripts/sync-version.sh --check
+          if [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF}" != "refs/tags/v${VERSION}" ]]; then
+            echo "ERROR: Tag ${GITHUB_REF} does not match Cargo.toml version v${VERSION}" >&2
+            exit 1
+          fi
 
-      - name: Build macOS ARM64
-        run: just cross-macos-arm64
-
-      - name: Build macOS x86_64
-        run: just cross-macos-x86
-
-      - name: Build AU plugins
+      - name: Build macOS ARM64 (dynamic dist + DMG)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "15.0"
         run: |
-          just sync-au-versions
-          just build-au-all
+          VERSION="${{ steps.version.outputs.version }}"
+          source scripts/lib/common.sh
+          source scripts/lib/macos_plugin_helpers.sh
+          sotf_prepare_report_assets "$PWD"
+          cargo build --profile dist --target aarch64-apple-darwin -p sotf-tui --features hal,onnx
+          cargo build --profile dist --target aarch64-apple-darwin -p sotf-gpui --features shipping,hal,onnx
+          build_macos_plugin_helpers "$PWD/../sotf-daw" "$PWD/target" aarch64-apple-darwin
+          mkdir -p dist
+          cp target/aarch64-apple-darwin/dist/sotf-tui "dist/sotf-tui-${VERSION}-macos-arm64"
+          cp target/aarch64-apple-darwin/dist/sotf-desktop "dist/sotf-desktop-${VERSION}-macos-arm64"
+          ./scripts/build-dmg-sotf.sh --arch arm64 --binary target/aarch64-apple-darwin/dist/sotf-desktop
+
+      - name: Build macOS x86_64 (dynamic dist + DMG)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "15.0"
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          source scripts/lib/common.sh
+          source scripts/lib/macos_plugin_helpers.sh
+          sotf_prepare_report_assets "$PWD"
+          cargo build --profile dist --target x86_64-apple-darwin -p sotf-tui --features hal
+          cargo build --profile dist --target x86_64-apple-darwin -p sotf-gpui --features shipping,hal
+          build_macos_plugin_helpers "$PWD/../sotf-daw" "$PWD/target" x86_64-apple-darwin
+          mkdir -p dist
+          cp target/x86_64-apple-darwin/dist/sotf-tui "dist/sotf-tui-${VERSION}-macos-x86_64"
+          cp target/x86_64-apple-darwin/dist/sotf-desktop "dist/sotf-desktop-${VERSION}-macos-x86_64"
+          ./scripts/build-dmg-sotf.sh --arch x86_64 --binary target/x86_64-apple-darwin/dist/sotf-desktop
+
+      - name: Build AU plugins (from ../sotf-daw)
+        run: |
+          just --working-directory ../sotf-daw --justfile ../sotf-daw/Justfile sync-au-versions
+          just --working-directory ../sotf-daw --justfile ../sotf-daw/Justfile build-au-all
 
       - name: Sign macOS artifacts
         if: env.DEVELOPER_ID != ''
         env:
           DEVELOPER_ID: ${{ secrets.DEVELOPER_ID }}
+          INSTALLER_DEVELOPER_ID: ${{ secrets.INSTALLER_DEVELOPER_ID }}
         run: ./scripts/sign-macos.sh
 
       - name: Notarize macOS artifacts
         if: env.DEVELOPER_ID != '' && env.APPLE_ID != ''
         env:
           DEVELOPER_ID: ${{ secrets.DEVELOPER_ID }}
+          INSTALLER_DEVELOPER_ID: ${{ secrets.INSTALLER_DEVELOPER_ID }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
         run: ./scripts/sign-macos.sh --notarize
 
-      - name: Sign and notarize AU plugins
+      - name: Sign, notarize, and package AU plugins
         if: env.DEVELOPER_ID != '' && env.APPLE_ID != ''
         env:
           DEVELOPER_ID: ${{ secrets.DEVELOPER_ID }}
+          INSTALLER_DEVELOPER_ID: ${{ secrets.INSTALLER_DEVELOPER_ID }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
         run: |
-          just install-au-all
-          just sign-au-notarize
+          just --working-directory ../sotf-daw --justfile ../sotf-daw/Justfile sign-au-notarize
+          mkdir -p dist/au
+          cp ../sotf-daw/dist/au/sotf-audio-units-*.pkg dist/au/
 
-      - name: Package AU plugins
-        run: just dist-au
+      - name: Package unsigned AU plugins (when notarization credentials are absent)
+        if: env.DEVELOPER_ID == '' || env.APPLE_ID == ''
+        env:
+          DEVELOPER_ID: ${{ secrets.DEVELOPER_ID }}
+          INSTALLER_DEVELOPER_ID: ${{ secrets.INSTALLER_DEVELOPER_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+        run: |
+          just --working-directory ../sotf-daw --justfile ../sotf-daw/Justfile dist-au
+          mkdir -p dist/au
+          cp ../sotf-daw/dist/au/sotf-audio-units-*.pkg dist/au/
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v6
         with:
           name: macos-artifacts
           path: |
-            dist/sotf-desktop-*-macos-arm64.dmg
-            dist/sotf-desktop-*-macos-x86_64.dmg
-            dist/sotf-desktop-*-macos-arm64
-            dist/sotf-desktop-*-macos-x86_64
-            dist/sotf-tui-*-macos-arm64
-            dist/sotf-tui-*-macos-x86_64
-            dist/au/sotf-audio-units-*.pkg
+            sotf/dist/sotf-desktop-*-macos-arm64.dmg
+            sotf/dist/sotf-desktop-*-macos-x86_64.dmg
+            sotf/dist/sotf-desktop-*-macos-arm64
+            sotf/dist/sotf-desktop-*-macos-x86_64
+            sotf/dist/sotf-tui-*-macos-arm64
+            sotf/dist/sotf-tui-*-macos-x86_64
+            sotf/dist/au/sotf-audio-units-*.pkg
           retention-days: 7
 
   # -------------------------------------------------------------------
@@ -89,8 +146,19 @@ jobs:
   # -------------------------------------------------------------------
   linux:
     runs-on: [self-hosted, Linux, X64]
+    defaults:
+      run:
+        shell: bash
+        working-directory: sotf
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: sotf
+
+      - name: Check out sibling workspaces
+        uses: ./sotf/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.WORKSPACE_READ_TOKEN || github.token }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -111,39 +179,41 @@ jobs:
           command -v just || cargo install just
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
-      - name: Extract version
+      - name: Extract and validate version
         id: version
         run: |
           VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          ./scripts/sync-version.sh --check
+          if [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF}" != "refs/tags/v${VERSION}" ]]; then
+            echo "ERROR: Tag ${GITHUB_REF} does not match Cargo.toml version v${VERSION}" >&2
+            exit 1
+          fi
 
       - name: Build Linux x86_64 (native)
         run: ./scripts/build-linux.sh --appimage
 
       - name: Build Linux ARM64 (Docker)
         run: just docker-linux-arm64
-        continue-on-error: true
 
       - name: Sign Linux artifacts
-        if: always()
+        if: env.COSIGN_KEY_PATH != ''
+        env:
+          COSIGN_KEY_PATH: ${{ secrets.COSIGN_KEY_PATH }}
         run: |
-          if command -v cosign &> /dev/null; then
-            ./scripts/sign-linux.sh --key "${{ secrets.COSIGN_KEY_PATH }}"
-          else
-            echo "cosign not installed, skipping Linux signing"
-          fi
-        continue-on-error: true
+          command -v cosign >/dev/null || { echo "ERROR: cosign is required when COSIGN_KEY_PATH is set" >&2; exit 1; }
+          ./scripts/sign-linux.sh --key "$COSIGN_KEY_PATH"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v6
         with:
           name: linux-artifacts
           path: |
-            dist/sotf-desktop-*-linux-*.tar.gz
-            dist/sotf-desktop-*-linux-arm64.AppImage
-            dist/sotf-desktop-*-linux-x86_64.AppImage
-            dist/sotf-desktop_*_*.deb
-            dist/*.bundle
+            sotf/dist/sotf-desktop-*-linux-*.tar.gz
+            sotf/dist/sotf-desktop-*-linux-arm64.AppImage
+            sotf/dist/sotf-desktop-*-linux-x86_64.AppImage
+            sotf/dist/sotf-desktop_*_*.deb
+            sotf/dist/*.bundle
           retention-days: 7
 
   # -------------------------------------------------------------------
@@ -151,8 +221,18 @@ jobs:
   # -------------------------------------------------------------------
   windows:
     runs-on: [self-hosted, Windows, X64]
+    defaults:
+      run:
+        working-directory: sotf
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: sotf
+
+      - name: Check out sibling workspaces
+        uses: ./sotf/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.WORKSPACE_READ_TOKEN || github.token }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -163,12 +243,17 @@ jobs:
           command -v just || cargo install just
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
-      - name: Extract version
+      - name: Extract and validate version
         id: version
         shell: bash
         run: |
           VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          ./scripts/sync-version.sh --check
+          if [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF}" != "refs/tags/v${VERSION}" ]]; then
+            echo "ERROR: Tag ${GITHUB_REF} does not match Cargo.toml version v${VERSION}" >&2
+            exit 1
+          fi
 
       - name: Build Windows x86_64
         shell: bash
@@ -191,18 +276,26 @@ jobs:
           .\scripts\sign-windows.ps1 -CertificateThumbprint "$env:WINDOWS_CERT_THUMBPRINT"
 
       - name: Build MSIX package
+        env:
+          WINDOWS_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CERT_THUMBPRINT }}
         shell: pwsh
-        # Native PowerShell — uses MakeAppx.exe directly. No Git Bash, no
-        # MSYS path conversion, no third-party zip dependency.
-        run: .\scripts\build-msix.ps1 -Arch x86_64 -Sign
+        # Native PowerShell — uses MakeAppx.exe directly. When WINDOWS_CERT_THUMBPRINT
+        # is empty, emits an unsigned MSIX suitable for Microsoft Store submission
+        # (Microsoft Store signs packages at submission time).
+        run: |
+          if ($env:WINDOWS_CERT_THUMBPRINT) {
+            .\scripts\build-msix.ps1 -Arch x86_64 -BuildDir target\dist -Sign -CertThumbprint "$env:WINDOWS_CERT_THUMBPRINT"
+          } else {
+            .\scripts\build-msix.ps1 -Arch x86_64 -BuildDir target\dist
+          }
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v6
         with:
           name: windows-artifacts
           path: |
-            dist/sotf-tui-*-windows-x86_64.exe
-            dist/sotf-desktop-*-windows-x86_64.msix
+            sotf/dist/sotf-tui-*-windows-x86_64.exe
+            sotf/dist/sotf-desktop-*-windows-x86_64.msix
           retention-days: 7
 
   # -------------------------------------------------------------------
@@ -217,11 +310,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extract version
+      - name: Extract and validate version
         id: version
         run: |
           VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF}" != "refs/tags/v${VERSION}" ]]; then
+            echo "ERROR: Tag ${GITHUB_REF} does not match Cargo.toml version v${VERSION}" >&2
+            exit 1
+          fi
 
       - name: Download all artifacts
         uses: actions/download-artifact@v7
@@ -229,15 +326,36 @@ jobs:
           path: dist/
           merge-multiple: true
 
-      - name: List artifacts
-        run: ls -lhR dist/
+      - name: Generate SHA256SUMS and stage flat upload list
+        run: |
+          # Flatten any subdirectory (e.g. dist/au/*.pkg) into dist/ so
+          # SHA256SUMS and gh release create operate on regular files only.
+          find dist -mindepth 2 -type f -exec mv -t dist/ {} +
+          find dist -mindepth 1 -type d -empty -delete
+          (
+            cd dist
+            rm -f SHA256SUMS
+            for f in *; do
+              [ -f "$f" ] || continue
+              case "$f" in
+                *.bundle|*.sig|*.cert|*.md|SHA256SUMS*) continue ;;
+              esac
+              sha256sum "$f" >> SHA256SUMS
+            done
+          )
+          ls -lh dist/
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ steps.version.outputs.version }}"
+          mapfile -t files < <(find dist -maxdepth 1 -type f | sort)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "ERROR: No release files found in dist/" >&2
+            exit 1
+          fi
           gh release create "v${VERSION}" \
             --title "SotF v${VERSION}" \
             --generate-notes \
-            dist/*
+            "${files[@]}"

@@ -12,26 +12,26 @@ runs:
         repository: ${{ github.repository_owner }}/sotf-capture
         github-server-url: ${{ github.server_url }}
         token: ${{ inputs.token }}
-        ref: e351e7fab13e1ced3ca132d2668d23fce563f0cb
+        ref: 4d9aa48126f50e42d9435f76ab0cf704aebfdb6b
         path: sotf-capture
     - uses: actions/checkout@v4
       with:
         repository: ${{ github.repository_owner }}/sotf-daw
         github-server-url: ${{ github.server_url }}
         token: ${{ inputs.token }}
-        ref: aff427ecf229a9df7ed6ca7f7def5ab8dc639196
+        ref: 391c2ebfd34e8bddd2cd53d4a1255372241118ad
         path: sotf-daw
     - uses: actions/checkout@v4
       with:
         repository: ${{ github.repository_owner }}/autoeq
         github-server-url: ${{ github.server_url }}
         token: ${{ inputs.token }}
-        ref: 653c9b854b4b7457dc19a8719f6957d6d425fa6f
+        ref: f62e3e5d9740664a3ab46f78e943a626613464bb
         path: autoeq
     - uses: actions/checkout@v4
       with:
         repository: ${{ github.repository_owner }}/sotf-3rdparties
         github-server-url: ${{ github.server_url }}
         token: ${{ inputs.token }}
-        ref: 05f47ae9a5cede49d35f85b311c63459c2722130
+        ref: 68f21608d97a7f8dab3885515cbf139ad9e0912a
         path: sotf-3rdparties

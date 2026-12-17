@@ -67,7 +67,7 @@ Minimal `config.json`:
 }
 ```
 
-See [`INPUT_FORMAT.md`](https://github.com/pierreaubert/sotf/blob/master/crates/autoeq/bin/roomeq/INPUT_FORMAT.md)
+See [`INPUT_FORMAT.md`](https://github.com/pierreaubert/sotf/blob/main/crates/autoeq/bin/roomeq/INPUT_FORMAT.md)
 for the complete configuration schema, or dump it with:
 ```bash
 roomeq --schema input

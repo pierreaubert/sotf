@@ -22,3 +22,16 @@ pub use client_cert_gen::{
 pub use server::{build_server_tls_config, build_server_tls_config_mtls, tls_accept};
 pub use tofu::{TofuResult, TofuStore, TrustedHost};
 pub use trusted_clients::{TrustedClient, TrustedClientStore};
+
+/// Return the process-wide `rustls` crypto provider, installing `aws-lc-rs` as
+/// the default if none has been installed yet.
+#[must_use]
+pub fn default_crypto_provider() -> std::sync::Arc<rustls::crypto::CryptoProvider> {
+    if let Some(provider) = rustls::crypto::CryptoProvider::get_default() {
+        return std::sync::Arc::clone(provider);
+    }
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    rustls::crypto::CryptoProvider::get_default()
+        .cloned()
+        .unwrap_or_else(|| std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+}

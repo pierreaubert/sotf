@@ -57,7 +57,7 @@ use std::time::Duration;
 )]
 pub(super) fn play_stream(
     file: &Path,
-    device: Option<String>,
+    device: Option<&str>,
     filter_specs: &[String],
     duration: u64,
     start_time: f64,
@@ -72,7 +72,7 @@ pub(super) fn play_stream(
 ) -> Result<(), String> {
     log::info!("Starting streaming playback...");
     log::info!("  File: {}", redact_secrets(&file.to_string_lossy()));
-    log::info!("  Device: {:?}", device.as_deref().unwrap_or("default"));
+    log::info!("  Device: {:?}", device.unwrap_or("default"));
     if start_time > 0.0 {
         log::info!("  Start time: {start_time:.2}s");
     }
@@ -130,7 +130,7 @@ pub(super) fn play_stream(
     // before the file was even loaded.)
     let negotiated_rate = f64::from(sotf_audio::select_output_sample_rate(
         audio_info.spec.sample_rate,
-        device.as_deref(),
+        device,
     ));
     let filters: Vec<Biquad> = parse_filters(filter_specs, negotiated_rate)
         .map_err(|e| format!("Error parsing filters: {e}"))?;
@@ -174,13 +174,17 @@ pub(super) fn play_stream(
             lufs,
             hwaudio_play,
             plugins,
-            device.as_deref(),
+            device,
         )?
     };
 
     // Start playback
     streaming_manager
-        .start_playback(device, plugin_configs, output_channels)
+        .start_playback(
+            device.map(str::to_owned),
+            plugin_configs.clone(),
+            output_channels,
+        )
         .map_err(|e| format!("Failed to start streaming playback: {e}"))?;
 
     // Set loudness plugin index if monitoring is enabled
@@ -205,7 +209,27 @@ pub(super) fn play_stream(
     let mut last_shortterm: Option<f64> = None;
 
     loop {
-        streaming_manager.try_recv_event();
+        if let Some(sotf_audio::StreamingEvent::OutputSampleRateChanged(new_rate)) =
+            streaming_manager.try_recv_event()
+        {
+            let resume_pos = streaming_manager.get_position();
+            log::info!(
+                "Output DAC sample rate changed to {new_rate}Hz; reconfiguring playback at {resume_pos:.2}s..."
+            );
+            streaming_manager
+                .start_playback_with_graph_at_sample_rate(
+                    device.map(str::to_owned),
+                    plugin_configs.clone(),
+                    output_channels,
+                    Some(resume_pos),
+                    None,
+                    Some(new_rate),
+                )
+                .map_err(|e| format!("Failed to reconfigure playback for {new_rate}Hz: {e}"))?;
+            if let Some(index) = loudness_plugin_index {
+                streaming_manager.set_loudness_plugin_index(index);
+            }
+        }
 
         let current_state = streaming_manager.get_state();
 

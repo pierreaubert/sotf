@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn queue_meters_panel_width_shrinks_when_min_exceeds_max() {
-        assert!((queue_meters_panel_width(0.25, 141.7583) - 85.054985).abs() < 0.0001);
+        assert!((queue_meters_panel_width(0.25, 141.7583) - 85.054_985).abs() < 0.0001);
     }
 
     #[test]

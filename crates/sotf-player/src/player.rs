@@ -601,6 +601,7 @@ impl Player {
         let mut track_ended = false;
         let mut gapless_transition: Option<AudioSource> = None;
         let mut stream_metadata_event: Option<Option<StreamMetadata>> = None;
+        let mut hardware_sample_rate_change: Option<u32> = None;
         for event in self.manager.drain_events() {
             match event {
                 StreamingEvent::Error(msg) => last_error = Some(msg),
@@ -616,7 +617,35 @@ impl Player {
                 StreamingEvent::StreamMetadataChanged(metadata) => {
                     stream_metadata_event = Some(metadata);
                 }
+                StreamingEvent::OutputSampleRateChanged(new_rate) => {
+                    hardware_sample_rate_change = Some(new_rate);
+                }
                 StreamingEvent::StateChanged(_) => {}
+            }
+        }
+
+        // External DAC sample-rate change: reconfigure the pipeline at the
+        // hardware's new nominal sample rate (so decoding resamples cleanly and
+        // DSP filters re-initialize for the new rate). This is not a crash and
+        // must not consume the crash auto-restart budget.
+        if let Some(new_rate) = hardware_sample_rate_change
+            && self.saved_config.is_some()
+        {
+            log::info!(
+                "[Player] Output DAC sample rate changed to {new_rate}Hz; reconfiguring engine with resampling"
+            );
+            match self.reconfigure_for_sample_rate(new_rate) {
+                Ok(()) => {
+                    log::info!("[Player] Engine reconfigured to {new_rate}Hz successfully");
+                    self.engine_restarted_flag = true;
+                    last_error = None;
+                }
+                Err(e) => {
+                    log::error!("[Player] Failed to reconfigure engine to {new_rate}Hz: {e}");
+                    last_error = Some(format!(
+                        "Failed to adapt to output sample rate {new_rate}Hz: {e}"
+                    ));
+                }
             }
         }
 
@@ -676,8 +705,25 @@ impl Player {
         }
     }
 
+    /// Reconfigure the running engine to match an externally changed output DAC
+    /// sample rate, preserving playback position, paused state, and DSP chain.
+    fn reconfigure_for_sample_rate(
+        &mut self,
+        new_sample_rate: u32,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        self.restart_with_sample_rate(Some(new_sample_rate), true)
+    }
+
     /// Attempt to restart the engine from saved config.
     fn attempt_restart(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        self.restart_with_sample_rate(None, false)
+    }
+
+    fn restart_with_sample_rate(
+        &mut self,
+        forced_output_sample_rate: Option<u32>,
+        preserve_paused_state: bool,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let (source, plugins, output_channels, output_device, last_position_secs) = {
             let config = self
                 .saved_config
@@ -692,6 +738,9 @@ impl Player {
             )
         };
 
+        let was_paused =
+            preserve_paused_state && matches!(self.manager.get_state(), StreamingState::Paused);
+
         // Use the last known position so the user resumes near where they were
         let position = self.manager.get_position();
         let resume_pos = if position > 0.0 {
@@ -700,18 +749,26 @@ impl Player {
             last_position_secs
         };
 
-        // Stop the dead engine
+        // Invalidate cached device rates so recovery/reconfiguration never
+        // reuses a stale sample rate after a hardware rate change.
+        sotf_audio::clear_verified_rate_cache();
+
+        // Stop the old engine
         let _ = self.manager.stop();
 
-        // Re-load and play
+        // Re-load and play at the target sample rate
         self.manager.load_source(source)?;
-        self.manager.start_playback_with_graph_at(
+        self.manager.start_playback_with_graph_at_sample_rate(
             output_device,
             plugins,
             output_channels,
             Some(resume_pos),
             self.playback_graph.clone(),
+            forced_output_sample_rate,
         )?;
+        if was_paused {
+            self.manager.pause()?;
+        }
 
         // Update saved position for any future restart
         if let Some(ref mut cfg) = self.saved_config {
@@ -804,5 +861,64 @@ mod tests {
             !second.engine_fatal,
             "engine_fatal should be cleared after being read once"
         );
+    }
+
+    #[cfg(any(feature = "dev-api", feature = "testing"))]
+    #[test]
+    fn hardware_sample_rate_reconfigure_resamples_without_crashing_or_exhausting_restarts() {
+        let tmp = tempfile::NamedTempFile::with_suffix(".wav").unwrap();
+        let spec = hound::WavSpec {
+            channels: 2,
+            sample_rate: 44_100,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        {
+            let mut writer = hound::WavWriter::create(tmp.path(), spec).unwrap();
+            for i in 0..88_200 {
+                let t = i as f32 / 44_100.0;
+                let sample = ((2.0 * std::f32::consts::PI * 440.0 * t).sin() * 12_000.0) as i16;
+                writer.write_sample(sample).unwrap();
+                writer.write_sample(sample).unwrap();
+            }
+            writer.finalize().unwrap();
+        }
+
+        let mut player = Player::new();
+        player.set_test_output_enabled(true).unwrap();
+        player
+            .load_and_play(tmp.path().to_path_buf(), Vec::new(), 2, None)
+            .unwrap();
+        assert_eq!(player.get_engine_state().sample_rate, 44_100);
+
+        // Repeatedly switch DAC sample rates (44.1 -> 96 -> 192 -> 44.1 kHz):
+        // must never crash, never set engine_fatal, and never consume restart_count.
+        for target_rate in [96_000u32, 192_000u32, 44_100u32] {
+            player
+                .reconfigure_for_sample_rate(target_rate)
+                .expect("DAC sample rate reconfiguration must succeed");
+            assert_eq!(player.get_engine_state().sample_rate, target_rate);
+            assert_eq!(
+                player.restart_count, 0,
+                "DAC rate change must not consume crash restart budget"
+            );
+            let playback = player.get_playback_state();
+            assert!(!playback.engine_fatal);
+            assert!(playback.last_error.is_none());
+            assert!(playback.is_playing);
+        }
+
+        // Changing DAC rate while paused must preserve paused state and not auto-resume.
+        player.pause().unwrap();
+        player
+            .reconfigure_for_sample_rate(96_000)
+            .expect("DAC rate reconfiguration while paused must succeed");
+        assert_eq!(player.get_engine_state().sample_rate, 96_000);
+        let paused_state = player.get_playback_state();
+        assert_eq!(paused_state.streaming_state, StreamingState::Paused);
+        assert!(!paused_state.is_playing);
+        assert!(!paused_state.engine_fatal);
+
+        player.stop().unwrap();
     }
 }

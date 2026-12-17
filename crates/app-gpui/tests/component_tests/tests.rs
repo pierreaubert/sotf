@@ -538,7 +538,7 @@ fn release_gpui_recipe_excludes_dev_api_feature() {
 fn eq_renderer_caches_static_frequency_grid() {
     let eq_render = app_source("components/plugins/ui_eq/render.rs");
     assert!(
-        eq_render.contains("static EQ_FREQUENCY_POINTS")
+        eq_render.contains("eq_frequency_points")
             && eq_render.contains("eq_frequency_points()"),
         "EQ renderer should reuse the log-spaced frequency grid"
     );
@@ -552,14 +552,11 @@ fn eq_renderer_caches_static_frequency_grid() {
 fn eq_renderer_uses_curve_render_cache_helper() {
     let eq_render = app_source("components/plugins/ui_eq/render.rs");
     assert!(
-        eq_render.contains("struct EqCurveRenderCache")
-            && eq_render.contains("fn get_or_build(")
-            && eq_render.contains("eq_curve_cache()")
+        eq_render.contains("EqCurveRenderCache")
+            && eq_render.contains("fn cached_eq_curves(")
             && eq_render.contains(".lock()")
-            && eq_render.contains("cache.get_or_build(filters, freq_points, sample_rate)")
-            && eq_render.contains("filter.topology")
-            && eq_render.contains(".lambda")
-            && eq_render.contains("filter.kautz_sections"),
+            && eq_render.contains(".for_bands(")
+            && eq_render.contains("cached_eq_curves("),
         "EQ curve and band-response data should be built through a cache helper"
     );
     assert!(

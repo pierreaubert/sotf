@@ -1,5 +1,8 @@
 name: Release
 
+# NOTE: The canonical release orchestrator is `scripts/build-release-local.sh`.
+# This workflow mirrors the Tier 1 release flow for Gitea tag builds.
+
 on:
   push:
     tags:
@@ -14,47 +17,103 @@ jobs:
   # -------------------------------------------------------------------
   macos:
     runs-on: macos-arm64
+    defaults:
+      run:
+        shell: bash
+        working-directory: sotf
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: sotf
 
-      - name: Extract version
+      - name: Check out sibling workspaces
+        uses: ./sotf/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.WORKSPACE_READ_TOKEN || github.token }}
+
+      - name: Extract and validate version
         id: version
         run: |
           VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          ./scripts/sync-version.sh --check
+          if [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF}" != "refs/tags/v${VERSION}" ]]; then
+            echo "ERROR: Tag ${GITHUB_REF} does not match Cargo.toml version v${VERSION}" >&2
+            exit 1
+          fi
 
-      - name: Build macOS ARM64
-        run: just cross-macos-arm64
-
-      - name: Build macOS x86_64
-        run: just cross-macos-x86
-
-      - name: Build and package AU plugins
+      - name: Build macOS ARM64 (dynamic dist + DMG)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "15.0"
         run: |
-          just sync-au-versions
-          just build-au-all
-          just install-au-all
-          just dist-au
+          VERSION="${{ steps.version.outputs.version }}"
+          source scripts/lib/common.sh
+          source scripts/lib/macos_plugin_helpers.sh
+          sotf_prepare_report_assets "$PWD"
+          cargo build --profile dist --target aarch64-apple-darwin -p sotf-tui --features hal,onnx
+          cargo build --profile dist --target aarch64-apple-darwin -p sotf-gpui --features shipping,hal,onnx
+          build_macos_plugin_helpers "$PWD/../sotf-daw" "$PWD/target" aarch64-apple-darwin
+          mkdir -p dist
+          cp target/aarch64-apple-darwin/dist/sotf-tui "dist/sotf-tui-${VERSION}-macos-arm64"
+          cp target/aarch64-apple-darwin/dist/sotf-desktop "dist/sotf-desktop-${VERSION}-macos-arm64"
+          ./scripts/build-dmg-sotf.sh --arch arm64 --binary target/aarch64-apple-darwin/dist/sotf-desktop
+
+      - name: Build macOS x86_64 (dynamic dist + DMG)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "15.0"
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          source scripts/lib/common.sh
+          source scripts/lib/macos_plugin_helpers.sh
+          sotf_prepare_report_assets "$PWD"
+          cargo build --profile dist --target x86_64-apple-darwin -p sotf-tui --features hal
+          cargo build --profile dist --target x86_64-apple-darwin -p sotf-gpui --features shipping,hal
+          build_macos_plugin_helpers "$PWD/../sotf-daw" "$PWD/target" x86_64-apple-darwin
+          mkdir -p dist
+          cp target/x86_64-apple-darwin/dist/sotf-tui "dist/sotf-tui-${VERSION}-macos-x86_64"
+          cp target/x86_64-apple-darwin/dist/sotf-desktop "dist/sotf-desktop-${VERSION}-macos-x86_64"
+          ./scripts/build-dmg-sotf.sh --arch x86_64 --binary target/x86_64-apple-darwin/dist/sotf-desktop
+
+      - name: Build AU plugins (from ../sotf-daw)
+        run: |
+          just --working-directory ../sotf-daw --justfile ../sotf-daw/Justfile sync-au-versions
+          just --working-directory ../sotf-daw --justfile ../sotf-daw/Justfile build-au-all
 
       - name: Sign macOS artifacts
         if: vars.DEVELOPER_ID != ''
         env:
           DEVELOPER_ID: ${{ vars.DEVELOPER_ID }}
+          INSTALLER_DEVELOPER_ID: ${{ vars.INSTALLER_DEVELOPER_ID }}
         run: ./scripts/sign-macos.sh
 
-      - name: Sign AU plugins
-        if: vars.DEVELOPER_ID != ''
+      - name: Sign and package AU plugins
         env:
           DEVELOPER_ID: ${{ vars.DEVELOPER_ID }}
-        run: just sign-au
+          INSTALLER_DEVELOPER_ID: ${{ vars.INSTALLER_DEVELOPER_ID }}
+        run: |
+          if [ -n "${DEVELOPER_ID:-}" ]; then
+            just --working-directory ../sotf-daw --justfile ../sotf-daw/Justfile sign-au
+          fi
+          just --working-directory ../sotf-daw --justfile ../sotf-daw/Justfile dist-au
 
   # -------------------------------------------------------------------
   # Linux x86_64 runner
   # -------------------------------------------------------------------
   linux:
     runs-on: linux-x64
+    defaults:
+      run:
+        shell: bash
+        working-directory: sotf
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: sotf
+
+      - name: Check out sibling workspaces
+        uses: ./sotf/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.WORKSPACE_READ_TOKEN || github.token }}
 
       - name: Install system dependencies
         run: |
@@ -80,26 +139,50 @@ jobs:
   # -------------------------------------------------------------------
   windows:
     runs-on: windows-x64
+    defaults:
+      run:
+        working-directory: sotf
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: sotf
 
-      - name: Extract version
+      - name: Check out sibling workspaces
+        uses: ./sotf/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.WORKSPACE_READ_TOKEN || github.token }}
+
+      - name: Extract and validate version
         id: version
         shell: bash
         run: |
           VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          ./scripts/sync-version.sh --check
+          if [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF}" != "refs/tags/v${VERSION}" ]]; then
+            echo "ERROR: Tag ${GITHUB_REF} does not match Cargo.toml version v${VERSION}" >&2
+            exit 1
+          fi
 
       - name: Build Windows x86_64
         shell: bash
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           mkdir -p dist
-          cargo build --release -p sotf-tui --bin sotf-tui
-          cp target/release/sotf-tui.exe "dist/sotf-tui-${VERSION}-windows-x86_64.exe"
+          source scripts/lib/common.sh
+          sotf_prepare_report_assets "$PWD"
+          cargo build --profile dist -p sotf-tui --no-default-features --features iamf,streaming,hls,tidal,spotify --bin sotf-tui
+          cargo build --profile dist -p sotf-gpui --bin sotf-desktop --features shipping
+          cargo build --profile dist --manifest-path ../sotf-daw/Cargo.toml --target-dir target -p sotf-host --bin sotf-external-plugin-worker --bin sotf-windows-sandbox-launcher
+          cp target/dist/sotf-tui.exe "dist/sotf-tui-${VERSION}-windows-x86_64.exe"
 
       - name: Build MSIX package
+        env:
+          WINDOWS_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CERT_THUMBPRINT }}
         shell: pwsh
-        # Native PowerShell — uses MakeAppx.exe directly. No Git Bash, no
-        # MSYS path conversion, no third-party zip dependency.
-        run: .\scripts\build-msix.ps1 -Arch x86_64 -Sign
+        run: |
+          if ($env:WINDOWS_CERT_THUMBPRINT) {
+            .\scripts\build-msix.ps1 -Arch x86_64 -BuildDir target\dist -Sign -CertThumbprint "$env:WINDOWS_CERT_THUMBPRINT"
+          } else {
+            .\scripts\build-msix.ps1 -Arch x86_64 -BuildDir target\dist
+          }

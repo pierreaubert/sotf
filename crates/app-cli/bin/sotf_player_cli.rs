@@ -157,7 +157,7 @@ fn main() {
 
             if let Err(e) = play_stream(
                 &file,
-                device,
+                device.as_deref(),
                 &filters,
                 duration,
                 start_time,

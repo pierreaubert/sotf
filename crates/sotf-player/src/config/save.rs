@@ -52,7 +52,9 @@ pub fn save_server_config(
     if let Some(path) = get_server_config_path() {
         crate::security::validate_write_path(&path)?;
         let json = serde_json::to_string_pretty(config)?;
-        crate::atomic_write::write_atomically(&path, json.as_bytes())?;
+        // Server configuration holds the SOTF API bearer token and MPD password;
+        // restrict to owner-only permissions on Unix.
+        crate::atomic_write::write_atomically_with_mode(&path, json.as_bytes(), 0o600)?;
         Ok(())
     } else {
         Err("Could not determine config directory".into())

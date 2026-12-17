@@ -343,7 +343,9 @@ fn connect_cast_tls_once(
         Arc::new(std::sync::Mutex::new(store)),
         device.port,
     ));
-    let config = rustls::ClientConfig::builder()
+    let config = rustls::ClientConfig::builder_with_provider(sotf_tls::default_crypto_provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("CASTV2 TLS protocol versions failed: {e}"))?
         .dangerous()
         .with_custom_certificate_verifier(verifier)
         .with_no_client_auth();

@@ -622,6 +622,13 @@ impl PlayerView {
     /// Login/logout controls and in-flight login progress for streaming
     /// service sources (Tidal device code, Spotify OAuth). Returns `None` for
     /// every other source type and when no streaming feature is compiled in.
+    #[cfg_attr(
+        not(any(feature = "tidal", feature = "spotify")),
+        expect(
+            clippy::unused_self,
+            reason = "self is used by tidal and spotify login builders when those features are enabled"
+        )
+    )]
     fn render_service_login_section(
         &self,
         source_idx: usize,

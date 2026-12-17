@@ -285,6 +285,7 @@ fn make_dummy_measurement(channel: &str) -> ChannelMeasurement {
             spectrogram_db: None,
             quality: None,
             stimulus_config: None,
+            ..Default::default()
         },
         is_group: false,
         group_drivers: Vec::new(),

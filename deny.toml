@@ -1,0 +1,33 @@
+# cargo-deny security and supply-chain policy for SOTF.
+# Run via: `just audit` (or `cargo deny check advisories`).
+
+[graph]
+all-features = false
+
+[advisories]
+version = 2
+ignore = [
+    # Transitive via sotf-librespot-core (Spotify client protocol only; not used
+    # for SOTF server TLS or authentication). No fixed 0.9.x upgrade exists
+    # upstream; revisit when librespot migrates to rsa 0.10.
+    { id = "RUSTSEC-2023-0071", reason = "Transitive via sotf-librespot-core; no upstream 0.9 fix yet" },
+
+    # Linux-only wry -> webkit2gtk / gtk3-rs dependency tree; glib::VariantStrIter
+    # is never called by SOTF. Revisit when wry migrates off gtk3-rs.
+    { id = "RUSTSEC-2024-0429", reason = "Transitive via wry/webkit2gtk on Linux; VariantStrIter unreachable" },
+    { id = "RUSTSEC-2024-0412", reason = "Transitive gtk3-rs (gdk) via wry on Linux" },
+    { id = "RUSTSEC-2024-0413", reason = "Transitive gtk3-rs (atk) via wry on Linux" },
+    { id = "RUSTSEC-2024-0415", reason = "Transitive gtk3-rs (gtk) via wry on Linux" },
+    { id = "RUSTSEC-2024-0416", reason = "Transitive gtk3-rs (atk-sys) via wry on Linux" },
+    { id = "RUSTSEC-2024-0418", reason = "Transitive gtk3-rs (gdk-sys) via wry on Linux" },
+    { id = "RUSTSEC-2024-0419", reason = "Transitive gtk3-rs (gtk3-macros) via wry on Linux" },
+    { id = "RUSTSEC-2024-0420", reason = "Transitive gtk3-rs (gtk-sys) via wry on Linux" },
+
+    # Unmaintained transitive crates with no security vulnerability.
+    { id = "RUSTSEC-2025-0141", reason = "bincode 2.0.1 unmaintained (no vulnerability); used for internal serialization" },
+    { id = "RUSTSEC-2024-0436", reason = "paste unmaintained proc-macro (no vulnerability)" },
+    { id = "RUSTSEC-2024-0370", reason = "proc-macro-error unmaintained proc-macro (no vulnerability)" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained (no vulnerability); transitive via GPUI text stack" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained (no vulnerability); migrate to jiff/time in a dedicated pass" },
+    { id = "RUSTSEC-2024-0449", reason = "unsafe-libyaml unmaintained via serde_yaml (no vulnerability)" },
+]

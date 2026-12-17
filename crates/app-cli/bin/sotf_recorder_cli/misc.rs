@@ -224,6 +224,11 @@ pub fn record_signal<S: std::hash::BuildHasher>(
             None,
             None,
         ),
+        SignalType::SynchronizedSweep => SignalParams::SynchronizedSweep {
+            start_freq,
+            end_freq,
+            amp: validated_amp(amp, "--amp")?,
+        },
         SignalType::WhiteNoise | SignalType::PinkNoise | SignalType::MNoise => {
             let amp = validated_amp(amp, "--amp")?;
             SignalParams::Noise { amp }

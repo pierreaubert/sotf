@@ -1554,6 +1554,7 @@ fn snapshot_measurement(channel: &str) -> sotf_audio_player::room_eq_types::Chan
             spectrogram_db: None,
             quality: None,
             stimulus_config: None,
+            ..Default::default()
         },
         is_group: false,
         group_drivers: Vec::new(),
@@ -1927,7 +1928,7 @@ fn field_retake_stages_only_the_registered_source_and_rejects_stale_state() {
             input_channel: 3,
         }],
     };
-    let request: sotf_report_host::FieldRetakeRequest = serde_json::from_value(serde_json::json!({"rig_id":"rig-a","source_id":"left","seat_id":"seat-b","role":"candidate","preset_id":"candidate","candidate_id":"candidate"})).unwrap();
+    let request: sotf_report_host::FieldRetakeRequest = serde_json::from_value(serde_json::json!({"rig_id":"rig-a","source_id":"left","seat_id":"seat-b","role":"candidate","preset_id":"candidate","candidate_id":"candidate","reason":"low confidence"})).unwrap();
     assert!(
         state
             .field_retake_registration(&request, 1, 8, 4, Some("candidate".into()))

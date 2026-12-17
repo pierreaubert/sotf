@@ -48,6 +48,8 @@ impl PlayerView {
         let theme = &state.app.ui_state.theme;
         let text =
             crate::app::i18n::TakeReviewTranslations::for_language(state.app.ui_state.language);
+        let runtime_text =
+            crate::app::i18n::RuntimeMessageTranslations::for_language(state.app.ui_state.language);
         let d = Ds::from_cx(cx);
         let busy = recording.workflow_is_busy();
         let registration = recording.pending_field_registration.clone();
@@ -63,7 +65,7 @@ impl PlayerView {
                 let cancel = self.state.clone();
                 review.child(Text::caption(format!("Register rig {} · source {} · seat {}. Choose the matching acquisition and its physical route.",
                     registration.request.rig_id, registration.request.source_id, registration.request.seat_id)).color(theme.warning))
-                    .child(Button::new("cancel-field-registration", "Cancel registration").size(ButtonSize::Sm)
+                    .child(Button::new("cancel-field-registration", runtime_text.translate("Cancel registration").into_owned()).size(ButtonSize::Sm)
                         .variant(ButtonVariant::Secondary).theme(theme.to_button_theme()).on_click_event(move |_, _, cx| {
                             cancel.update(cx, |state, cx| { state.app.measurement_state.recording_state.pending_field_registration = None; cx.notify(); });
                         }))
@@ -161,7 +163,7 @@ impl PlayerView {
                                     .child(self.render_imported_take_route(index, false, cx))
                             })
                             .when(has_registration && take.imported_source.is_some(), |row| {
-                                row.child(Button::new(SharedString::from(format!("register-field-acquisition-{index}")), "Register this acquisition")
+                                row.child(Button::new(SharedString::from(format!("register-field-acquisition-{index}")), runtime_text.translate("Register this acquisition").into_owned())
                                     .size(ButtonSize::Sm).variant(ButtonVariant::Secondary).disabled(!can_retake).theme(theme.to_button_theme())
                                     .on_click_event(cx.listener(move |view, _, _, cx| view.register_field_retake(index, cx))))
                             })

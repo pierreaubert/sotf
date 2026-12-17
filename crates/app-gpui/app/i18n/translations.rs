@@ -7684,6 +7684,11 @@ impl PluginCommonTranslations {
 }
 
 const FRENCH_PLUGIN_LABELS: &[(&str, &str)] = &[
+    ("Surround Input & Bass", "Entrée surround et basses"),
+    (
+        "Derived bass retains full-range mains. Managed bass uses LFE as the subwoofer feed; disable downstream bass management for these channels. Summed bass can exceed digital headroom.",
+        "Les basses dérivées conservent les enceintes principales pleine bande. Les basses gérées utilisent le LFE comme sortie caisson ; désactivez la gestion des basses en aval pour ces canaux. La somme des basses peut dépasser la marge numérique.",
+    ),
     (
         "Change-only tracking: no fixed reference pitch.",
         "Suivi des variations : aucune hauteur de référence fixe.",
@@ -7851,6 +7856,11 @@ const FRENCH_PLUGIN_LABELS: &[(&str, &str)] = &[
 ];
 
 const GERMAN_PLUGIN_LABELS: &[(&str, &str)] = &[
+    ("Surround Input & Bass", "Surround-Eingang & Bass"),
+    (
+        "Derived bass retains full-range mains. Managed bass uses LFE as the subwoofer feed; disable downstream bass management for these channels. Summed bass can exceed digital headroom.",
+        "Abgeleiteter Bass behält Vollbereichs-Hauptkanäle bei. Verwalteter Bass nutzt den LFE als Subwoofer-Signal; deaktivieren Sie nachgeschaltetes Bassmanagement für diese Kanäle. Summierter Bass kann den digitalen Headroom überschreiten.",
+    ),
     (
         "Change-only tracking: no fixed reference pitch.",
         "Änderungsverfolgung: keine feste Referenztonhöhe.",
@@ -8018,6 +8028,11 @@ const GERMAN_PLUGIN_LABELS: &[(&str, &str)] = &[
 ];
 
 const SPANISH_PLUGIN_LABELS: &[(&str, &str)] = &[
+    ("Surround Input & Bass", "Entrada surround y graves"),
+    (
+        "Derived bass retains full-range mains. Managed bass uses LFE as the subwoofer feed; disable downstream bass management for these channels. Summed bass can exceed digital headroom.",
+        "Los graves derivados mantienen los canales principales de rango completo. Los graves gestionados usan el LFE como señal del subwoofer; desactive la gestión de graves posterior para estos canales. Los graves sumados pueden superar el margen digital.",
+    ),
     (
         "Change-only tracking: no fixed reference pitch.",
         "Seguimiento de cambios: sin tono de referencia fijo.",

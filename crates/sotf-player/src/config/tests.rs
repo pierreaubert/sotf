@@ -581,3 +581,22 @@ fn load_app_config_loads_version_less_v0_on_disk() {
     assert_eq!(config.output_device.as_deref(), Some("Built-in Output"));
     assert_eq!(config.track_index, 3);
 }
+
+#[cfg(unix)]
+#[test]
+fn save_server_config_enforces_owner_only_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let _guard = app_config_file_test_lock();
+    let _config_dir = test_config_dir();
+    let config = crate::federation_config::ServerConfig::default();
+    super::save_server_config(&config).unwrap();
+
+    let path = super::get_server_config_path().unwrap();
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(
+        mode, 0o600,
+        "servers.json holds API tokens and MPD passwords and must be owner-only"
+    );
+}

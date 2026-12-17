@@ -82,7 +82,17 @@ mod tests {
 
         let coverage =
             (4.5 - ((1.0_f32 - 3.5).powi(2) + (0.0_f32 - 3.5).powi(2)).sqrt()).clamp(0.0, 1.0);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "coverage is clamped to [0.0, 1.0], so scaled alpha values are in [0, 255]"
+        )]
         let opaque_boundary = (255.0 * coverage).round() as u8;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "coverage is clamped to [0.0, 1.0], so scaled alpha values are in [0, 200]"
+        )]
         let translucent_boundary = (200.0 * coverage).round() as u8;
 
         assert_eq!(opaque.get_pixel(0, 0).0[3], 0);
@@ -99,7 +109,7 @@ mod tests {
     fn rectangular_art_is_center_cropped_before_masking() {
         let mut source = RgbaImage::new(6, 4);
         for (x, _y, pixel) in source.enumerate_pixels_mut() {
-            *pixel = Rgba([x as u8, 40, 60, 255]);
+            *pixel = Rgba([u8::try_from(x).expect("6px image width fits in u8"), 40, 60, 255]);
         }
 
         let prepared = prepare_album_art_image(&DynamicImage::ImageRgba8(source), 0.25);

@@ -1030,6 +1030,7 @@ fn qa_done_recording(
         spectrogram_db: None,
         quality: None,
         stimulus_config: None,
+        ..Default::default()
     });
     channel
 }

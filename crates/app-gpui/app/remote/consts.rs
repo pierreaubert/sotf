@@ -248,7 +248,8 @@ impl App {
         self.remote
             .set_server_probe_status(server_id.clone(), RemoteServerProbeStatus::Testing);
         self.remote.server_probe_receiver = Some(rx);
-        std::thread::Builder::new()
+        let fallback_server_id = server_id.clone();
+        if let Err(err) = std::thread::Builder::new()
             .name("sotf-certificate-approval".into())
             .spawn(move || {
                 let result = tokio::runtime::Runtime::new()
@@ -268,7 +269,13 @@ impl App {
                 };
                 let _ = tx.send((server_id, status));
             })
-            .expect("spawn certificate approval worker");
+        {
+            self.remote.server_probe_receiver = None;
+            self.remote.set_server_probe_status(
+                fallback_server_id,
+                RemoteServerProbeStatus::Failed(err.to_string()),
+            );
+        }
     }
 
     /// Adds manual remote server.

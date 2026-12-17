@@ -180,6 +180,7 @@ mod tests {
                 spectrogram_db: None,
                 quality: None,
                 stimulus_config: None,
+                ..Default::default()
             },
             is_group: false,
             group_drivers: Vec::new(),

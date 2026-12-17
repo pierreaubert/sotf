@@ -1015,7 +1015,11 @@ impl PlayerView {
                         SharedString::from(format!(
                             "approve-sotf-certificate-{server_id_for_approval}"
                         )),
-                        "Approve certificate",
+                        crate::app::i18n::RuntimeMessageTranslations::for_language(
+                            self.state.read(cx).app.ui_state.language,
+                        )
+                        .translate("Approve certificate")
+                        .into_owned(),
                     )
                     .variant(ButtonVariant::Secondary)
                     .size(ButtonSize::Xs)

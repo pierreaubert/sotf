@@ -69,6 +69,267 @@ macro_rules! message {
 
 const RUNTIME_MESSAGE_PATTERNS: &[RuntimeMessagePattern] = &[
     message!(
+        "Approve certificate",
+        "Approuver le certificat",
+        "Zertifikat genehmigen",
+        "Aprobar certificado"
+    ),
+    message!(
+        "Start retake",
+        "Lancer la reprise",
+        "Neuaufnahme starten",
+        "Iniciar nueva toma"
+    ),
+    message!(
+        "Cancel retake",
+        "Annuler la reprise",
+        "Neuaufnahme abbrechen",
+        "Cancelar nueva toma"
+    ),
+    message!(
+        "Cancel registration",
+        "Annuler l’enregistrement",
+        "Registrierung abbrechen",
+        "Cancelar registro"
+    ),
+    message!(
+        "Register this acquisition",
+        "Enregistrer cette acquisition",
+        "Diese Aufnahme registrieren",
+        "Registrar esta adquisición"
+    ),
+    message!(
+        "Run a 60-second post-EQ verification check across the Primary Seat and a Reserved Validation Seat (excluded from optimization) to confirm < 1.5 dB LF prediction-vs-recapture agreement and modal T30 reduction.",
+        "Lancez une vérification post-EQ de 60 secondes sur le siège principal et un siège de validation réservé (exclu de l’optimisation) afin de confirmer un accord basses fréquences < 1,5 dB entre prédiction et mesure et la réduction du T30 modal.",
+        "Führen Sie eine 60-sekündige Post-EQ-Prüfung am Hauptplatz und an einem reservierten Validierungsplatz (von der Optimierung ausgeschlossen) durch, um < 1,5 dB Tiefton-Abweichung zwischen Vorhersage und Nachmessung sowie eine modale T30-Reduktion zu bestätigen.",
+        "Ejecute una verificación post-EQ de 60 segundos en el asiento principal y en un asiento de validación reservado (excluido de la optimización) para confirmar una concordancia < 1,5 dB en bajas frecuencias entre predicción y remedición y una reducción modal del T30."
+    ),
+    message!(
+        "Verify in Room (60s Closed-Loop Check)",
+        "Vérifier dans la pièce (contrôle en boucle fermée 60 s)",
+        "Im Raum prüfen (60-s-Regelkreisprüfung)",
+        "Verificar en sala (comprobación en lazo cerrado de 60 s)"
+    ),
+    message!(
+        "Blind A/B Compare (Loudness-Matched ±0.1 dB)",
+        "Comparaison A/B en aveugle (niveau égalisé ±0,1 dB)",
+        "Blind-A/B-Vergleich (Lautheitsangepasst ±0,1 dB)",
+        "Comparación A/B a ciegas (nivel igualado ±0,1 dB)"
+    ),
+    message!(
+        "Verify in Room",
+        "Vérifier dans la pièce",
+        "Im Raum prüfen",
+        "Verificar en sala"
+    ),
+    message!(
+        "Primary Recapture Loaded",
+        "Remesure principale chargée",
+        "Haupt-Nachmessung geladen",
+        "Remedición principal cargada"
+    ),
+    message!(
+        "Load Primary Recapture CSV",
+        "Charger le CSV de remesure principale",
+        "CSV der Haupt-Nachmessung laden",
+        "Cargar CSV de remedición principal"
+    ),
+    message!(
+        "Reserved Seat Loaded",
+        "Siège réservé chargé",
+        "Reservierter Platz geladen",
+        "Asiento reservado cargado"
+    ),
+    message!(
+        "Load Reserved Seat CSV",
+        "Charger le CSV du siège réservé",
+        "CSV des reservierten Platzes laden",
+        "Cargar CSV del asiento reservado"
+    ),
+    message!(
+        "Bypass Ref",
+        "Réf. bypass",
+        "Bypass-Ref.",
+        "Ref. bypass"
+    ),
+    message!("Blind 1", "Aveugle 1", "Blind 1", "Ciego 1"),
+    message!("Blind 2", "Aveugle 2", "Blind 2", "Ciego 2"),
+    message!("Blind X", "Aveugle X", "Blind X", "Ciego X"),
+    message!(
+        "Pin as Candidate B",
+        "Épingler comme candidat B",
+        "Als Kandidat B anheften",
+        "Fijar como candidato B"
+    ),
+    message!(
+        "Prefer Blind 1",
+        "Préférer Aveugle 1",
+        "Blind 1 bevorzugen",
+        "Preferir Ciego 1"
+    ),
+    message!(
+        "Prefer Blind 2",
+        "Préférer Aveugle 2",
+        "Blind 2 bevorzugen",
+        "Preferir Ciego 2"
+    ),
+    message!(
+        "New Shuffled Trial",
+        "Nouvel essai aléatoire",
+        "Neuer gemischter Durchgang",
+        "Nueva prueba aleatoria"
+    ),
+    message!(
+        "Hide Labels",
+        "Masquer les étiquettes",
+        "Beschriftungen ausblenden",
+        "Ocultar etiquetas"
+    ),
+    message!(
+        "Reveal Labels",
+        "Révéler les étiquettes",
+        "Beschriftungen anzeigen",
+        "Mostrar etiquetas"
+    ),
+    message!(
+        "Save Vote Log",
+        "Enregistrer le journal des votes",
+        "Abstimmungsprotokoll speichern",
+        "Guardar registro de votos"
+    ),
+    message!(
+        "Closed-loop verification {}: Primary LF RMS {} dB",
+        "Vérification en boucle fermée {} : RMS basses fréquences principal {} dB",
+        "Regelkreisprüfung {}: Haupt-Tiefton-RMS {} dB",
+        "Verificación en lazo cerrado {}: RMS bajas frecuencias principal {} dB"
+    ),
+    message!(
+        "Could not import audio: {}",
+        "Impossible d’importer l’audio : {}",
+        "Audio konnte nicht importiert werden: {}",
+        "No se pudo importar el audio: {}"
+    ),
+    message!(
+        "Could not import config: {}",
+        "Impossible d’importer la configuration : {}",
+        "Konfiguration konnte nicht importiert werden: {}",
+        "No se pudo importar la configuración: {}"
+    ),
+    message!(
+        "Could not import measurement: {}",
+        "Impossible d’importer la mesure : {}",
+        "Messung konnte nicht importiert werden: {}",
+        "No se pudo importar la medición: {}"
+    ),
+    message!(
+        "Could not import music: {}",
+        "Impossible d’importer la musique : {}",
+        "Musik konnte nicht importiert werden: {}",
+        "No se pudo importar la música: {}"
+    ),
+    message!(
+        "Could not import plugin file: {}",
+        "Impossible d’importer le fichier de plugin : {}",
+        "Plugin-Datei konnte nicht importiert werden: {}",
+        "No se pudo importar el archivo del plugin: {}"
+    ),
+    message!(
+        "Could not import target curve: {}",
+        "Impossible d’importer la courbe cible : {}",
+        "Zielkurve konnte nicht importiert werden: {}",
+        "No se pudo importar la curva objetivo: {}"
+    ),
+    message!(
+        "Could not load target curve: {}",
+        "Impossible de charger la courbe cible : {}",
+        "Zielkurve konnte nicht geladen werden: {}",
+        "No se pudo cargar la curva objetivo: {}"
+    ),
+    message!(
+        "Could not save target curve: {}",
+        "Impossible d’enregistrer la courbe cible : {}",
+        "Zielkurve konnte nicht gespeichert werden: {}",
+        "No se pudo guardar la curva objetivo: {}"
+    ),
+    message!(
+        "Could not scan the imported music: {}",
+        "Impossible d’analyser la musique importée : {}",
+        "Importierte Musik konnte nicht gescannt werden: {}",
+        "No se pudo analizar la música importada: {}"
+    ),
+    message!(
+        "Importing measurements is not available on Android yet",
+        "L’importation de mesures n’est pas encore disponible sur Android",
+        "Der Import von Messungen ist unter Android noch nicht verfügbar",
+        "La importación de mediciones aún no está disponible en Android"
+    ),
+    message!(
+        "No optimization results to verify",
+        "Aucun résultat d’optimisation à vérifier",
+        "Keine Optimierungsergebnisse zum Prüfen",
+        "No hay resultados de optimización para verificar"
+    ),
+    message!(
+        "Pinned current DSP chain as Candidate B for blind A/B comparison",
+        "Chaîne DSP actuelle épinglée comme candidat B pour la comparaison A/B en aveugle",
+        "Aktuelle DSP-Kette als Kandidat B für den Blind-A/B-Vergleich angeheftet",
+        "Cadena DSP actual fijada como candidato B para la comparación A/B a ciegas"
+    ),
+    message!(
+        "Playlist export is not available on Android yet",
+        "L’exportation de listes de lecture n’est pas encore disponible sur Android",
+        "Der Export von Wiedergabelisten ist unter Android noch nicht verfügbar",
+        "La exportación de listas de reproducción aún no está disponible en Android"
+    ),
+    message!(
+        "Playlist import is not available on Android yet",
+        "L’importation de listes de lecture n’est pas encore disponible sur Android",
+        "Der Import von Wiedergabelisten ist unter Android noch nicht verfügbar",
+        "La importación de listas de reproducción aún no está disponible en Android"
+    ),
+    message!(
+        "QR image selection is not available on Android yet",
+        "La sélection d’image QR n’est pas encore disponible sur Android",
+        "Die Auswahl von QR-Bildern ist unter Android noch nicht verfügbar",
+        "La selección de imágenes QR aún no está disponible en Android"
+    ),
+    message!(
+        "Recorded blind preference vote #{} (LUFS Δ {} dB); shuffled next trial",
+        "Vote de préférence en aveugle #{} enregistré (LUFS Δ {} dB) ; essai suivant mélangé",
+        "Blind-Präferenzstimme #{} erfasst (LUFS Δ {} dB); nächster Durchgang gemischt",
+        "Voto de preferencia a ciegas #{} registrado (LUFS Δ {} dB); siguiente prueba mezclada"
+    ),
+    message!(
+        "Saved blind preference log to {}",
+        "Journal de préférences en aveugle enregistré dans {}",
+        "Blind-Präferenzprotokoll gespeichert unter {}",
+        "Registro de preferencias a ciegas guardado en {}"
+    ),
+    message!(
+        "Shuffled blind A/B/X trial #{}",
+        "Essai A/B/X en aveugle #{} mélangé",
+        "Blind-A/B/X-Durchgang #{} gemischt",
+        "Prueba A/B/X a ciegas #{} mezclada"
+    ),
+    message!(
+        "Target curve saved",
+        "Courbe cible enregistrée",
+        "Zielkurve gespeichert",
+        "Curva objetivo guardada"
+    ),
+    message!(
+        "There is no listening session to save",
+        "Aucune session d’écoute à enregistrer",
+        "Keine Hörsitzung zum Speichern vorhanden",
+        "No hay ninguna sesión de escucha para guardar"
+    ),
+    message!(
+        "This file operation is not available on Android yet",
+        "Cette opération sur fichier n’est pas encore disponible sur Android",
+        "Diese Dateioperation ist unter Android noch nicht verfügbar",
+        "Esta operación de archivo aún no está disponible en Android"
+    ),
+    message!(
         "No data for this view",
         "Aucune donnée pour cette vue",
         "Keine Daten für diese Ansicht",

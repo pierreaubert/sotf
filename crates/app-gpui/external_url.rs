@@ -1,3 +1,7 @@
+#[allow(
+    dead_code,
+    reason = "Used by app/OAuth browser flows across binary and feature targets"
+)]
 pub(crate) fn open(cx: &mut gpui::App, url: &str) {
     #[cfg(target_os = "android")]
     {

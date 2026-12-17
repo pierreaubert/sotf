@@ -21,7 +21,7 @@ tempfile.workspace = true
 uuid.workspace = true
 url.workspace = true
 autoeq-report-wasm = { path = "../../../autoeq/crates/autoeq-report-wasm" }
-autoeq-report-native = { path = "../../../autoeq/crates/autoeq-report-native" }
+autoeq-report-native = { workspace = true }
 
 [dev-dependencies]
 reqwest = { workspace = true, features = ["blocking"] }

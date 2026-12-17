@@ -17,7 +17,9 @@ pub fn build_server_tls_config(
     cert: CertificateDer<'static>,
     key: PrivateKeyDer<'static>,
 ) -> Result<Arc<rustls::ServerConfig>, String> {
-    let config = rustls::ServerConfig::builder()
+    let config = rustls::ServerConfig::builder_with_provider(crate::default_crypto_provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("TLS server protocol versions error: {e}"))?
         .with_no_client_auth()
         .with_single_cert(vec![cert], key)
         .map_err(|e| format!("TLS server config error: {e}"))?;
@@ -46,7 +48,9 @@ pub fn build_server_tls_config_mtls(
         trusted_fingerprints,
     });
 
-    let config = rustls::ServerConfig::builder()
+    let config = rustls::ServerConfig::builder_with_provider(crate::default_crypto_provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("TLS mTLS protocol versions error: {e}"))?
         .with_client_cert_verifier(verifier)
         .with_single_cert(vec![cert], key)
         .map_err(|e| format!("TLS mTLS server config error: {e}"))?;

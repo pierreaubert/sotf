@@ -284,6 +284,7 @@ fn build_speakers_from_recordings_groups_per_channel() {
                 spectrogram_db: None,
                 quality: None,
                 stimulus_config: None,
+                ..Default::default()
             });
             recordings.push(rec);
         }

@@ -740,8 +740,9 @@ fn test_recording_signal_type_as_str() {
 #[test]
 fn test_recording_signal_type_all() {
     let all = RecordingSignalType::all();
-    assert_eq!(all.len(), 5);
+    assert_eq!(all.len(), 6);
     assert!(all.contains(&RecordingSignalType::Sweep));
+    assert!(all.contains(&RecordingSignalType::SynchronizedSweep));
     assert!(all.contains(&RecordingSignalType::WhiteNoise));
     assert!(all.contains(&RecordingSignalType::PinkNoise));
     assert!(all.contains(&RecordingSignalType::Mls));
@@ -1246,6 +1247,8 @@ fn workflow_recording_result() -> RecordingResult {
         spectrogram_db: None,
         quality: None,
         stimulus_config: None,
+        thd_db: None,
+        compression_db: None,
     }
 }
 

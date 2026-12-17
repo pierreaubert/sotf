@@ -479,7 +479,7 @@ pub(super) fn start_recording_channel(app: &mut App, channel_idx: usize) {
                 &calibrations,
                 sweep_range,
                 num_sweeps,
-                Some(cancel_flag.clone()),
+                Some(std::sync::Arc::clone(&cancel_flag)),
             );
             captures.map(|mut results| {
                 if loopback_input.is_some() {
@@ -586,6 +586,7 @@ pub(super) fn start_recording_channel(app: &mut App, channel_idx: usize) {
                                 spectrogram_db: Some(analysis_result.spectrogram_db),
                                 quality: Some(quality),
                                 stimulus_config: Some(stimulus_config.clone()),
+                                ..Default::default()
                             },
                         ))
                     })

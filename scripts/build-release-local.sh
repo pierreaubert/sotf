@@ -1813,6 +1813,15 @@ post_build() {
         return 1
     fi
 
+    # --- Cosign SHA256SUMS manifest ---
+    if ! $SKIP_SIGN; then
+        sign_checksums_with_cosign
+    fi
+    if [ "$BUILD_FAILED" = true ]; then
+        log_error "Checksum signing failed; stopping post-build processing"
+        return 1
+    fi
+
     # --- Release notes ---
     generate_release_notes
     if [ "$BUILD_FAILED" = true ]; then
@@ -1881,9 +1890,9 @@ sign_with_cosign() {
     log_step "Signing artifacts with cosign..."
 
     if ! command -v cosign &>/dev/null; then
-        log_warning "cosign not installed, skipping"
-        record_result "Cosign: SKIPPED (not installed)"
-        return
+        log_error "cosign is not installed (pass --skip-sign to skip signing)"
+        record_result "Cosign: FAILED (not installed)"
+        return 1
     fi
 
     local use_key=false
@@ -2002,6 +2011,44 @@ generate_checksums() {
     else
         log_warning "No artifacts found for checksumming"
     fi
+}
+
+sign_checksums_with_cosign() {
+    local checksum_file="$DIST_DIR/SHA256SUMS"
+    if $DRY_RUN; then
+        log_dry "cosign sign-blob SHA256SUMS"
+        return 0
+    fi
+    if [ ! -s "$checksum_file" ]; then
+        return 0
+    fi
+    if ! command -v cosign &>/dev/null; then
+        log_error "cosign is not installed; refusing to ship unsigned SHA256SUMS"
+        record_result "Cosign SHA256SUMS: FAILED (not installed)"
+        return 1
+    fi
+
+    log_step "Signing SHA256SUMS with cosign..."
+    if [ -n "${COSIGN_KEY:-}" ]; then
+        if ! cosign sign-blob --key "$COSIGN_KEY" --bundle "${checksum_file}.bundle" "$checksum_file"; then
+            log_error "Failed to sign SHA256SUMS"
+            record_result "Cosign SHA256SUMS: FAILED"
+            return 1
+        fi
+    else
+        if ! cosign sign-blob --bundle "${checksum_file}.bundle" "$checksum_file"; then
+            log_error "Failed to sign SHA256SUMS"
+            record_result "Cosign SHA256SUMS: FAILED"
+            return 1
+        fi
+    fi
+    if [ ! -s "${checksum_file}.bundle" ]; then
+        log_error "cosign returned success without creating SHA256SUMS.bundle"
+        record_result "Cosign SHA256SUMS: FAILED (missing bundle)"
+        return 1
+    fi
+    log_success "Signed SHA256SUMS: ${checksum_file}.bundle"
+    record_result "Cosign SHA256SUMS: OK"
 }
 
 generate_release_notes() {
@@ -2137,7 +2184,11 @@ print_summary() {
     echo "     git push github v${VERSION}"
     echo "     gh release create v${VERSION} --title 'SotF v${VERSION}' \\"
     echo "       --notes-file $DIST_DIR/release-${VERSION}.md \\"
-    echo "       $DIST_DIR/*${VERSION}* $DIST_DIR/SHA256SUMS"
+    if [ -f "$DIST_DIR/SHA256SUMS.bundle" ]; then
+        echo "       $DIST_DIR/*${VERSION}* $DIST_DIR/SHA256SUMS $DIST_DIR/SHA256SUMS.bundle"
+    else
+        echo "       $DIST_DIR/*${VERSION}* $DIST_DIR/SHA256SUMS"
+    fi
     echo "  4. Deploy site: cd site && ./update_prod.sh"
 }
 

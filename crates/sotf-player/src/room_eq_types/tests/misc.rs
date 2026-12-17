@@ -39,6 +39,7 @@ fn matrix_recording(
         spectrogram_db: None,
         quality: None,
         stimulus_config: None,
+        ..Default::default()
     });
     rec
 }
@@ -79,6 +80,7 @@ fn raw_matrix_recording(
         spectrogram_db: None,
         quality: None,
         stimulus_config: None,
+        ..Default::default()
     });
     rec
 }

@@ -186,7 +186,7 @@ mod tests {
     #[test]
     fn sample_peak_db_preserves_silence_floor() {
         assert_eq!(sample_peak_db(0.0), -60.0);
-        assert!((sample_peak_db(0.5) + 6.020599913).abs() < 1e-9);
+        assert!((sample_peak_db(0.5) + 6.020_599_913).abs() < 1e-9);
     }
 
     #[test]

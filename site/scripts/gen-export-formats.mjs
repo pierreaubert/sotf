@@ -17,7 +17,7 @@ import { dirname, resolve } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const AUTOEQ = resolve(__dirname, '../../../autoeq');
-const formatSource = 'crates/roomeq-export/src/export_format.rs';
+const formatSource = 'crates/roomeq-workflow/src/export_formats/types.rs';
 const SOURCE = resolve(AUTOEQ, formatSource);
 const OUTPUT = resolve(__dirname, '../src/data/export-formats.json');
 const ARCHIVE = resolve(AUTOEQ, 'examples/roomeq.zip');

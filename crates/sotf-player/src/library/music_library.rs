@@ -356,6 +356,9 @@ impl MusicLibrary {
     ///
     /// This method is only available in test builds and allows creating a database
     /// in any location (e.g., temp directories) for unit testing.
+    ///
+    /// # Errors
+    /// Returns an error if opening or initializing the SQLite database fails.
     #[cfg(any(test, feature = "testing"))]
     pub fn with_custom_database_for_testing<P: AsRef<std::path::Path>>(
         db_path: P,

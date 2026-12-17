@@ -47,6 +47,7 @@ roomeq-engine = { workspace = true }
 roomeq-model = { workspace = true }
 roomeq-workflow = { workspace = true }
 autoeq-measurements = { workspace = true }
+autoeq-report-native = { workspace = true }
 sotf-plugins = { workspace = true }
 sotf-engine = { workspace = true }
 sotf-room-eq-graph = { workspace = true }

@@ -1,5 +1,5 @@
 {
-  "source": "autoeq/crates/roomeq-export/src/export_format.rs",
+  "source": "autoeq/crates/roomeq-workflow/src/export_formats/types.rs",
   "formats": [
     {
       "id": "CamillaDsp",

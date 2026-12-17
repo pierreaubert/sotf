@@ -98,6 +98,7 @@ fn test_room_eq_to_room_config_simple() {
             spectrogram_db: None,
             quality: None,
             stimulus_config: None,
+            ..Default::default()
         },
         is_group: false,
         group_drivers: Vec::new(),
@@ -152,6 +153,7 @@ fn test_load_from_recording_marks_ctc_fallback_as_measured() {
             spectrogram_db: None,
             quality: None,
             stimulus_config: None,
+            ..Default::default()
         });
         rec
     }
@@ -289,6 +291,7 @@ fn test_room_eq_to_room_config_advanced() {
             spectrogram_db: None,
             quality: None,
             stimulus_config: None,
+            ..Default::default()
         },
         is_group: false,
         group_drivers: Vec::new(),
@@ -375,6 +378,7 @@ fn test_room_eq_validation() {
             spectrogram_db: None,
             quality: None,
             stimulus_config: None,
+            ..Default::default()
         },
         is_group: false,
         group_drivers: Vec::new(),

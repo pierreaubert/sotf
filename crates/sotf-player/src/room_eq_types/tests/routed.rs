@@ -260,6 +260,7 @@ pub(super) fn routed_bass_output() -> DspChainOutput {
         bootstrap_uncertainty: None,
         validation_bundle: None,
         t60_flatness_tolerance_s: None,
+        ..Default::default()
     });
     output
 }

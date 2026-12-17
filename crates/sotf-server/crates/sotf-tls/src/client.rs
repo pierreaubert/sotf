@@ -135,6 +135,9 @@ impl ServerCertVerifier for ExpectedFingerprintVerifier {
 }
 
 /// Build a port-scoped verifier or a verifier for an explicitly configured pin.
+///
+/// # Panics
+/// Panics if the default `rustls` crypto provider does not support the safe default TLS protocol versions.
 #[must_use]
 pub fn build_strict_client_tls_config_for_port(
     store: Arc<Mutex<TofuStore>>,
@@ -145,7 +148,9 @@ pub fn build_strict_client_tls_config_for_port(
         Some(fingerprint) => Arc::new(ExpectedFingerprintVerifier(fingerprint)),
         None => Arc::new(TofuVerifier::with_port(store, port)),
     };
-    rustls::ClientConfig::builder()
+    rustls::ClientConfig::builder_with_provider(crate::default_crypto_provider())
+        .with_safe_default_protocol_versions()
+        .expect("default crypto provider supports safe TLS protocol versions")
         .dangerous()
         .with_custom_certificate_verifier(verifier)
         .with_no_client_auth()
@@ -195,7 +200,9 @@ impl ServerCertVerifier for ProbeVerifier {
 pub async fn probe_server_fingerprint(host: &str, port: u16) -> Result<String, String> {
     let server_name = ServerName::try_from(host.to_owned())
         .map_err(|e| format!("invalid TLS server name: {e}"))?;
-    let config = rustls::ClientConfig::builder()
+    let config = rustls::ClientConfig::builder_with_provider(crate::default_crypto_provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("TLS probe protocol versions error: {e}"))?
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(ProbeVerifier))
         .with_no_client_auth();
@@ -223,8 +230,7 @@ fn verify_tls12_signature(
     // TOFU replaces CA-chain validation, NOT signature verification.
     // We must still verify that the server possesses the private key matching
     // the certificate.
-    let provider = rustls::crypto::CryptoProvider::get_default()
-        .ok_or_else(|| Error::General("no crypto provider installed".into()))?;
+    let provider = crate::default_crypto_provider();
     rustls::crypto::verify_tls12_signature(
         message,
         cert,
@@ -238,8 +244,7 @@ fn verify_tls13_signature(
     cert: &CertificateDer<'_>,
     dss: &DigitallySignedStruct,
 ) -> Result<HandshakeSignatureValid, Error> {
-    let provider = rustls::crypto::CryptoProvider::get_default()
-        .ok_or_else(|| Error::General("no crypto provider installed".into()))?;
+    let provider = crate::default_crypto_provider();
     rustls::crypto::verify_tls13_signature(
         message,
         cert,
@@ -387,7 +392,9 @@ pub fn build_client_tls_config(
 ) -> Result<Arc<rustls::ClientConfig>, String> {
     let verifier = Arc::new(TofuVerifier::new(tofu_store));
 
-    let config = rustls::ClientConfig::builder()
+    let config = rustls::ClientConfig::builder_with_provider(crate::default_crypto_provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("TLS client protocol versions error: {e}"))?
         .dangerous()
         .with_custom_certificate_verifier(verifier)
         .with_no_client_auth();
@@ -413,7 +420,9 @@ pub fn build_auto_accept_client_tls_config_for_port(
 ) -> Result<rustls::ClientConfig, String> {
     let verifier = Arc::new(AutoAcceptTofuVerifier::with_port(tofu_store, target_port));
 
-    let config = rustls::ClientConfig::builder()
+    let config = rustls::ClientConfig::builder_with_provider(crate::default_crypto_provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("TLS client protocol versions error: {e}"))?
         .dangerous()
         .with_custom_certificate_verifier(verifier)
         .with_no_client_auth();
@@ -435,7 +444,9 @@ pub fn build_client_tls_config_with_cert(
 ) -> Result<Arc<rustls::ClientConfig>, String> {
     let verifier = Arc::new(TofuVerifier::new(tofu_store));
 
-    let config = rustls::ClientConfig::builder()
+    let config = rustls::ClientConfig::builder_with_provider(crate::default_crypto_provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("client cert protocol versions error: {e}"))?
         .dangerous()
         .with_custom_certificate_verifier(verifier)
         .with_client_auth_cert(vec![client_cert], client_key)

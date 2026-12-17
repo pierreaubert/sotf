@@ -3658,6 +3658,13 @@ impl PlayerView {
         clippy::unused_self,
         reason = "The method keeps the GPUI view receiver used by context listeners and sibling actions"
     )]
+    #[cfg_attr(
+        not(feature = "dev-api"),
+        expect(
+            clippy::needless_pass_by_value,
+            reason = "selector is consumed by phone_dev_track! when dev-api is enabled"
+        )
+    )]
     fn render_phone_sheet_action_button(
         &self,
         label: String,

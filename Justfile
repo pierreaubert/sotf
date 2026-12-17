@@ -232,6 +232,10 @@ coverage-clean:
 lint:
 	{{cargo}} clippy --all {{test_features}} -- -D warnings
 
+[group('lint')]
+audit:
+	cargo deny check advisories
+
 # Short release-mode realtime smoke gate. For a historical comparison use
 # `just perf-regression baseline.csv candidate.csv`.
 

@@ -642,6 +642,22 @@ fn migration_failure_rolls_back_and_keeps_version() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn open_enforces_owner_only_permissions_on_database_file() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("music.db");
+    let _db = MusicDatabase::open_for_testing(&path).unwrap();
+
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(
+        mode, 0o600,
+        "music.db stores federation credentials and must be owner-only"
+    );
+}
+
 fn count_backups(dir: &Path) -> usize {
     std::fs::read_dir(dir)
         .unwrap()

@@ -1374,9 +1374,13 @@ fn render_surround_bass_settings(
                 text,
             ));
         }
-        controls.push(gpui_ui_kit::Text::caption(
-            "Derived bass retains full-range mains. Managed bass uses LFE as the subwoofer feed; disable downstream bass management for these channels. Summed bass can exceed digital headroom.",
-        ).muted(true).into_any_element());
+        controls.push(
+            gpui_ui_kit::Text::caption(
+                text.label("Derived bass retains full-range mains. Managed bass uses LFE as the subwoofer feed; disable downstream bass management for these channels. Summed bass can exceed digital headroom."),
+            )
+            .muted(true)
+            .into_any_element(),
+        );
     }
     render_compact_lane_group(d, "Surround Input & Bass", controls, theme).into_any_element()
 }

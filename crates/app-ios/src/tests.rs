@@ -36,8 +36,9 @@ fn ios_project_builds_rust_library_instead_of_requiring_committed_archive() {
 fn ios_bundle_metadata_has_required_shipping_assets() {
     let project_yml = read_text(ios_path("project.yml"));
     let plist = read_text(app_path("Info.plist"));
-    assert!(project_yml.contains("MARKETING_VERSION: 0.7.15"));
-    assert!(project_yml.contains("CURRENT_PROJECT_VERSION: 0.7.15"));
+    let version = env!("CARGO_PKG_VERSION");
+    assert!(project_yml.contains(&format!("MARKETING_VERSION: {version}")));
+    assert!(project_yml.contains(&format!("CURRENT_PROJECT_VERSION: {version}")));
     assert!(plist.contains("<string>$(MARKETING_VERSION)</string>"));
     assert!(plist.contains("<string>$(CURRENT_PROJECT_VERSION)</string>"));
     assert!(plist.contains("<string>LaunchScreen</string>"));

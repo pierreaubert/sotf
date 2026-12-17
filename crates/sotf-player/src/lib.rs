@@ -51,6 +51,7 @@ pub mod recording_types {
     pub use sotf_capture::recording_types::*;
 }
 pub mod room_eq_types;
+pub mod room_eq_verification;
 pub mod spinorama_eq_types;
 // plugins module is now in engine
 pub mod playlist_io;

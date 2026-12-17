@@ -61,7 +61,9 @@ async fn real_tls_requires_explicit_trust_and_refuses_unapproved_rotation() {
     let store = Arc::new(Mutex::new(TofuStore::load(dir.path()).unwrap()));
     let verifier = Arc::new(TofuVerifier::with_port(store, port));
     let client = Arc::new(
-        rustls::ClientConfig::builder()
+        rustls::ClientConfig::builder_with_provider(sotf_tls::default_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
             .dangerous()
             .with_custom_certificate_verifier(verifier)
             .with_no_client_auth(),

@@ -143,6 +143,12 @@ pub struct RoomEqScreenModel {
     /// completion whose revision no longer matches is obsolete and
     /// must be discarded instead of applied.
     pub run_revision: Option<u64>,
+
+    /// Step 6 closed-loop 60-second "Verify in Room" recapture state (§5.7).
+    pub field_verification: crate::room_eq_verification::RoomVerificationState,
+
+    /// Step 6 loudness-matched (`±0.1 dB` ITU-R BS.1770 / ISO 532-2) blind A/B/X harness (§5.7).
+    pub blind_abx: crate::room_eq_verification::RoomBlindAbxState,
 }
 
 impl Default for RoomEqScreenModel {
@@ -184,6 +190,8 @@ impl Default for RoomEqScreenModel {
             input_revision: 0,
             result_revision: None,
             run_revision: None,
+            field_verification: crate::room_eq_verification::RoomVerificationState::default(),
+            blind_abx: crate::room_eq_verification::RoomBlindAbxState::default(),
         }
     }
 }
@@ -419,6 +427,18 @@ impl RoomEqScreenModel {
                 // this graph, with reasons, before the user clicks
                 // Export (sotf#192).
                 self.export_capabilities = roomeq_workflow::query_export_capabilities(&dsp_output);
+                self.field_verification.clear();
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "Audio sample rates fit exactly in IEEE-754 f64"
+                )]
+                let sample_rate_hz = self.optimizer_config.sample_rate as f64;
+                self.blind_abx.configure_from_optimization(
+                    &self.channel_measurements,
+                    &self.channel_results,
+                    &dsp_output,
+                    sample_rate_hz,
+                );
                 self.dsp_output = Some(*dsp_output);
                 self.artifact_dir = Some(artifact_dir);
                 // The event carries results of the run started at the
@@ -515,6 +535,7 @@ impl RoomEqScreenModel {
         self.error_message = None;
         self.result_revision = None;
         self.run_revision = None;
+        self.field_verification.clear();
     }
 
     /// Record that the semantic optimization inputs changed.
@@ -538,6 +559,7 @@ impl RoomEqScreenModel {
         self.export_capabilities.clear();
         self.artifact_dir = None;
         self.result_revision = None;
+        self.field_verification.clear();
         if self.optimization_status == OptimizationStatus::Completed {
             self.optimization_status = OptimizationStatus::Idle;
         }
@@ -1053,39 +1075,6 @@ impl RoomEqScreenModel {
         let mut crossovers: HashMap<String, roomeq_model::CrossoverConfig> =
             self.imported_crossovers.clone().unwrap_or_default();
 
-        let to_curve = |meas: &ChannelMeasurement| -> autoeq_core::Curve {
-            let frequencies: Vec<f64> = meas
-                .measurement
-                .frequencies
-                .iter()
-                .map(|&f| f64::from(f))
-                .collect();
-            let magnitude_db: Vec<f64> = meas
-                .measurement
-                .magnitude_db
-                .iter()
-                .map(|&db| f64::from(db))
-                .collect();
-            let phase = (!meas.measurement.phase_deg.is_empty()
-                && meas.measurement.phase_deg.len() == frequencies.len())
-            .then(|| {
-                Array1::from_vec(
-                    meas.measurement
-                        .phase_deg
-                        .iter()
-                        .map(|&p| f64::from(p))
-                        .collect(),
-                )
-            });
-
-            autoeq_core::Curve {
-                freq: Array1::from_vec(frequencies),
-                spl: Array1::from_vec(magnitude_db),
-                phase,
-                ..Default::default()
-            }
-        };
-
         let result_to_curve =
             |res: &crate::recording_types::RecordingResult| -> autoeq_core::Curve {
                 let frequencies: Vec<f64> = res.frequencies.iter().map(|&f| f64::from(f)).collect();
@@ -1095,14 +1084,30 @@ impl RoomEqScreenModel {
                     .then(|| {
                         Array1::from_vec(res.phase_deg.iter().map(|&p| f64::from(p)).collect())
                     });
+                let thd_db = res
+                    .thd_db
+                    .as_ref()
+                    .filter(|v| v.len() == frequencies.len())
+                    .map(|v| Array1::from_vec(v.clone()));
+                let compression_db = res
+                    .compression_db
+                    .as_ref()
+                    .filter(|v| v.len() == frequencies.len())
+                    .map(|v| Array1::from_vec(v.clone()));
 
                 autoeq_core::Curve {
                     freq: Array1::from_vec(frequencies),
                     spl: Array1::from_vec(magnitude_db),
                     phase,
+                    thd_db,
+                    compression_db,
                     ..Default::default()
                 }
             };
+
+        let to_curve = |meas: &ChannelMeasurement| -> autoeq_core::Curve {
+            result_to_curve(&meas.measurement)
+        };
 
         for speaker_config in &self.speaker_configs {
             let channel_name = &speaker_config.channel_name;
@@ -1529,6 +1534,8 @@ mod tests {
             spectrogram_db: None,
             quality: None,
             stimulus_config: None,
+            thd_db: None,
+            compression_db: None,
         }
     }
 

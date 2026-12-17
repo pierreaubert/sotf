@@ -1328,6 +1328,13 @@ fn render_eq_band_popup(
         .into_any_element()
 }
 
+#[cfg_attr(
+    not(feature = "dev-api"),
+    expect(
+        clippy::needless_pass_by_value,
+        reason = "selector is consumed by dev-api tracking when enabled"
+    )
+)]
 fn render_eq_action_button<F>(
     d: &Ds,
     label: &'static str,

@@ -58,6 +58,9 @@ impl MusicDatabase {
 
     /// Open or create database at the given path without security validation.
     /// This is only available in test builds for unit testing.
+    ///
+    /// # Errors
+    /// Returns an error if SQLite cannot open or initialize the database file.
     #[cfg(any(test, feature = "testing"))]
     pub fn open_for_testing<P: AsRef<Path>>(path: P) -> SqlResult<Self> {
         Self::open_internal(path.as_ref())
@@ -86,6 +89,12 @@ impl MusicDatabase {
         // Enable WAL mode for better concurrency
         // This allows multiple readers and one writer simultaneously
         conn.pragma_update(None, "journal_mode", "WAL")?;
+
+        // The database stores federation provider credentials (e.g. rotated
+        // Tidal OAuth tokens and Subsonic passwords); keep the database file
+        // and its WAL/SHM sidecars owner-only on Unix.
+        #[cfg(unix)]
+        restrict_database_permissions(path);
 
         let mode: String = conn.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
         log::debug!("SQLite journal mode: {mode}");
@@ -260,4 +269,29 @@ impl MusicDatabase {
 
     // Library methods (load_library, save_albums, scan tracking, file cleanup)
     // are in library.rs
+}
+
+#[cfg(unix)]
+fn restrict_database_permissions(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut sidecars = vec![path.to_path_buf()];
+    let mut wal = path.as_os_str().to_os_string();
+    wal.push("-wal");
+    sidecars.push(std::path::PathBuf::from(wal));
+    let mut shm = path.as_os_str().to_os_string();
+    shm.push("-shm");
+    sidecars.push(std::path::PathBuf::from(shm));
+
+    let mode = std::fs::Permissions::from_mode(0o600);
+    for file in sidecars {
+        if let Err(err) = std::fs::set_permissions(&file, mode.clone())
+            && err.kind() != std::io::ErrorKind::NotFound
+        {
+            log::warn!(
+                "Failed to set 0o600 permissions on database file {}: {err}",
+                file.display()
+            );
+        }
+    }
 }
