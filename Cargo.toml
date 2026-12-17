@@ -155,7 +155,7 @@ sotf-player = { path = "crates/sotf-player" }
 sotf-engine = { path = "../sotf-daw/crates/sotf-engine", default-features = false }
 sotf-room-eq-graph = { path = "../sotf-daw/crates/sotf-room-eq-graph" }
 sotf-capture = { path = "../sotf-capture" }
-sotf-midi = { path = "../sotf-daw/crates/sotf-midi" }
+sotf-midi = { version = "0.2", git = "https://github.com/pierreaubert/sotf-midi", rev = "7b631e243d7c7f1b597fee39d44f188a4fb55f2c" }
 sotf-plugins = { path = "../sotf-daw/crates/sotf-plugins", default-features = false }
 plugins-gpui = { path = "../sotf-daw/crates/sotf-plugins/crates/plugins-gpui" }
 driver-hal = { path = "../sotf-daw/crates/driver-hal" }  # macOS only
