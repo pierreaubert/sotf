@@ -32,6 +32,10 @@ fn register_library_button(
     id
 }
 
+fn format_analysis_progress(done: usize, total: usize, tracks_label: &str) -> String {
+    format!("{done} / {total} {}", tracks_label.to_lowercase())
+}
+
 fn apply_library_button_accessibility(
     button: Stateful<Div>,
     label: impl Into<SharedString>,
@@ -182,6 +186,19 @@ impl PlayerView {
         let theme = state.app.ui_state.theme.clone();
         let translations = state.app.ui_state.translations.clone();
         let scan_in_progress = state.app.library_state.scan_in_progress;
+        let analysis_counts = state.app.settings.library.analysis_counts;
+        let rg_progress_text = analysis_counts.map(|counts| {
+            let mgr = &state.app.scan.ctrl.replay_gain_manager;
+            let done = if mgr.in_progress {
+                counts
+                    .replay_gain_done
+                    .saturating_add(mgr.processed)
+                    .min(counts.total_tracks)
+            } else {
+                counts.replay_gain_done
+            };
+            format_analysis_progress(done, counts.total_tracks, translations.library_tracks)
+        });
         let replay_gain_enabled = state
             .app
             .audio_device_state
@@ -453,6 +470,15 @@ impl PlayerView {
                                                         ),
                                                 ),
                                         )
+                                        .when_some(rg_progress_text.clone(), |row, text| {
+                                            row.child(
+                                                div()
+                                                    .text_size(d.text_xs)
+                                                    .text_color(theme.text_secondary)
+                                                    .whitespace_nowrap()
+                                                    .child(text),
+                                            )
+                                        })
                                         .child(
                                             Button::new(
                                                 "replaygain-scan-btn",
@@ -497,8 +523,36 @@ impl PlayerView {
             pending_remove_index,
             album_count,
             track_count,
+            bliss_progress_text,
+            waveform_progress_text,
         ) = {
             let state = self.state.read(cx);
+            let tracks_label = state.app.ui_state.translations.library_tracks;
+            let analysis_counts = state.app.settings.library.analysis_counts;
+            let bliss_progress_text = analysis_counts.map(|counts| {
+                let mgr = &state.app.scan.ctrl.bliss_manager;
+                let done = if mgr.in_progress {
+                    counts
+                        .bliss_done
+                        .saturating_add(mgr.processed)
+                        .min(counts.total_tracks)
+                } else {
+                    counts.bliss_done
+                };
+                format_analysis_progress(done, counts.total_tracks, tracks_label)
+            });
+            let waveform_progress_text = analysis_counts.map(|counts| {
+                let mgr = &state.app.scan.ctrl.waveform_manager;
+                let done = if mgr.in_progress {
+                    counts
+                        .waveform_done
+                        .saturating_add(mgr.processed)
+                        .min(counts.total_tracks)
+                } else {
+                    counts.waveform_done
+                };
+                format_analysis_progress(done, counts.total_tracks, tracks_label)
+            });
             (
                 state.app.ui_state.theme.clone(),
                 state.app.ui_state.translations.clone(),
@@ -517,6 +571,8 @@ impl PlayerView {
                     .iter()
                     .map(|album| album.tracks.len())
                     .sum::<usize>(),
+                bliss_progress_text,
+                waveform_progress_text,
             )
         };
 
@@ -581,6 +637,15 @@ impl PlayerView {
                                                     ),
                                             ),
                                     )
+                                    .when_some(bliss_progress_text, |row, text| {
+                                        row.child(
+                                            div()
+                                                .text_size(d.text_xs)
+                                                .text_color(theme.text_secondary)
+                                                .whitespace_nowrap()
+                                                .child(text),
+                                        )
+                                    })
                                     .child(
                                         self.preference_action(
                                             crate::app::types::PreferencesSetting::AudioAnalysis,
@@ -627,6 +692,15 @@ impl PlayerView {
                                                     ),
                                             ),
                                     )
+                                    .when_some(waveform_progress_text, |row, text| {
+                                        row.child(
+                                            div()
+                                                .text_size(d.text_xs)
+                                                .text_color(theme.text_secondary)
+                                                .whitespace_nowrap()
+                                                .child(text),
+                                        )
+                                    })
                                     .child(
                                         Button::new(
                                             "waveform-scan-btn",
@@ -1012,57 +1086,6 @@ impl PlayerView {
                                 let button = button.dev_track("settings.library.rescan");
                                 button
                             }),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(d.gap_md)
-                    .child(
-                        Button::new(
-                            "library-action-replaygain",
-                            translations.settings_compute_replaygain,
-                        )
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .disabled(scan_in_progress)
-                        .theme(theme.to_button_theme())
-                        .on_click_event(cx.listener(
-                            |view, _: &ClickEvent, _window, cx| {
-                                view.state
-                                    .update(cx, |state, _cx| state.app.scan_replay_gain());
-                                cx.notify();
-                            },
-                        )),
-                    )
-                    .child(
-                        Button::new("library-action-bliss", translations.settings_compute_bliss)
-                            .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Sm)
-                            .disabled(scan_in_progress)
-                            .theme(theme.to_button_theme())
-                            .on_click_event(cx.listener(|view, _: &ClickEvent, _window, cx| {
-                                view.state.update(cx, |state, _cx| state.app.scan_bliss());
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new(
-                            "library-action-waveform",
-                            translations.settings_compute_waveform,
-                        )
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Sm)
-                        .disabled(scan_in_progress)
-                        .theme(theme.to_button_theme())
-                        .on_click_event(cx.listener(
-                            |view, _: &ClickEvent, _window, cx| {
-                                view.state
-                                    .update(cx, |state, _cx| state.app.compute_waveform());
-                                cx.notify();
-                            },
-                        )),
                     ),
             )
             .when_some(scan_error, |content, error| {

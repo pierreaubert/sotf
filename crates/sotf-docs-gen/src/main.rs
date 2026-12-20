@@ -1,7 +1,7 @@
 //! Documentation generator for `SotF`.
 //!
 //! Reads plugin PARAMS arrays and generates markdown reference pages
-//! into `site/src/content/docs/reference/plugins/`.
+//! into `site/src/content/docs/audio-plugins/reference/`.
 
 mod find;
 mod format;
@@ -39,7 +39,7 @@ fn main() {
     // Plugin index page
     let index_md = generate_plugin_index(&registry);
     changed += usize::from(write_if_changed(
-        &docs_dir.join("reference/plugins/index.md"),
+        &docs_dir.join("audio-plugins/reference/index.md"),
         &index_md,
         args.check,
     ));
@@ -49,7 +49,7 @@ fn main() {
         let page_md = generate_plugin_page(entry);
         let filename = format!("{}.md", entry.slug);
         changed += usize::from(write_if_changed(
-            &docs_dir.join("reference/plugins").join(&filename),
+            &docs_dir.join("audio-plugins/reference").join(&filename),
             &page_md,
             args.check,
         ));

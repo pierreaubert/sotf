@@ -19,7 +19,7 @@ gpui = { workspace = true }
 gpui-design = { workspace = true }
 gpui-ios = { workspace = true }
 gpui-ui-kit = { workspace = true }
-sotf-gpui = { path = "../app-gpui" }
+sotf-gpui = { workspace = true }
 sotf-player = { workspace = true }
 sotf-engine = { workspace = true, features = ["streaming"] }
 rust-embed = { workspace = true }

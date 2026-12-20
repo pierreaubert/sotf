@@ -81,8 +81,8 @@ sotf-tls = { workspace = true }
 tokio-rustls = { workspace = true }
 rand = { workspace = true }
 criterion = { workspace = true }
-assert_cmd = "2.0"
-predicates = { version = "3.1", package = "sotf-predicates", path = "../../../sotf-3rdparties/predicates" }
+assert_cmd = { workspace = true }
+predicates = { workspace = true }
 sotf-engine = { workspace = true }
 sotf-test = { workspace = true }
 sotf-testkit = { workspace = true }

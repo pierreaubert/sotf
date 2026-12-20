@@ -29,7 +29,7 @@ The Spectrum Analyzer plugin (which powers this screen) can be configured direct
 | **Min / Max dB** | Vertical scale range |
 
 Add or adjust the Spectrum Analyzer plugin from the **Plugins** screen. See
-[Spectrum Analyzer plugin reference](/reference/plugins/spectrum-analyzer/) for all parameters.
+[Spectrum Analyzer plugin reference](/audio-plugins/reference/spectrum-analyzer/) for all parameters.
 
 ## Usage Tips
 

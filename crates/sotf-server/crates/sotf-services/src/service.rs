@@ -50,17 +50,14 @@ pub enum ServiceCredentials {
     CachedSession(Vec<u8>),
 }
 
-/// Redact a sensitive string for logging: keep the first 4 characters and
-/// replace the rest with `***`. Strings shorter than 4 chars are fully
-/// redacted (no prefix is shown).
+/// Redact a sensitive string for logging or `Debug` output.
+///
+/// Always replaces the entire secret with `"[REDACTED]"` without preserving any
+/// prefix characters so short secrets are never leaked in full and longer
+/// tokens do not expose identifying prefixes in logs.
 #[must_use]
-pub fn redact_secret(s: &str) -> String {
-    let prefix: String = s.chars().take(4).collect();
-    if prefix.chars().count() < 4 {
-        "***".to_string()
-    } else {
-        format!("{prefix}***")
-    }
+pub fn redact_secret(_s: &str) -> String {
+    "[REDACTED]".to_string()
 }
 
 impl std::fmt::Debug for ServiceCredentials {
@@ -259,19 +256,19 @@ mod tests {
 
     #[test]
     fn test_redact_secret_long() {
-        // Tokens of 4+ chars keep their first 4 chars and append "***".
-        assert_eq!(redact_secret("abcdef12345"), "abcd***");
-        assert_eq!(redact_secret("ABCDEF"), "ABCD***");
-        assert_eq!(redact_secret("1234"), "1234***");
+        // Never leak prefixes, even for long tokens or 4-character secrets.
+        assert_eq!(redact_secret("abcdef12345"), "[REDACTED]");
+        assert_eq!(redact_secret("ABCDEF"), "[REDACTED]");
+        assert_eq!(redact_secret("1234"), "[REDACTED]");
     }
 
     #[test]
     fn test_redact_secret_short() {
         // Short tokens are fully redacted.
-        assert_eq!(redact_secret(""), "***");
-        assert_eq!(redact_secret("a"), "***");
-        assert_eq!(redact_secret("ab"), "***");
-        assert_eq!(redact_secret("abc"), "***");
+        assert_eq!(redact_secret(""), "[REDACTED]");
+        assert_eq!(redact_secret("a"), "[REDACTED]");
+        assert_eq!(redact_secret("ab"), "[REDACTED]");
+        assert_eq!(redact_secret("abc"), "[REDACTED]");
     }
 
     #[test]
@@ -280,7 +277,7 @@ mod tests {
             username: "alice".to_string(),
             password: "super-secret-password".to_string(),
         };
-        let dbg = format!("{:?}", creds);
+        let dbg = format!("{creds:?}");
         assert!(
             !dbg.contains("super-secret-password"),
             "password leaked: {dbg}"
@@ -293,11 +290,10 @@ mod tests {
     fn test_service_credentials_debug_redacts_access_token() {
         let token = "abcdefghijklmnopqrstuvwxyz0123456789";
         let creds = ServiceCredentials::AccessToken(token.to_string());
-        let dbg = format!("{:?}", creds);
+        let dbg = format!("{creds:?}");
         assert!(!dbg.contains(token), "token leaked: {dbg}");
-        // First 4 chars should be visible
-        assert!(dbg.contains("abcd"));
-        assert!(dbg.contains("***"));
+        assert!(!dbg.contains("abcd"), "token prefix leaked: {dbg}");
+        assert!(dbg.contains("[REDACTED]"));
     }
 
     #[test]

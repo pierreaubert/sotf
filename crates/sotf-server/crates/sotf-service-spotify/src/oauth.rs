@@ -335,6 +335,9 @@ pub(crate) async fn refresh_access_token(
     refresh_token: &str,
 ) -> Result<WebApiToken, ServiceError> {
     let client = reqwest::Client::builder()
+        // Never follow redirects on credential-bearing token refreshes:
+        // a 307/308 redirect would replay the refresh_token form body.
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(TOKEN_ENDPOINT_TIMEOUT)
         .build()
         .map_err(|e| ServiceError::Other(format!("Failed to create HTTP client: {e}")))?;
@@ -357,10 +360,10 @@ pub(crate) async fn refresh_access_token(
 
     let status = resp.status();
     if !status.is_success() {
-        let body = resp.text().await.unwrap_or_default();
-        let body = crate::misc::truncate_for_log(&body, 512);
+        let summary = crate::consts::read_sanitized_error_summary(resp).await;
+        let detail = summary.map_or_else(String::new, |code| format!(" ({code})"));
         return Err(ServiceError::AuthError(format!(
-            "OAuth token refresh failed: HTTP {status} ({body})"
+            "OAuth token refresh failed: HTTP {status}{detail}"
         )));
     }
 
@@ -717,7 +720,13 @@ mod tests {
 
     #[test]
     fn refresh_access_token_maps_server_error_to_auth_error() {
-        let server = spawn_mock_server(|_req| (400, r#"{"error":"invalid_grant"}"#.to_string()));
+        let server = spawn_mock_server(|_req| {
+            (
+                400,
+                r#"{"error":"invalid_grant","error_description":"echoed old-refresh secret"}"#
+                    .to_string(),
+            )
+        });
         let rt = crate::async_runtime::AsyncRuntime::new().unwrap();
         let result = rt.block_on(refresh_access_token(
             &format!("{}/api/token", server.base_url),
@@ -727,9 +736,51 @@ mod tests {
         match result {
             Err(ServiceError::AuthError(msg)) => {
                 assert!(msg.contains("refresh failed"), "got: {msg}");
+                assert!(msg.contains("invalid_grant"), "got: {msg}");
                 assert!(!msg.contains("old-refresh"), "token leaked: {msg}");
+                assert!(
+                    !msg.contains("echoed"),
+                    "raw error_description leaked: {msg}"
+                );
             }
             other => panic!("expected AuthError, got: {other:?}"),
         }
+    }
+
+    #[test]
+    fn refresh_access_token_does_not_follow_307_redirect() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+        let followed = Arc::new(AtomicBool::new(false));
+        let followed_target = Arc::clone(&followed);
+        let target = spawn_mock_server(move |_req| {
+            followed_target.store(true, Ordering::SeqCst);
+            (
+                200,
+                r#"{"access_token":"stolen","token_type":"Bearer","expires_in":3600}"#.to_string(),
+            )
+        });
+        let location = format!("{}/capture", target.base_url);
+        let server = spawn_mock_server_with_headers(move |_req| {
+            (
+                307,
+                vec![("Location".to_string(), location.clone())],
+                "temporary redirect".to_string(),
+            )
+        });
+
+        let rt = crate::async_runtime::AsyncRuntime::new().unwrap();
+        let result = rt.block_on(refresh_access_token(
+            &format!("{}/api/token", server.base_url),
+            "test-client",
+            "top-secret-refresh-token",
+        ));
+        assert!(result.is_err(), "307 redirect must be rejected");
+        assert!(
+            !followed.load(Ordering::SeqCst),
+            "refresh POST must never follow redirects and replay credentials"
+        );
     }
 }

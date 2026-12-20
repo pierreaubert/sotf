@@ -1375,40 +1375,53 @@ impl PluginController {
                     _ => {}
                 },
                 PluginSettings::Convolution { ir_file, .. } if param_idx == 0 => {
-                    if !value.is_empty() {
+                    *ir_file = if value.is_empty() {
+                        value
+                    } else {
                         crate::security::validate_plugin_ir_file_path(Path::new(&value))
-                            .map_err(|e| e.to_string())?;
-                    }
-                    *ir_file = value;
+                            .map_err(|e| e.to_string())?
+                            .to_string_lossy()
+                            .into_owned()
+                    };
                     update_needed = true;
                 }
                 PluginSettings::XTC { room_ir_file, .. } if param_idx == 16 => {
-                    if !value.is_empty() {
-                        crate::security::validate_plugin_ir_file_path(Path::new(&value))
-                            .map_err(|e| e.to_string())?;
-                    }
-                    *room_ir_file = if value.is_empty() { None } else { Some(value) };
+                    *room_ir_file = if value.is_empty() {
+                        None
+                    } else {
+                        Some(
+                            crate::security::validate_plugin_ir_file_path(Path::new(&value))
+                                .map_err(|e| e.to_string())?
+                                .to_string_lossy()
+                                .into_owned(),
+                        )
+                    };
                     update_needed = true;
                 }
                 PluginSettings::BinauralDecoder {
                     hrtf_database_dir, ..
                 } if param_idx == 13 => {
-                    if !value.is_empty() {
+                    *hrtf_database_dir = if value.is_empty() {
+                        value
+                    } else {
                         let path = crate::security::validate_plugin_file_path(Path::new(&value))
                             .map_err(|e| e.to_string())?;
                         if !path.is_dir() {
                             return Err("HRTF database path must be a directory".to_string());
                         }
-                    }
-                    *hrtf_database_dir = value;
+                        path.to_string_lossy().into_owned()
+                    };
                     update_needed = true;
                 }
                 PluginSettings::BinauralDecoder { sofa_file, .. } if param_idx == 0 => {
-                    if !value.is_empty() {
+                    *sofa_file = if value.is_empty() {
+                        value
+                    } else {
                         crate::security::validate_plugin_sofa_file_path(Path::new(&value))
-                            .map_err(|e| e.to_string())?;
-                    }
-                    *sofa_file = value;
+                            .map_err(|e| e.to_string())?
+                            .to_string_lossy()
+                            .into_owned()
+                    };
                     update_needed = true;
                 }
                 _ => {}
@@ -1483,40 +1496,53 @@ impl PluginController {
                     _ => {}
                 },
                 PluginSettings::Convolution { ir_file, .. } if param_idx == 0 => {
-                    if !value.is_empty() {
+                    *ir_file = if value.is_empty() {
+                        value
+                    } else {
                         crate::security::validate_plugin_ir_file_path(Path::new(&value))
-                            .map_err(|e| e.to_string())?;
-                    }
-                    *ir_file = value;
+                            .map_err(|e| e.to_string())?
+                            .to_string_lossy()
+                            .into_owned()
+                    };
                     update_needed = true;
                 }
                 PluginSettings::XTC { room_ir_file, .. } if param_idx == 16 => {
-                    if !value.is_empty() {
-                        crate::security::validate_plugin_ir_file_path(Path::new(&value))
-                            .map_err(|e| e.to_string())?;
-                    }
-                    *room_ir_file = if value.is_empty() { None } else { Some(value) };
+                    *room_ir_file = if value.is_empty() {
+                        None
+                    } else {
+                        Some(
+                            crate::security::validate_plugin_ir_file_path(Path::new(&value))
+                                .map_err(|e| e.to_string())?
+                                .to_string_lossy()
+                                .into_owned(),
+                        )
+                    };
                     update_needed = true;
                 }
                 PluginSettings::BinauralDecoder {
                     hrtf_database_dir, ..
                 } if param_idx == 13 => {
-                    if !value.is_empty() {
+                    *hrtf_database_dir = if value.is_empty() {
+                        value
+                    } else {
                         let path = crate::security::validate_plugin_file_path(Path::new(&value))
                             .map_err(|e| e.to_string())?;
                         if !path.is_dir() {
                             return Err("HRTF database path must be a directory".to_string());
                         }
-                    }
-                    *hrtf_database_dir = value;
+                        path.to_string_lossy().into_owned()
+                    };
                     update_needed = true;
                 }
                 PluginSettings::BinauralDecoder { sofa_file, .. } if param_idx == 0 => {
-                    if !value.is_empty() {
+                    *sofa_file = if value.is_empty() {
+                        value
+                    } else {
                         crate::security::validate_plugin_sofa_file_path(Path::new(&value))
-                            .map_err(|e| e.to_string())?;
-                    }
-                    *sofa_file = value;
+                            .map_err(|e| e.to_string())?
+                            .to_string_lossy()
+                            .into_owned()
+                    };
                     update_needed = true;
                 }
                 _ => {}
@@ -1747,8 +1773,9 @@ impl PluginController {
         node_id: crate::plugin_graph::GraphNodeId,
         path: &Path,
     ) -> Result<PluginUpdateEffect, String> {
-        crate::security::validate_plugin_apo_file_path(path).map_err(|e| e.to_string())?;
-        let new_filters = EQFilter::from_apo_file(path)?;
+        let canonical =
+            crate::security::validate_plugin_apo_file_path(path).map_err(|e| e.to_string())?;
+        let new_filters = EQFilter::from_apo_file(&canonical)?;
         let node = self
             .graph
             .nodes
@@ -1784,10 +1811,14 @@ impl PluginController {
         node_id: crate::plugin_graph::GraphNodeId,
         path: String,
     ) -> Result<PluginUpdateEffect, String> {
-        if !path.is_empty() {
+        let canonical = if path.is_empty() {
+            path
+        } else {
             crate::security::validate_plugin_sofa_file_path(Path::new(&path))
-                .map_err(|e| e.to_string())?;
-        }
+                .map_err(|e| e.to_string())?
+                .to_string_lossy()
+                .into_owned()
+        };
         match self
             .graph
             .nodes
@@ -1795,7 +1826,7 @@ impl PluginController {
             .map(|node| &mut node.plugin.settings)
         {
             Some(PluginSettings::BinauralDecoder { sofa_file, .. }) => {
-                *sofa_file = path;
+                *sofa_file = canonical;
                 Ok(PluginUpdateEffect::Structural)
             }
             _ => Err("Selected node is not a Binaural Decoder".into()),
@@ -1807,8 +1838,9 @@ impl PluginController {
     /// # Errors
     /// Returns an error if the selected plugin is incompatible, the path is invalid, or preset and filter file processing fails.
     pub fn load_apo_filters(&mut self, path: &Path) -> Result<PluginUpdateEffect, String> {
-        crate::security::validate_plugin_apo_file_path(path).map_err(|e| e.to_string())?;
-        let new_filters = EQFilter::from_apo_file(path)?;
+        let canonical =
+            crate::security::validate_plugin_apo_file_path(path).map_err(|e| e.to_string())?;
+        let new_filters = EQFilter::from_apo_file(&canonical)?;
         let plugin = self
             .get_editing_plugin_mut()
             .ok_or_else(|| "No plugin being edited".to_string())?;
@@ -1844,17 +1876,21 @@ impl PluginController {
             return Err("No plugin being edited".to_string());
         }
 
-        if !sofa_path.is_empty() {
+        let canonical = if sofa_path.is_empty() {
+            sofa_path
+        } else {
             crate::security::validate_plugin_sofa_file_path(Path::new(&sofa_path))
-                .map_err(|e| e.to_string())?;
-        }
+                .map_err(|e| e.to_string())?
+                .to_string_lossy()
+                .into_owned()
+        };
 
         if let Some(plugin) = self.get_editing_plugin_mut() {
             if let PluginSettings::BinauralDecoder {
                 ref mut sofa_file, ..
             } = plugin.settings
             {
-                *sofa_file = sofa_path;
+                *sofa_file = canonical;
                 Ok(PluginUpdateEffect::Structural)
             } else {
                 Err("Selected plugin is not a Binaural Decoder".to_string())

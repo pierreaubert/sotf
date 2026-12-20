@@ -15,15 +15,15 @@ name = "sotf_android"
 crate-type = ["cdylib", "rlib"]
 
 [target.'cfg(target_os = "android")'.dependencies]
-android-activity = { version = "0.6", features = ["native-activity"] }
-android_logger = "0.15"
+android-activity = { workspace = true, features = ["native-activity"] }
+android_logger = { workspace = true }
 anyhow = { workspace = true }
 gpui = { workspace = true }
 gpui-android = { workspace = true }
 gpui-design = { workspace = true }
 log = { workspace = true }
 rust-embed = { workspace = true, features = ["debug-embed", "include-exclude"] }
-sotf-gpui = { path = "../app-gpui" }
+sotf-gpui = { workspace = true }
 sotf-player = { workspace = true }
 
 [lints]

@@ -171,22 +171,33 @@ pub fn set_string_param(
             *path_b_config = value;
         }
         crate::PluginSettings::Convolution { ir_file, .. } if param_idx == 0 => {
-            if !value.is_empty() {
-                validate_plugin_ir_file_path(Path::new(&value))?;
-            }
-            *ir_file = value;
+            *ir_file = if value.is_empty() {
+                value
+            } else {
+                validate_plugin_ir_file_path(Path::new(&value))?
+                    .to_string_lossy()
+                    .into_owned()
+            };
         }
         crate::PluginSettings::XTC { room_ir_file, .. } if param_idx == 16 => {
-            if !value.is_empty() {
-                validate_plugin_ir_file_path(Path::new(&value))?;
-            }
-            *room_ir_file = if value.is_empty() { None } else { Some(value) };
+            *room_ir_file = if value.is_empty() {
+                None
+            } else {
+                Some(
+                    validate_plugin_ir_file_path(Path::new(&value))?
+                        .to_string_lossy()
+                        .into_owned(),
+                )
+            };
         }
         crate::PluginSettings::BinauralDecoder { sofa_file, .. } if param_idx == 0 => {
-            if !value.is_empty() {
-                validate_plugin_sofa_file_path(Path::new(&value))?;
-            }
-            *sofa_file = value;
+            *sofa_file = if value.is_empty() {
+                value
+            } else {
+                validate_plugin_sofa_file_path(Path::new(&value))?
+                    .to_string_lossy()
+                    .into_owned()
+            };
         }
         _ => {
             return Err(anyhow!(

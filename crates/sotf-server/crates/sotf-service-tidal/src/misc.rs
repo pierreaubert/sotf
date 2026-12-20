@@ -27,6 +27,7 @@ pub(super) fn tidal_cover_url(cover: &str) -> Option<String> {
 
 /// Truncate a string for safe inclusion in log/error messages, replacing the
 /// trailing portion with `…` when it would otherwise exceed `max` bytes.
+#[cfg(test)]
 pub(super) fn truncate_for_log(s: &str, max: usize) -> String {
     if s.len() <= max {
         return s.to_string();

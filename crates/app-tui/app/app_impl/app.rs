@@ -607,11 +607,13 @@ impl App {
 
         let path = Path::new(&self.plugin_rack.apo_input);
 
-        // Validate path before reading
-        sotf_audio_player::security::validate_plugin_file_path(path).map_err(|e| e.to_string())?;
+        // Validate path and read the exact canonicalized path (avoids TOCTOU
+        // mismatch and enforces allowed roots + APO file extensions).
+        let canonical = sotf_audio_player::security::validate_plugin_apo_file_path(path)
+            .map_err(|e| e.to_string())?;
 
         // Load filters from APO file
-        let filters = EQFilter::from_apo_file(path)?;
+        let filters = EQFilter::from_apo_file(&canonical)?;
 
         // Update the currently selected plugin if it's an EQ
         if let Some(plugin) = self

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Serialized as JSON into the `library_sources.config_json` column.
 /// The `type` tag discriminant maps to `SourceType` in `sotf-federation`.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(tag = "type")]
 pub enum SourceConnectionConfig {
     Subsonic {
@@ -73,6 +73,98 @@ pub enum SourceConnectionConfig {
         #[serde(default)]
         name: String,
     },
+}
+
+impl std::fmt::Debug for SourceConnectionConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        fn redact_opt(opt: Option<&String>) -> &'static str {
+            if opt.is_some_and(|s| !s.is_empty()) {
+                "Some([REDACTED])"
+            } else {
+                "None"
+            }
+        }
+        fn redact_str(s: &str) -> &'static str {
+            if s.is_empty() { "" } else { "[REDACTED]" }
+        }
+        match self {
+            Self::Subsonic {
+                url,
+                username,
+                password,
+                legacy_auth,
+            } => f
+                .debug_struct("Subsonic")
+                .field("url", url)
+                .field("username", username)
+                .field("password", &redact_str(password))
+                .field("legacy_auth", legacy_auth)
+                .finish(),
+            Self::Mpd {
+                host,
+                port,
+                auth_mode,
+                password,
+                httpd_port,
+            } => f
+                .debug_struct("Mpd")
+                .field("host", host)
+                .field("port", port)
+                .field("auth_mode", auth_mode)
+                .field("password", &redact_opt(password.as_ref()))
+                .field("httpd_port", httpd_port)
+                .finish(),
+            Self::Dlna {
+                location_url,
+                friendly_name,
+            } => f
+                .debug_struct("Dlna")
+                .field("location_url", location_url)
+                .field("friendly_name", friendly_name)
+                .finish(),
+            Self::Peer {
+                host,
+                port,
+                accepted_fingerprint,
+                auth_token,
+            } => f
+                .debug_struct("Peer")
+                .field("host", host)
+                .field("port", port)
+                .field("accepted_fingerprint", accepted_fingerprint)
+                .field("auth_token", &redact_opt(auth_token.as_ref()))
+                .finish(),
+            Self::Tidal {
+                access_token,
+                client_id,
+                refresh_token,
+                quality,
+                country_code,
+            } => f
+                .debug_struct("Tidal")
+                .field("access_token", &redact_str(access_token))
+                .field("client_id", client_id)
+                .field("refresh_token", &redact_str(refresh_token))
+                .field("quality", quality)
+                .field("country_code", country_code)
+                .finish(),
+            Self::Spotify {
+                username,
+                password,
+                quality,
+            } => f
+                .debug_struct("Spotify")
+                .field("username", username)
+                .field("password", &redact_str(password))
+                .field("quality", quality)
+                .finish(),
+            Self::IcyRadio { url, name } => f
+                .debug_struct("IcyRadio")
+                .field("url", url)
+                .field("name", name)
+                .finish(),
+        }
+    }
 }
 
 impl SourceConnectionConfig {
@@ -161,6 +253,36 @@ impl SourceConnectionConfig {
             Self::Tidal { .. } => vec!["Access Token", "Client ID", "Quality", "Country Code"],
             Self::Spotify { .. } => vec!["Username", "Password", "Quality"],
             Self::IcyRadio { .. } => vec!["Stream URL", "Station Name"],
+        }
+    }
+
+    /// Returns `true` if the field at `index` holds a secret credential
+    /// (password or API/access token) whose display value is masked.
+    #[must_use]
+    pub fn is_secret_field(&self, index: usize) -> bool {
+        matches!(
+            (self, index),
+            (Self::Subsonic { .. }, 2)
+                | (Self::Mpd { .. } | Self::Peer { .. }, 3)
+                | (Self::Tidal { .. }, 0)
+                | (Self::Spotify { .. }, 1)
+        )
+    }
+
+    /// Returns `true` if the secret field at `index` currently has a non-empty
+    /// stored value. Always `false` for non-secret fields.
+    #[must_use]
+    pub fn has_secret_value(&self, index: usize) -> bool {
+        match (self, index) {
+            (Self::Subsonic { password, .. }, 2) | (Self::Spotify { password, .. }, 1) => {
+                !password.is_empty()
+            }
+            (Self::Mpd { password, .. }, 3) => password.as_ref().is_some_and(|p| !p.is_empty()),
+            (Self::Peer { auth_token, .. }, 3) => {
+                auth_token.as_ref().is_some_and(|t| !t.is_empty())
+            }
+            (Self::Tidal { access_token, .. }, 0) => !access_token.is_empty(),
+            _ => false,
         }
     }
 
@@ -864,6 +986,79 @@ mod tests {
                     config.type_name()
                 );
             }
+        }
+    }
+
+    #[test]
+    fn debug_redacts_all_secret_fields_and_secret_field_metadata_matches() {
+        let configs = [
+            (
+                SourceConnectionConfig::Subsonic {
+                    url: "https://music.example".into(),
+                    username: "alice".into(),
+                    password: "subsonic-secret-pw".into(),
+                    legacy_auth: false,
+                },
+                2,
+                "subsonic-secret-pw",
+            ),
+            (
+                SourceConnectionConfig::Mpd {
+                    host: "localhost".into(),
+                    port: 6600,
+                    auth_mode: MpdClientAuthMode::Password,
+                    password: Some("mpd-secret-pw".into()),
+                    httpd_port: 6601,
+                },
+                3,
+                "mpd-secret-pw",
+            ),
+            (
+                SourceConnectionConfig::Peer {
+                    host: "peer.local".into(),
+                    port: 8080,
+                    accepted_fingerprint: None,
+                    auth_token: Some("peer-secret-tok".into()),
+                },
+                3,
+                "peer-secret-tok",
+            ),
+            (
+                SourceConnectionConfig::Tidal {
+                    access_token: "tidal-access-secret".into(),
+                    client_id: "cid".into(),
+                    refresh_token: "tidal-refresh-secret".into(),
+                    quality: "lossless".into(),
+                    country_code: "US".into(),
+                },
+                0,
+                "tidal-access-secret",
+            ),
+            (
+                SourceConnectionConfig::Spotify {
+                    username: "bob".into(),
+                    password: "spotify-secret-pw".into(),
+                    quality: "high".into(),
+                },
+                1,
+                "spotify-secret-pw",
+            ),
+        ];
+
+        for (cfg, secret_idx, secret) in configs {
+            let dbg = format!("{cfg:?}");
+            assert!(!dbg.contains(secret), "secret leaked in Debug: {dbg}");
+            assert!(
+                !dbg.contains("tidal-refresh-secret"),
+                "refresh token leaked in Debug: {dbg}"
+            );
+            assert!(dbg.contains("[REDACTED]"), "expected redaction in {dbg}");
+            assert!(cfg.is_secret_field(secret_idx));
+            assert!(cfg.has_secret_value(secret_idx));
+            assert!(
+                cfg.field_value(secret_idx).chars().all(|c| c == '*'),
+                "display value should remain masked"
+            );
         }
     }
 }

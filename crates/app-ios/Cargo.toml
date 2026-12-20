@@ -21,7 +21,7 @@ anyhow = { workspace = true }
 serde_json = { workspace = true }
 sotf-player = { workspace = true, features = ["iamf"] }
 rust-embed = { workspace = true, features = ["debug-embed"] }
-sotf-gpui = { path = "../app-gpui" }
+sotf-gpui = { workspace = true }
 oslog = { workspace = true }
 
 # Host tests compile the iOS implementation as well.
@@ -36,7 +36,7 @@ anyhow = { workspace = true }
 serde_json = { workspace = true }
 sotf-player = { workspace = true, features = ["iamf"] }
 rust-embed = { workspace = true, features = ["debug-embed"] }
-sotf-gpui = { path = "../app-gpui" }
+sotf-gpui = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 oslog = { workspace = true }

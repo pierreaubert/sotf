@@ -40,9 +40,9 @@ it is not a personalized or measured SOFA renderer.
 |-----------|------|-------|---------|------|-------------|
 | MB Low Freq | Float | 50 .. 500 | 150 | Hz | Low/mid band split frequency |
 | MB Mid/High Freq | Float | 2000 .. 15000 | 5700 | Hz | Mid/high band split frequency |
-| MB Low Feed | Float | -60 .. 15 | 0 | dB | Low band cross-feed level |
-| MB Mid Feed | Float | -60 .. 15 | 6 | dB | Mid band cross-feed level |
-| MB High Feed | Float | -60 .. 15 | 3 | dB | High band cross-feed level |
+| MB Low Feed | Float | -60 .. 0 | -3 | dB | Low band cross-feed level |
+| MB Mid Feed | Float | -60 .. 0 | -6 | dB | Mid band cross-feed level |
+| MB High Feed | Float | -60 .. 0 | -12 | dB | High band cross-feed level |
 
 ### Auto Gain
 

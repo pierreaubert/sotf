@@ -261,6 +261,12 @@ impl PlayerView {
         let field_values: Vec<String> = (0..field_names.len())
             .map(|i| source.connection.field_value(i))
             .collect();
+        let field_is_secret: Vec<bool> = (0..field_names.len())
+            .map(|i| source.connection.is_secret_field(i))
+            .collect();
+        let field_has_secret: Vec<bool> = (0..field_names.len())
+            .map(|i| source.connection.has_secret_value(i))
+            .collect();
 
         let status = self
             .state
@@ -522,10 +528,8 @@ impl PlayerView {
                             .map(|(field_idx, &field_name)| {
                                 let value = field_values[field_idx].clone();
                                 let state_entity = self.state.clone();
-                                let normalized_name = field_name.to_ascii_lowercase();
-                                let is_secret = ["password", "token", "secret"]
-                                    .iter()
-                                    .any(|term| normalized_name.contains(term));
+                                let is_secret = field_is_secret[field_idx];
+                                let has_secret = field_has_secret[field_idx];
 
                                 if field_name == "Auth Mode" {
                                     // Render radio buttons for auth mode
@@ -591,14 +595,26 @@ impl PlayerView {
                                                 Input::new(SharedString::from(format!(
                                                     "source-{source_idx}-field-{field_idx}"
                                                 )))
-                                                    .value(SharedString::from(value))
+                                                    .value(SharedString::from(if is_secret {
+                                                        String::new()
+                                                    } else {
+                                                        value
+                                                    }))
                                                     .password(is_secret)
                                                     .aria_label(field_name)
-                                                    .placeholder(SharedString::from(format!(
-                                                        "Enter {field_name}"
-                                                    )))
+                                                    .placeholder(SharedString::from(
+                                                        if is_secret && has_secret {
+                                                            "•••••••• (leave blank to keep)"
+                                                                .to_string()
+                                                        } else {
+                                                            format!("Enter {field_name}")
+                                                        },
+                                                    ))
                                                     .size(InputSize::Sm)
                                                     .on_change(move |val: &str, _window, cx| {
+                                                        if is_secret && val.is_empty() {
+                                                            return;
+                                                        }
                                                         let v = val.to_string();
                                                         state_entity.update(cx, |state, _cx| {
                                                             state.app.update_federation_source_field(

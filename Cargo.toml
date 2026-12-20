@@ -24,7 +24,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.7.20"
+version = "0.7.21"
 authors = ["Pierre F. Aubert pierre@spinorama.org"]
 edition = "2024"
 license = "GPL-3.0-or-later"
@@ -249,6 +249,19 @@ rqrr = "0.11.0"
 # TUI extensions
 
 
+android-activity = { version = "0.6" }
+android_logger = { version = "0.15" }
+assert_cmd = { version = "2.0" }
+autoeq-report-gpui = { path = "../autoeq/crates/autoeq-report-gpui" }
+autoeq-report-wasm = { path = "../autoeq/crates/autoeq-report-wasm" }
+jni = { version = "0.22" }
+predicates = { version = "3.1", package = "sotf-predicates", path = "../sotf-3rdparties/predicates" }
+sotf-dev-api = { path = "crates/sotf-dev-api" }
+sotf-gpui = { path = "crates/app-gpui" }
+sotf-report-host = { path = "crates/sotf-report-host" }
+sotf-tui = { path = "crates/app-tui" }
+sysinfo = { version = "0.40.1" }
+wry = { version = "0.57" }
 [workspace.lints.rust]
 ambiguous_negative_literals = "warn"
 missing_debug_implementations = "warn"

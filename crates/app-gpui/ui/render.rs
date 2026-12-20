@@ -1821,16 +1821,27 @@ impl PlayerView {
         let activation_device_name = device_name.clone();
         let on_activate = std::rc::Rc::new(move |cx: &mut App| {
             state_entity.update(cx, |state, _cx| {
-                let devices = &mut state.app.audio_device_state;
-                devices.output_ui.open = false;
-                devices.output_draft.select(
-                    activation_device_name.clone(),
-                    devices.current_output_device_name.as_deref(),
-                );
-                state.app.ui_state.active_settings_tab = crate::app::SettingsTab::AudioDevice;
-                state
-                    .app
-                    .set_screen(Screen::Settings, "QuickOutputPreferences");
+                let was_playing = state.app.playback.is_playing;
+                let current_path = state.app.queue.current_track_source();
+                let current_pos = state.app.playback.position_secs;
+
+                state.app.audio_device_state.output_ui.open = false;
+                state.app.audio_device_state.selected_output_device_index = index;
+                state.app.audio_device_state.current_output_device_name =
+                    Some(activation_device_name.clone());
+                if state.app.audio_device_state.selected_cast_device.is_some() {
+                    state.app.deselect_cast_device();
+                }
+
+                // Switch immediately without opening device configuration.
+                if let Err(e) = state
+                    .player
+                    .set_output_device(activation_device_name.clone())
+                {
+                    log::error!("Failed to set output device: {}", e);
+                } else if was_playing && let Some(path) = current_path {
+                    Self::play_track_at(state, path, Some(current_pos));
+                }
             });
         });
         let mouse_activate = std::rc::Rc::clone(&on_activate);

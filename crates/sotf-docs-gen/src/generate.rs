@@ -181,7 +181,7 @@ pub(super) fn generate_plugin_index(entries: &[PluginEntry]) -> String {
     for e in entries {
         writeln!(
             md,
-            "| [{}](/reference/plugins/{}/) | {} |",
+            "| [{}](/audio-plugins/reference/{}/) | {} |",
             md_cell(e.name),
             e.slug,
             md_cell(e.description),

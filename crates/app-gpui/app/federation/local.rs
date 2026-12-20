@@ -118,6 +118,9 @@ impl App {
     }
 
     /// Update a field value on a federation source connection config.
+    ///
+    /// Empty submissions on secret fields are treated as "keep existing secret"
+    /// so UI focus/commit events never wipe or overwrite stored credentials.
     pub fn update_federation_source_field(
         &mut self,
         source_index: usize,
@@ -125,6 +128,13 @@ impl App {
         value: &str,
     ) {
         if source_index >= self.federation.sources.len() {
+            return;
+        }
+        if self.federation.sources[source_index]
+            .connection
+            .is_secret_field(field_index)
+            && value.is_empty()
+        {
             return;
         }
 

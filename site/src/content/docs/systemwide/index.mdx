@@ -1,0 +1,58 @@
+---
+title: SotF Systemwide
+description: Route all macOS system audio through SotF's plugin chain — EQ, room correction, and upmixing for every app.
+template: splash
+hero:
+  tagline: Every app, corrected. A virtual audio device sends all macOS system sound through your SotF plugin chain before it reaches your speakers or headphones.
+  actions:
+    - text: Quick Start
+      link: /systemwide/quick-start/
+      icon: right-arrow
+      variant: primary
+    - text: User Guide
+      link: /systemwide/guide/
+      variant: minimal
+---
+
+import ReleaseDownloads from '../../../components/ReleaseDownloads.astro';
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Download
+
+<ReleaseDownloads product="systemwide" />
+
+The installer is signed with an Apple Developer ID. It installs the
+**SotF Systemwide** menu-bar app in `/Applications`, the `SotFHAL` CoreAudio
+driver in `/Library/Audio/Plug-Ins/HAL`, and a launch agent that keeps the
+processing daemon running. Restart your Mac after installing so CoreAudio
+loads the driver.
+
+## How it works
+
+<CardGrid>
+  <Card title="Virtual device" icon="laptop">
+    The HAL driver publishes **SotF Virtual Audio**. Select it as your macOS
+    sound output and every app — browser, games, video calls — plays through
+    SotF.
+  </Card>
+  <Card title="Daemon" icon="setting">
+    A background daemon (embedded in the app) runs your plugin chain in real
+    time: EQ, room correction, crossfeed, upmixing, limiting, and the rest
+    of the [SotF plugin family](/audio-plugins/reference/).
+  </Card>
+  <Card title="Menu-bar app" icon="list-format">
+    Pick the physical output device, edit the plugin chain, switch presets,
+    and watch levels — without opening the full SotF player.
+  </Card>
+  <Card title="Shared presets" icon="open-book">
+    Chains use the same JSON preset format as the
+    [SotF player](/guides/plugin-presets/), so a preset saved in one loads in
+    the other.
+  </Card>
+</CardGrid>
+
+## Documentation
+
+- [Quick Start](/systemwide/quick-start/) — install to first sound in five steps.
+- [User Guide](/systemwide/guide/) — architecture, the menu-bar app, sample rates, and source builds.
+- [Troubleshooting](/systemwide/troubleshooting/) — missing device, silence, and clean removal.

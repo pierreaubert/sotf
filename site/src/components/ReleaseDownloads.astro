@@ -1,0 +1,118 @@
+---
+interface Props {
+  product: 'systemwide' | 'plugins';
+}
+
+const { product } = Astro.props;
+
+// Per-product download table for the subsite landing pages. Artifacts are
+// served from GitHub Releases only (the VPS does not mirror binaries).
+// Versions are per-product — bump them and the file matrix here on each
+// release, in sync with the published GitHub release assets.
+const catalog = {
+  systemwide: {
+    version: '0.7.22',
+    base: 'https://github.com/pierreaubert/sotf-systemwide/releases/download/v0.7.22',
+    rows: [
+      {
+        label: 'macOS installer (.pkg)',
+        detail: 'Menu-bar app + HAL driver + daemon, macOS 15+, Apple Silicon',
+        file: 'sotf-systemwide-0.7.22-macos-arm64.pkg',
+      },
+      {
+        label: 'Linux x86_64 (AppImage)',
+        detail: 'Portable build, no installation needed',
+        file: 'sotf-systemwide-0.7.22-linux-x86_64.AppImage',
+      },
+      {
+        label: 'Linux x86_64 (.tar.gz)',
+        detail: 'Archive build',
+        file: 'sotf-systemwide-0.7.22-linux-x86_64.tar.gz',
+      },
+      {
+        label: 'Linux x86_64 (.deb)',
+        detail: 'Debian/Ubuntu package',
+        file: 'sotf-systemwide_0.7.22_amd64.deb',
+      },
+      {
+        label: 'Linux ARM64 (AppImage)',
+        detail: 'Portable build, no installation needed',
+        file: 'sotf-systemwide-0.7.22-linux-arm64.AppImage',
+      },
+      {
+        label: 'Linux ARM64 (.tar.gz)',
+        detail: 'Archive build',
+        file: 'sotf-systemwide-0.7.22-linux-arm64.tar.gz',
+      },
+      {
+        label: 'Linux ARM64 (.deb)',
+        detail: 'Debian/Ubuntu package',
+        file: 'sotf-systemwide_0.7.22_arm64.deb',
+      },
+      {
+        label: 'Windows x64 (.zip)',
+        detail: 'Archive build',
+        file: 'sotf-systemwide-0.7.22-windows-x64.zip',
+      },
+      {
+        label: 'Windows ARM64 (.zip)',
+        detail: 'Archive build',
+        file: 'sotf-systemwide-0.7.22-windows-arm64.zip',
+      },
+      {
+        label: 'Checksums',
+        detail: 'SHA-256 sums for every file above',
+        file: 'SHA256SUMS-0.7.22.txt',
+      },
+    ],
+  },
+  plugins: {
+    version: '0.8.4',
+    base: 'https://github.com/pierreaubert/sotf-daw/releases/download/v0.8.4',
+    rows: [
+      {
+        label: 'Audio Units (.pkg)',
+        detail: '44 AUv3 plug-ins in SOTFAudioUnits.app, for Logic Pro and other AU hosts',
+        file: 'sotf-audio-units-0.8.4-macos-arm64.pkg',
+      },
+      {
+        label: 'VST3 (.tar.gz)',
+        detail: 'Extract into /Library/Audio/Plug-Ins/VST3',
+        file: 'sotf-plugins-vst3-0.8.4-macos-arm64.tar.gz',
+      },
+      {
+        label: 'CLAP (.tar.gz)',
+        detail: 'Extract into /Library/Audio/Plug-Ins/CLAP',
+        file: 'sotf-plugins-clap-0.8.4-macos-arm64.tar.gz',
+      },
+    ],
+  },
+};
+
+const entry = catalog[product];
+---
+
+<div class="release-downloads">
+  <p class="release-version">Version {entry.version} — via GitHub Releases</p>
+  <table>
+    <thead>
+      <tr><th>Download</th><th>Contents</th><th></th></tr>
+    </thead>
+    <tbody>
+      {entry.rows.map((row) => (
+        <tr>
+          <td>{row.label}</td>
+          <td>{row.detail}</td>
+          <td><a href={`${entry.base}/${row.file}`}>Download</a></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .release-downloads .release-version {
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+</style>

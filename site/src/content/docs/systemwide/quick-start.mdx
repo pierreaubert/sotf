@@ -1,0 +1,52 @@
+---
+title: "Quick Start"
+description: Install SotF Systemwide and route all macOS audio through your plugin chain.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+<Steps>
+
+1. **Install the package**
+
+   Download the installer from the [Systemwide home page](/systemwide/) and
+   run it. It installs the menu-bar app in `/Applications`, the `SotFHAL`
+   CoreAudio driver, and the background daemon.
+
+2. **Restart your Mac**
+
+   CoreAudio loads HAL drivers at boot on current macOS versions, so the
+   **SotF Virtual Audio** device appears after a restart.
+
+3. **Open SotF Systemwide**
+
+   Launch it from `/Applications`. It lives in the menu bar and starts the
+   processing daemon for you.
+
+4. **Choose your real output device**
+
+   In the menu-bar app, select the physical device SotF should play through
+   (your DAC, speakers, or headphones). This is where processed audio goes —
+   don't pick the virtual device here.
+
+5. **Send macOS audio to SotF**
+
+   Open **System Settings → Sound → Output** and select **SotF Virtual
+   Audio**. All system audio now flows:
+
+   `App → SotF Virtual Audio → your plugin chain → physical device`
+
+6. **Build your chain**
+
+   Add an EQ (or load a [preset](/guides/plugin-presets/)) in the menu-bar
+   app's plugin rack and play something. Changes apply in real time.
+
+</Steps>
+
+<Aside type="caution">
+Requires macOS 15 or later on Apple Silicon. Processing runs in real time —
+very long chains with heavy plugins (large FFTs, oversampling everywhere)
+can outrun a busy machine; start simple.
+</Aside>
+
+No sound? Work through the [troubleshooting page](/systemwide/troubleshooting/).

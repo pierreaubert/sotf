@@ -2,19 +2,19 @@ focus Settings
 action SettingsSetTab {"tab":"Library"}
 resize 600 800
 wait_idle 2s
-assert preferences.analysis_expanded == false
-assert_absent preferences.control.AudioAnalysis
+assert preferences.analysis_expanded == true
 scroll preferences.content -5000
 wait_idle 1s
 assert_in_viewport settings.library.analysis-disclosure
-screenshot preferences-library-collapsed
+screenshot preferences-library-analysis-open-default
 click settings.library.analysis-disclosure
-wait_idle 1s
-assert preferences.analysis_expanded == true
-key space
 wait_idle 1s
 assert preferences.analysis_expanded == false
 assert_absent preferences.control.AudioAnalysis
+screenshot preferences-library-collapsed
+key space
+wait_idle 1s
+assert preferences.analysis_expanded == true
 click preferences.search
 type "waveform similarity"
 wait_idle 1s

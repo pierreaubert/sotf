@@ -51,8 +51,8 @@ visual-qa = [
 
 [dependencies]
 autoeq-measurements = { workspace = true }
-autoeq-report-gpui = { path = "../../../autoeq/crates/autoeq-report-gpui", features = ["native"] }
-sotf-report-host = { path = "../sotf-report-host" }
+autoeq-report-gpui = { workspace = true, features = ["native"] }
+sotf-report-host = { workspace = true }
 sha2.workspace = true
 hound = { workspace = true, optional = true }
 # GPUI framework
@@ -70,7 +70,7 @@ glam = { workspace = true }
 
 # Shared audio player library (provides business logic, database, plugins, etc.)
 sotf-player = { workspace = true }
-sotf-dev-api = { path = "../sotf-dev-api", optional = true, features = ["server"] }
+sotf-dev-api = { workspace = true, optional = true, features = ["server"] }
 sotf-plugins = { workspace = true }
 sotf-engine = { workspace = true }
 sotf-midi = { workspace = true }
@@ -170,7 +170,7 @@ rfd = { workspace = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 gpui-android = { workspace = true }
-jni = "0.22"
+jni = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 sotf-plugins = { workspace = true, features = ["external-plugin-au"] }
@@ -225,7 +225,7 @@ cpal = { workspace = true }
 hound = { workspace = true }
 sotf-engine = { workspace = true }
 sotf-player = { workspace = true, features = ["testing"] }
-sotf-tui = { path = "../app-tui", default-features = false }
+sotf-tui = { workspace = true, default-features = false }
 sotf-testkit = { workspace = true }
 proptest = { workspace = true }
 syn = { workspace = true, features = ["visit"] }
@@ -291,7 +291,7 @@ name = "eq_chart_tests"
 path = "tests/eq_chart_tests.rs"
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
-wry = { version = "0.57", default-features = false, features = ["os-webview"], optional = true }
+wry = { workspace = true, default-features = false, features = ["os-webview"], optional = true }
 
 [[test]]
 name = "custom_keybinding_tests"

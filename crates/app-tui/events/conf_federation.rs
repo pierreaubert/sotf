@@ -101,11 +101,10 @@ fn handle_edit_mode(app: &mut App, key: KeyEvent) -> Option<PlayerCommand> {
     if edit.editing_value {
         match key.code {
             KeyCode::Enter => {
-                let value = edit.edit_buffer.clone();
-                edit.set_field_value(edit.selected_field, &value);
-                edit.editing_value = false;
+                edit.commit_edit();
             }
             KeyCode::Esc => {
+                edit.edit_buffer.clear();
                 edit.editing_value = false;
             }
             KeyCode::Backspace => {
@@ -131,8 +130,7 @@ fn handle_edit_mode(app: &mut App, key: KeyEvent) -> Option<PlayerCommand> {
             edit.selected_field += 1;
         }
         KeyCode::Enter => {
-            edit.edit_buffer = edit.field_value(edit.selected_field);
-            edit.editing_value = true;
+            edit.start_editing();
         }
         KeyCode::Char('s') | KeyCode::Tab => {
             // Save

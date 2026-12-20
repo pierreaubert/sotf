@@ -18,8 +18,8 @@ reqwest = { workspace = true, features = ["json", "blocking"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
-sotf-dev-api = { path = "../sotf-dev-api" }
-sysinfo = "0.40.1"
+sotf-dev-api = { workspace = true }
+sysinfo = { workspace = true }
 thiserror = { workspace = true }
 toml = { workspace = true }
 uuid = { workspace = true }

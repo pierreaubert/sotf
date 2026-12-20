@@ -175,6 +175,7 @@ impl SpotifyWebApi {
     pub(crate) fn new(access_token: String, rt: Arc<AsyncRuntime>) -> Self {
         Self {
             client: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
                 .timeout(std::time::Duration::from_secs(30))
                 .build()
                 .expect("Failed to create HTTP client"),
@@ -275,8 +276,8 @@ impl SpotifyWebApi {
         }
         let status = resp.status();
         if !status.is_success() {
-            let body = resp.text().await.unwrap_or_default();
-            let body = truncate_for_log(&body, 512);
+            let summary = crate::consts::read_sanitized_error_summary(resp).await;
+            let detail = summary.map_or_else(String::new, |code| format!(" ({code})"));
             let make_error: fn(String) -> ServiceError = if status
                 == reqwest::StatusCode::UNAUTHORIZED
                 || status == reqwest::StatusCode::FORBIDDEN
@@ -286,7 +287,7 @@ impl SpotifyWebApi {
                 ServiceError::NetworkError
             };
             return Err(make_error(format!(
-                "Spotify API error: HTTP {status} ({body})"
+                "Spotify API error: HTTP {status}{detail}"
             )));
         }
         read_bounded_json(resp).await

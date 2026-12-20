@@ -35,6 +35,8 @@ const LABELS = {
   RoonDsp: 'Roon',
   Rew: 'REW manual-entry sheet',
   BiquadCoefficients: 'Biquad coefficients',
+  RmeAdi2: 'RME ADI-2',
+  RmeTotalMix: 'RME TotalMix FX',
 };
 
 function fail(msg) {

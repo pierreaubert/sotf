@@ -3,9 +3,11 @@ use crate::consts::API_BASE;
 use crate::consts::AUTH_BASE;
 use crate::consts::DEFAULT_CLIENT_ID;
 use crate::consts::read_bounded_json;
+use crate::consts::read_sanitized_error_summary;
+use crate::consts::validate_stream_url;
+use crate::consts::validate_verification_url;
 use crate::misc::parse_release_year;
 use crate::misc::tidal_cover_url;
-use crate::misc::truncate_for_log;
 use crate::types::TidalAlbum;
 use crate::types::TidalDeviceAuth;
 use crate::types::TidalFavoritesResponse;
@@ -74,6 +76,9 @@ pub(super) enum RawDevicePoll {
 
 pub struct TidalService {
     pub(super) client: reqwest::Client,
+    /// Dedicated OAuth/token client with redirects disabled so credential-bearing
+    /// POST bodies (device codes and refresh tokens) are never replayed on 3xx.
+    pub(super) auth_client: reqwest::Client,
     pub(super) rt: Arc<AsyncRuntime>,
     pub(super) client_id: String,
     pub(super) api_base: String,
@@ -124,9 +129,15 @@ impl TidalService {
         let rt = AsyncRuntime::new().expect("Failed to create async runtime for TidalService");
         Self {
             client: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
                 .timeout(std::time::Duration::from_secs(30))
                 .build()
                 .expect("Failed to create HTTP client"),
+            auth_client: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(std::time::Duration::from_secs(30))
+                .build()
+                .expect("Failed to create OAuth HTTP client"),
             rt: Arc::new(rt),
             client_id: std::env::var("TIDAL_CLIENT_ID")
                 .ok()
@@ -242,7 +253,7 @@ impl TidalService {
         }
 
         let rt = Arc::clone(&self.rt);
-        let client = self.client.clone();
+        let client = self.auth_client.clone();
         let client_id = self.client_id.clone();
         let auth_base = self.auth_base.clone();
 
@@ -259,10 +270,10 @@ impl TidalService {
 
             if !resp.status().is_success() {
                 let status = resp.status();
-                let body = resp.text().await.unwrap_or_default();
-                let body = truncate_for_log(&body, 512);
+                let summary = read_sanitized_error_summary(resp).await;
+                let detail = summary.map_or_else(String::new, |code| format!(" ({code})"));
                 return Err(ServiceError::AuthError(format!(
-                    "Device code request failed: HTTP {status} ({body})"
+                    "Device code request failed: HTTP {status}{detail}"
                 )));
             }
 
@@ -274,6 +285,7 @@ impl TidalService {
             .verification_uri_complete
             .clone()
             .unwrap_or_else(|| device_auth.verification_uri.clone());
+        validate_verification_url(&verification_url, &self.auth_base)?;
         let expires_in_secs = device_auth.expires_in.max(60);
         let verification_message = format!(
             "Visit {} and enter code: {}",
@@ -298,7 +310,7 @@ impl TidalService {
         pending: &PendingTidalDeviceAuth,
     ) -> Result<RawDevicePoll, ServiceError> {
         let rt = Arc::clone(&self.rt);
-        let client = self.client.clone();
+        let client = self.auth_client.clone();
         let client_id = self.client_id.clone();
         let auth_base = self.auth_base.clone();
         let device_code = pending.device_code.clone();
@@ -320,19 +332,21 @@ impl TidalService {
             }
 
             let status = resp.status();
-            let body = resp.text().await.unwrap_or_default();
-            // Sniff the RFC 8628 error code on the full body — truncating
-            // first could cut the code out of a long error JSON.
-            // `authorization_pending` and `slow_down` both mean "keep
-            // waiting" (`slow_down` additionally asks to poll less often;
-            // the caller's poll interval is fixed, so Pending is enough).
+            let summary = read_sanitized_error_summary(resp).await.unwrap_or_default();
+            // `authorization_pending` and `slow_down` both mean "keep waiting".
             let is_pending = status == reqwest::StatusCode::BAD_REQUEST
-                && (body.contains("authorization_pending") || body.contains("slow_down"));
-            let body = truncate_for_log(&body, 512);
+                && (summary.starts_with("authorization_pending")
+                    || summary.starts_with("slow_down"));
             if is_pending {
-                Ok(RawDevicePoll::Pending { status, body })
+                Ok(RawDevicePoll::Pending {
+                    status,
+                    body: summary,
+                })
             } else {
-                Ok(RawDevicePoll::Failed { status, body })
+                Ok(RawDevicePoll::Failed {
+                    status,
+                    body: summary,
+                })
             }
         })
     }
@@ -368,8 +382,13 @@ impl TidalService {
                 // the pending state so the caller restarts the flow instead
                 // of polling until the local expiry.
                 self.pending_device_auth = None;
+                let detail = if body.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({body})")
+                };
                 Err(ServiceError::AuthError(format!(
-                    "Tidal device authorization failed: HTTP {status} ({body})"
+                    "Tidal device authorization failed: HTTP {status}{detail}"
                 )))
             }
         }
@@ -387,7 +406,7 @@ impl TidalService {
         })?;
 
         let rt = Arc::clone(&self.rt);
-        let client = self.client.clone();
+        let client = self.auth_client.clone();
         let client_id = self.client_id.clone();
         let auth_base = self.auth_base.clone();
 
@@ -405,10 +424,10 @@ impl TidalService {
 
             if !resp.status().is_success() {
                 let status = resp.status();
-                let body = resp.text().await.unwrap_or_default();
-                let body = truncate_for_log(&body, 512);
+                let summary = read_sanitized_error_summary(resp).await;
+                let detail = summary.map_or_else(String::new, |code| format!(" ({code})"));
                 return Err(ServiceError::AuthError(format!(
-                    "Token refresh failed: HTTP {status} ({body})"
+                    "Token refresh failed: HTTP {status}{detail}"
                 )));
             }
 
@@ -464,10 +483,10 @@ impl TidalService {
 
             if !resp.status().is_success() {
                 let status = resp.status();
-                let body = resp.text().await.unwrap_or_default();
-                let body = truncate_for_log(&body, 512);
+                let summary = read_sanitized_error_summary(resp).await;
+                let detail = summary.map_or_else(String::new, |code| format!(" ({code})"));
                 return Err(ServiceError::NetworkError(format!(
-                    "Favorites request failed: HTTP {status} ({body})"
+                    "Favorites request failed: HTTP {status}{detail}"
                 )));
             }
 
@@ -602,10 +621,10 @@ impl StreamingService for TidalService {
                         Ok(())
                     } else {
                         let status = resp.status();
-                        let body = resp.text().await.unwrap_or_default();
-                        let body = truncate_for_log(&body, 512);
+                        let summary = read_sanitized_error_summary(resp).await;
+                        let detail = summary.map_or_else(String::new, |code| format!(" ({code})"));
                         Err(ServiceError::AuthError(format!(
-                            "Token validation failed: HTTP {status} ({body})"
+                            "Token validation failed: HTTP {status}{detail}"
                         )))
                     }
                 });
@@ -699,10 +718,10 @@ impl StreamingService for TidalService {
 
             if !resp.status().is_success() {
                 let status = resp.status();
-                let body = resp.text().await.unwrap_or_default();
-                let body = truncate_for_log(&body, 512);
+                let summary = read_sanitized_error_summary(resp).await;
+                let detail = summary.map_or_else(String::new, |code| format!(" ({code})"));
                 return Err(ServiceError::NetworkError(format!(
-                    "Search failed: HTTP {status} ({body})"
+                    "Search failed: HTTP {status}{detail}"
                 )));
             }
 
@@ -741,10 +760,10 @@ impl StreamingService for TidalService {
 
             if !resp.status().is_success() {
                 let status = resp.status();
-                let body = resp.text().await.unwrap_or_default();
-                let body = truncate_for_log(&body, 512);
+                let summary = read_sanitized_error_summary(resp).await;
+                let detail = summary.map_or_else(String::new, |code| format!(" ({code})"));
                 return Err(ServiceError::NetworkError(format!(
-                    "Album search failed: HTTP {status} ({body})"
+                    "Album search failed: HTTP {status}{detail}"
                 )));
             }
 
@@ -828,23 +847,24 @@ impl StreamingService for TidalService {
 
             if !resp.status().is_success() {
                 let status = resp.status();
-                let body = resp.text().await.unwrap_or_default();
-                let body = truncate_for_log(&body, 512);
+                let summary = read_sanitized_error_summary(resp).await;
+                let detail = summary.map_or_else(String::new, |code| format!(": {code}"));
                 if status == reqwest::StatusCode::UNAUTHORIZED
                     || status == reqwest::StatusCode::FORBIDDEN
                 {
                     // Stale or rejected token — surface as AuthError so the
                     // caller can refresh the token and retry.
                     return Err(ServiceError::AuthError(format!(
-                        "Tidal stream access denied for track {track_id_owned} (HTTP {status}): {body}"
+                        "Tidal stream access denied for track {track_id_owned} (HTTP {status}){detail}"
                     )));
                 }
                 return Err(ServiceError::NotFound(format!(
-                    "Track {track_id_owned} not available (HTTP {status}): {body}"
+                    "Track {track_id_owned} not available (HTTP {status}){detail}"
                 )));
             }
 
             let stream_info: TidalStreamInfo = read_bounded_json(resp).await?;
+            validate_stream_url(&stream_info.url, &api_base)?;
 
             // Tidal provides a direct URL — let the engine's HTTP decoder handle it.
             let format_hint = match stream_info.codec.as_deref() {

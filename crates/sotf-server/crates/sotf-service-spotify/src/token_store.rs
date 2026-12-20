@@ -69,17 +69,47 @@ impl WebApiToken {
     }
 
     /// Load the persisted token, if any. A missing file is `None`; a
-    /// malformed one is warned about and treated as missing.
+    /// malformed or symlinked one is warned about and treated as missing.
     pub(crate) fn load(cache_dir: &Path) -> Option<Self> {
+        use std::io::Read as _;
+        const MAX_TOKEN_FILE_BYTES: u64 = 64 * 1024;
+
         let path = Self::path(cache_dir);
-        let data = match std::fs::read(&path) {
-            Ok(data) => data,
+        #[cfg(unix)]
+        {
+            match std::fs::symlink_metadata(&path) {
+                Ok(meta) if meta.file_type().is_symlink() || !meta.file_type().is_file() => {
+                    log::warn!(
+                        "[Spotify] Refusing non-regular token file {}",
+                        path.display()
+                    );
+                    return None;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+                Err(e) => {
+                    log::warn!("[Spotify] Cannot stat {}: {e}", path.display());
+                    return None;
+                }
+                Ok(_) => {}
+            }
+        }
+        let file = match std::fs::File::open(&path) {
+            Ok(file) => file,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
             Err(e) => {
                 log::warn!("[Spotify] Cannot read {}: {e}", path.display());
                 return None;
             }
         };
+        let mut data = Vec::new();
+        if let Err(e) = file.take(MAX_TOKEN_FILE_BYTES + 1).read_to_end(&mut data) {
+            log::warn!("[Spotify] Cannot read {}: {e}", path.display());
+            return None;
+        }
+        if data.len() as u64 > MAX_TOKEN_FILE_BYTES {
+            log::warn!("[Spotify] Ignoring oversized token file {}", path.display());
+            return None;
+        }
         match serde_json::from_slice(&data) {
             Ok(token) => Some(token),
             Err(e) => {
@@ -89,32 +119,82 @@ impl WebApiToken {
         }
     }
 
-    /// Persist the token with owner-only permissions (0600 on unix).
+    /// Persist the token atomically with owner-only permissions (`0600` on Unix).
+    ///
+    /// Creates a fresh `0600` temporary file in `cache_dir`, verifies/enforces
+    /// owner-only permissions (failing closed on error), syncs, and atomically
+    /// renames it over `web_api_token.json`. This prevents both write-window
+    /// exposure on pre-existing permissive files and symlink following.
     pub(crate) fn save(&self, cache_dir: &Path) -> Result<(), ServiceError> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
         let path = Self::path(cache_dir);
         let json = serde_json::to_vec(self)
             .map_err(|e| ServiceError::Other(format!("Failed to encode Web API token: {e}")))?;
 
+        let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let unique_suffix = format!(
+            "{}-{}-{seq}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        );
+        let tmp_path = cache_dir.join(format!(".web_api_token.{unique_suffix}.tmp"));
+
         let mut opts = std::fs::OpenOptions::new();
-        opts.write(true).create(true).truncate(true);
+        opts.write(true).create_new(true);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
             opts.mode(0o600)
         };
-        let mut file = opts
-            .open(&path)
-            .map_err(|e| ServiceError::Other(format!("Failed to write {}: {e}", path.display())))?;
-        file.write_all(&json)
-            .map_err(|e| ServiceError::Other(format!("Failed to write {}: {e}", path.display())))?;
-        // `mode` only applies at creation; tighten an existing file too.
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+
+        let mut file = opts.open(&tmp_path).map_err(|e| {
+            ServiceError::Other(format!("Failed to create {}: {e}", tmp_path.display()))
+        })?;
+
+        let write_result: Result<(), ServiceError> = (|| {
+            #[cfg(unix)]
+            restrict_token_file_permissions(&file, &tmp_path)?;
+            file.write_all(&json).map_err(|e| {
+                ServiceError::Other(format!("Failed to write {}: {e}", tmp_path.display()))
+            })?;
+            file.sync_all().map_err(|e| {
+                ServiceError::Other(format!("Failed to sync {}: {e}", tmp_path.display()))
+            })?;
+            Ok(())
+        })();
+
+        if let Err(err) = write_result {
+            drop(file);
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(err);
+        }
+        drop(file);
+
+        if let Err(e) = std::fs::rename(&tmp_path, &path) {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(ServiceError::Other(format!(
+                "Failed to replace {}: {e}",
+                path.display()
+            )));
         }
         Ok(())
     }
+}
+
+#[cfg(unix)]
+fn restrict_token_file_permissions(file: &std::fs::File, path: &Path) -> Result<(), ServiceError> {
+    use std::os::unix::fs::PermissionsExt;
+    file.set_permissions(std::fs::Permissions::from_mode(0o600))
+        .map_err(|e| {
+            ServiceError::Other(format!(
+                "Failed to set 0600 permissions on {}: {e}",
+                path.display()
+            ))
+        })
 }
 
 #[cfg(test)]
@@ -190,12 +270,61 @@ mod tests {
     #[test]
     fn debug_redacts_tokens() {
         let token = WebApiToken::new(
-            "access-secret".to_string(),
-            "refresh-secret".to_string(),
+            "xyzzy-access-secret".to_string(),
+            "qwerty-refresh-secret".to_string(),
             Duration::from_secs(3600),
         );
         let debug = format!("{token:?}");
-        assert!(!debug.contains("access-secret"), "got: {debug}");
-        assert!(!debug.contains("refresh-secret"), "got: {debug}");
+        assert!(!debug.contains("xyzzy-access-secret"), "got: {debug}");
+        assert!(!debug.contains("qwerty-refresh-secret"), "got: {debug}");
+        assert!(!debug.contains("xyzz"), "prefix leaked: {debug}");
+        assert!(!debug.contains("qwer"), "prefix leaked: {debug}");
+        assert!(debug.contains("[REDACTED]"), "got: {debug}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_replaces_existing_permissive_file_and_symlink_atomically() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = temp_dir("atomic-unix");
+        let path = WebApiToken::path(&dir);
+
+        // Pre-create a world-readable file.
+        std::fs::write(&path, b"old").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        let token = WebApiToken::new(
+            "secret-access".to_string(),
+            "secret-refresh".to_string(),
+            Duration::from_secs(3600),
+        );
+        token.save(&dir).unwrap();
+        let mode = std::fs::symlink_metadata(&path)
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+
+        // Pre-create a symlink to an outside file; atomic rename must replace
+        // the symlink without modifying the outside target.
+        let outside = dir.join("outside.txt");
+        std::fs::write(&outside, b"untouched").unwrap();
+        std::fs::remove_file(&path).unwrap();
+        std::os::unix::fs::symlink(&outside, &path).unwrap();
+
+        // Loading through a symlink must refuse.
+        assert!(WebApiToken::load(&dir).is_none());
+
+        token.save(&dir).unwrap();
+        assert!(
+            !std::fs::symlink_metadata(&path)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(std::fs::read(&outside).unwrap(), b"untouched");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -164,21 +164,69 @@ pub fn validate_config_read_path(path: &Path) -> Result<PathBuf, SecurityError> 
     }
 }
 
-/// Validate a user-supplied file path for plugin use (SOFA, IR, APO files).
+/// Default allowed root directories for plugin asset files (SOFA, IR, APO).
 ///
-/// Rejects paths that contain traversal components (`..`), ensuring the
-/// resolved path matches what the user sees. This prevents a malicious
-/// preset from reading arbitrary files like `../../.ssh/id_rsa`.
+/// Includes the application config directory and standard user media/import
+/// subdirectories (`Music`, `Documents`, `Downloads`, `Audio`), never `$HOME`
+/// itself or system directories (`/etc`, `/tmp`, `~/.ssh`, etc.).
+fn default_plugin_file_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(config_dir) = crate::config::get_app_config_dir() {
+        roots.push(config_dir);
+    }
+
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from);
+    if let Some(home) = home {
+        for sub in ["Music", "Documents", "Downloads", "Audio"] {
+            let candidate = home.join(sub);
+            if candidate.is_dir() {
+                roots.push(candidate);
+            }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let audio_lib = home.join("Library").join("Audio");
+            if audio_lib.is_dir() {
+                roots.push(audio_lib);
+            }
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let xdg_data = std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| home.join(".local").join("share"))
+                .join("sotf");
+            if xdg_data.is_dir() {
+                roots.push(xdg_data);
+            }
+        }
+    }
+
+    roots
+}
+
+/// Validate a user-supplied file path for plugin use (SOFA, IR, APO files)
+/// against an explicit list of allowed root directories.
+///
+/// Rejects empty paths, traversal components (`..`), inaccessible targets,
+/// and any canonical path (including symlink targets) falling outside
+/// `allowed_roots`. Returns the canonicalized path so callers can open or store
+/// the exact path that was validated.
 ///
 /// # Errors
-/// Returns an error if the path is inaccessible, has a disallowed extension, or falls outside permitted directories.
-pub fn validate_plugin_file_path(path: &Path) -> Result<PathBuf, SecurityError> {
+/// Returns an error if the path is inaccessible or resolves outside `allowed_roots`.
+pub fn validate_plugin_file_path_in_roots(
+    path: &Path,
+    allowed_roots: &[PathBuf],
+) -> Result<PathBuf, SecurityError> {
     // Reject empty paths
     if path.as_os_str().is_empty() {
         return Err(SecurityError {
             message: "Empty file path".to_string(),
             path: path.to_path_buf(),
-            allowed_dirs: vec![],
+            allowed_dirs: allowed_roots.to_vec(),
         });
     }
 
@@ -188,21 +236,45 @@ pub fn validate_plugin_file_path(path: &Path) -> Result<PathBuf, SecurityError> 
             return Err(SecurityError {
                 message: "Path traversal (\"..\" component) is not allowed".to_string(),
                 path: path.to_path_buf(),
-                allowed_dirs: vec![],
+                allowed_dirs: allowed_roots.to_vec(),
             });
         }
     }
 
-    // Canonicalize and verify the resolved path matches the logical path
-    // (catches symlink-based traversal)
-    match path.canonicalize() {
-        Ok(canonical) => Ok(canonical),
-        Err(_) => Err(SecurityError {
-            message: "File does not exist or is not accessible".to_string(),
-            path: path.to_path_buf(),
-            allowed_dirs: vec![],
-        }),
+    // Canonicalize once (resolving symlinks) and check containment against the
+    // canonicalized allowed roots.
+    let canonical = path.canonicalize().map_err(|_io_err| SecurityError {
+        message: "File does not exist or is not accessible".to_string(),
+        path: path.to_path_buf(),
+        allowed_dirs: allowed_roots.to_vec(),
+    })?;
+
+    for root in allowed_roots {
+        if let Ok(canonical_root) = root.canonicalize()
+            && canonical.starts_with(&canonical_root)
+        {
+            return Ok(canonical);
+        }
     }
+
+    Err(SecurityError {
+        message: "Plugin file path is outside allowed config and media directories".to_string(),
+        path: path.to_path_buf(),
+        allowed_dirs: allowed_roots.to_vec(),
+    })
+}
+
+/// Validate a user-supplied file path for plugin use (SOFA, IR, APO files).
+///
+/// Rejects paths with `..` components, resolves symlinks via `canonicalize()`,
+/// and requires the resolved path to stay within allowed config or user media
+/// directories (`Music`, `Documents`, `Downloads`, `Audio`).
+///
+/// # Errors
+/// Returns an error if the path is inaccessible, has a disallowed extension, or falls outside permitted directories.
+pub fn validate_plugin_file_path(path: &Path) -> Result<PathBuf, SecurityError> {
+    let allowed_roots = default_plugin_file_roots();
+    validate_plugin_file_path_in_roots(path, &allowed_roots)
 }
 
 /// Validate a plugin file path and require an expected extension.
@@ -384,37 +456,68 @@ mod tests {
 
     #[test]
     fn test_validate_plugin_file_path_accepts_valid() {
-        // Use a file that definitely exists
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
-        assert!(validate_plugin_file_path(&path).is_ok());
+        let config_dir = crate::config::test_config_dir();
+        let path = config_dir.join(format!("valid_plugin_asset_{}.sofa", std::process::id()));
+        std::fs::write(&path, b"sofa").unwrap();
+        let canonical = validate_plugin_file_path(&path).unwrap();
+        assert_eq!(canonical, path.canonicalize().unwrap());
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn test_validate_plugin_file_path_rejects_outside_allowed_roots() {
+        let outside_dir =
+            env::temp_dir().join(format!("sotf_plugin_outside_root_{}", std::process::id()));
+        std::fs::create_dir_all(&outside_dir).unwrap();
+        let outside = outside_dir.join("room.sofa");
+        std::fs::write(&outside, b"sofa").unwrap();
+
+        assert!(
+            validate_plugin_sofa_file_path(&outside).is_err(),
+            "file outside allowed roots must be rejected"
+        );
+
+        // Symlink inside config dir pointing to an outside file must also be rejected.
+        let config_dir = crate::config::test_config_dir();
+        let link = config_dir.join(format!("symlink_escape_{}.sofa", std::process::id()));
+        let _ = std::fs::remove_file(&link);
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_file(&outside, &link).unwrap();
+
+        assert!(
+            validate_plugin_sofa_file_path(&link).is_err(),
+            "symlink escaping allowed roots must be rejected"
+        );
+
+        std::fs::remove_file(&link).ok();
+        std::fs::remove_file(&outside).ok();
+        std::fs::remove_dir(&outside_dir).ok();
     }
 
     #[test]
     fn test_validate_plugin_file_path_with_extensions_rejects_wrong_extension() {
-        let temp_dir = env::temp_dir().join("sotf_plugin_path_ext");
-        std::fs::create_dir_all(&temp_dir).ok();
-        let path = temp_dir.join("impulse.txt");
-        std::fs::write(&path, b"not an impulse response").ok();
+        let config_dir = crate::config::test_config_dir();
+        let path = config_dir.join(format!("impulse_{}.txt", std::process::id()));
+        std::fs::write(&path, b"not an impulse response").unwrap();
 
         let result = validate_plugin_ir_file_path(&path);
         assert!(result.is_err());
 
         std::fs::remove_file(&path).ok();
-        std::fs::remove_dir(&temp_dir).ok();
     }
 
     #[test]
     fn test_validate_plugin_file_path_with_extensions_accepts_case_insensitive_extension() {
-        let temp_dir = env::temp_dir().join("sotf_plugin_path_ext_case");
-        std::fs::create_dir_all(&temp_dir).ok();
-        let path = temp_dir.join("room.SOFA");
-        std::fs::write(&path, b"placeholder").ok();
+        let config_dir = crate::config::test_config_dir();
+        let path = config_dir.join(format!("room_{}.SOFA", std::process::id()));
+        std::fs::write(&path, b"placeholder").unwrap();
 
         let result = validate_plugin_sofa_file_path(&path);
         assert!(result.is_ok());
 
         std::fs::remove_file(&path).ok();
-        std::fs::remove_dir(&temp_dir).ok();
     }
 
     /// Regression guard: a dangling symlink at the final component must not

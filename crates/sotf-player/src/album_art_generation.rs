@@ -19,6 +19,15 @@ const GLM_IMAGE_GENERATION_URL: &str = "https://open.bigmodel.cn/api/paas/v4/ima
 const GLM_IMAGE_GENERATION_PATH: &str = "api/paas/v4/images/generations";
 const ALBUM_ART_SYSTEM_PROMPT: &str = include_str!("../prompts/system-prompt.md");
 
+/// Maximum JSON/text API response size (32 MiB — accommodates base64 image payloads while staying bounded).
+const MAX_API_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
+/// Maximum downloaded or decoded compressed image size (20 MiB).
+const MAX_IMAGE_DOWNLOAD_BYTES: usize = 20 * 1024 * 1024;
+/// Maximum allowed decoded image width or height in pixels (guards against decompression bombs).
+const MAX_IMAGE_DIMENSION: u32 = 8192;
+/// Maximum memory `image` may allocate when decoding an image (256 MiB).
+const MAX_IMAGE_DECODE_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlbumArtPromptContext {
     pub title: String,
@@ -223,8 +232,30 @@ impl AlbumArtGenerationClient {
     /// # Errors
     /// Returns an error if the HTTP client cannot be built.
     pub fn new(config: AlbumArtClientConfig) -> anyhow::Result<Self> {
+        let redirect_policy = reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 {
+                return attempt.error("too many redirects");
+            }
+            let target = attempt.url();
+            let Some(origin) = attempt.previous().first() else {
+                return attempt.error("missing redirect origin");
+            };
+            if let Err(err) = validate_image_download_url(target, origin) {
+                return attempt.error(err.to_string());
+            }
+            if attempt
+                .previous()
+                .iter()
+                .any(|u| u.scheme().eq_ignore_ascii_case("https"))
+                && !target.scheme().eq_ignore_ascii_case("https")
+            {
+                return attempt.error("refusing HTTPS-to-HTTP redirect downgrade");
+            }
+            attempt.follow()
+        });
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(120))
+            .redirect(redirect_policy)
             .build()
             .context("failed to build HTTP client")?;
 
@@ -431,21 +462,14 @@ impl AlbumArtGenerationClient {
             .ok_or_else(|| anyhow!("image model response did not include image data"))?;
 
         let bytes = if let Some(encoded) = &image.b64_json {
+            if encoded.len() > MAX_API_RESPONSE_BYTES {
+                bail!("base64 image payload exceeds size limit");
+            }
             BASE64
                 .decode(encoded)
                 .context("image response contained invalid base64")?
-        } else if let Some(url) = &image.url {
-            self.http
-                .get(url)
-                .send()
-                .await
-                .context("failed to download generated image URL")?
-                .error_for_status()
-                .context("generated image URL returned an error status")?
-                .bytes()
-                .await
-                .context("failed to read generated image bytes")?
-                .to_vec()
+        } else if let Some(image_url) = &image.url {
+            download_generated_image(image_url, &url).await?
         } else {
             bail!("image model response did not include b64_json or url");
         };
@@ -499,22 +523,11 @@ impl AlbumArtGenerationClient {
             .data
             .first()
             .ok_or_else(|| anyhow!("GLM image model response did not include image data"))?;
-        let Some(url) = image.url.as_deref() else {
+        let Some(image_url) = image.url.as_deref() else {
             bail!("GLM image model response did not include an image URL");
         };
 
-        let bytes = self
-            .http
-            .get(url)
-            .send()
-            .await
-            .context("failed to download generated GLM image URL")?
-            .error_for_status()
-            .context("generated GLM image URL returned an error status")?
-            .bytes()
-            .await
-            .context("failed to read generated GLM image bytes")?
-            .to_vec();
+        let bytes = download_generated_image(image_url, &url).await?;
 
         normalize_square_png(&bytes)
     }
@@ -845,15 +858,177 @@ fn validate_glm_image_options(
 }
 
 trait ResponseTraceExt {
-    async fn pipe_response(self) -> Result<(StatusCode, String), reqwest::Error>;
+    async fn pipe_response(self) -> anyhow::Result<(StatusCode, String)>;
 }
 
 impl ResponseTraceExt for reqwest::Response {
-    async fn pipe_response(self) -> Result<(StatusCode, String), reqwest::Error> {
+    async fn pipe_response(self) -> anyhow::Result<(StatusCode, String)> {
         let status = self.status();
-        let body = self.text().await?;
+        let bytes = read_bounded_bytes(self, MAX_API_RESPONSE_BYTES).await?;
+        let body = String::from_utf8(bytes).context("API response was not valid UTF-8")?;
         Ok((status, body))
     }
+}
+
+async fn read_bounded_bytes(
+    mut response: reqwest::Response,
+    max_bytes: usize,
+) -> anyhow::Result<Vec<u8>> {
+    if let Some(len) = response.content_length()
+        && len > max_bytes as u64
+    {
+        bail!("HTTP response body too large: {len} bytes (max {max_bytes})");
+    }
+
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .context("failed while streaming HTTP response body")?
+    {
+        if body.len().saturating_add(chunk.len()) > max_bytes {
+            bail!("HTTP response body exceeded maximum allowed size of {max_bytes} bytes");
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
+fn is_non_global_ipv4(ip: std::net::Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    let is_cgnat = a == 100 && (b & 0b1100_0000) == 64;
+    let is_benchmarking = a == 198 && (b == 18 || b == 19);
+    ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || ip.is_broadcast()
+        || ip.is_multicast()
+        || ip.is_documentation()
+        || is_cgnat
+        || is_benchmarking
+        || a >= 240
+}
+
+fn is_non_global_ipv6(ip: std::net::Ipv6Addr) -> bool {
+    if let Some(mapped) = ip.to_ipv4_mapped() {
+        return is_non_global_ipv4(mapped);
+    }
+    ip.is_loopback()
+        || ip.is_unspecified()
+        || ip.is_multicast()
+        || ip.is_unique_local()
+        || ip.is_unicast_link_local()
+}
+
+fn is_private_or_local_url(url: &Url) -> bool {
+    match url.host() {
+        Some(url::Host::Domain(domain)) => {
+            let lower = domain.trim_end_matches('.').to_ascii_lowercase();
+            lower == "localhost" || lower.ends_with(".localhost")
+        }
+        Some(url::Host::Ipv4(ip)) => is_non_global_ipv4(ip),
+        Some(url::Host::Ipv6(ip)) => is_non_global_ipv6(ip),
+        None => true,
+    }
+}
+
+fn host_resolves_to_private_or_local(url: &Url) -> bool {
+    use std::net::{IpAddr, ToSocketAddrs};
+    if is_private_or_local_url(url) {
+        return true;
+    }
+    let Some(host) = url.host_str() else {
+        return true;
+    };
+    let port = url.port_or_known_default().unwrap_or(80);
+    if let Ok(addrs) = (host, port).to_socket_addrs() {
+        for addr in addrs {
+            let non_global = match addr.ip() {
+                IpAddr::V4(v4) => is_non_global_ipv4(v4),
+                IpAddr::V6(v6) => is_non_global_ipv6(v6),
+            };
+            if non_global {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn same_url_host(a: &Url, b: &Url) -> bool {
+    match (a.host(), b.host()) {
+        (Some(url::Host::Domain(da)), Some(url::Host::Domain(db))) => da.eq_ignore_ascii_case(db),
+        (Some(url::Host::Ipv4(ia)), Some(url::Host::Ipv4(ib))) => ia == ib,
+        (Some(url::Host::Ipv6(ia)), Some(url::Host::Ipv6(ib))) => ia == ib,
+        _ => false,
+    }
+}
+
+fn validate_image_download_url(target: &Url, api_origin: &Url) -> anyhow::Result<()> {
+    let scheme = target.scheme();
+    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+        bail!("generated image URL uses unsupported scheme '{scheme}'");
+    }
+    if target.host().is_none() {
+        bail!("generated image URL is missing a host");
+    }
+    if api_origin.scheme().eq_ignore_ascii_case("https") && !scheme.eq_ignore_ascii_case("https") {
+        bail!("refusing HTTPS-to-HTTP downgrade for generated image URL");
+    }
+    if same_url_host(api_origin, target) {
+        return Ok(());
+    }
+    let origin_private = host_resolves_to_private_or_local(api_origin);
+    let target_private = host_resolves_to_private_or_local(target);
+    if !origin_private && target_private {
+        bail!("refusing generated image URL targeting a private, loopback, or link-local host");
+    }
+    if origin_private && target_private {
+        bail!("refusing generated image URL pivoting to a different private or loopback host");
+    }
+    Ok(())
+}
+
+async fn download_generated_image(image_url: &str, api_origin: &Url) -> anyhow::Result<Vec<u8>> {
+    let parsed = Url::parse(image_url).context("generated image URL is invalid")?;
+    validate_image_download_url(&parsed, api_origin)?;
+
+    let origin_for_policy = api_origin.clone();
+    let redirect_policy = reqwest::redirect::Policy::custom(move |attempt| {
+        if attempt.previous().len() >= 5 {
+            return attempt.error("too many redirects while downloading generated image");
+        }
+        let target = attempt.url();
+        if let Err(err) = validate_image_download_url(target, &origin_for_policy) {
+            return attempt.error(err.to_string());
+        }
+        if attempt
+            .previous()
+            .iter()
+            .any(|u| u.scheme().eq_ignore_ascii_case("https"))
+            && !target.scheme().eq_ignore_ascii_case("https")
+        {
+            return attempt.error("refusing HTTPS-to-HTTP redirect downgrade");
+        }
+        attempt.follow()
+    });
+
+    let download_client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .redirect(redirect_policy)
+        .build()
+        .context("failed to build image download HTTP client")?;
+
+    let response = download_client
+        .get(parsed)
+        .send()
+        .await
+        .context("failed to download generated image URL")?
+        .error_for_status()
+        .context("generated image URL returned an error status")?;
+
+    read_bounded_bytes(response, MAX_IMAGE_DOWNLOAD_BYTES).await
 }
 
 fn authenticated(request: RequestBuilder, api_key: Option<&str>) -> RequestBuilder {
@@ -1040,16 +1215,39 @@ fn strip_code_fence(content: &str) -> &str {
     fenced.trim()
 }
 
+fn configured_image_reader(bytes: &[u8]) -> anyhow::Result<image::ImageReader<Cursor<&[u8]>>> {
+    let mut reader = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .context("generated image format could not be identified")?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_IMAGE_DIMENSION);
+    limits.max_image_height = Some(MAX_IMAGE_DIMENSION);
+    limits.max_alloc = Some(MAX_IMAGE_DECODE_ALLOC_BYTES);
+    reader.limits(limits);
+    Ok(reader)
+}
+
 fn normalize_square_png(bytes: &[u8]) -> anyhow::Result<Vec<u8>> {
-    let image =
-        image::load_from_memory(bytes).context("generated image bytes are not decodable")?;
-    if image.width() != image.height() {
+    if bytes.len() > MAX_IMAGE_DOWNLOAD_BYTES {
         bail!(
-            "generated image is not square ({}x{})",
-            image.width(),
-            image.height()
+            "generated image payload ({} bytes) exceeds maximum allowed size ({MAX_IMAGE_DOWNLOAD_BYTES} bytes)",
+            bytes.len()
         );
     }
+
+    let (width, height) = configured_image_reader(bytes)?
+        .into_dimensions()
+        .context("generated image header is invalid")?;
+    if width == 0 || height == 0 || width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION {
+        bail!("generated image dimensions ({width}x{height}) exceed allowed limits");
+    }
+    if width != height {
+        bail!("generated image is not square ({width}x{height})");
+    }
+
+    let image = configured_image_reader(bytes)?
+        .decode()
+        .context("generated image bytes are not decodable")?;
 
     let mut output = Cursor::new(Vec::new());
     image
@@ -1526,5 +1724,77 @@ mod tests {
             resolved_completion_api(CompletionApi::Responses, &lm_studio_chat),
             CompletionApi::LmStudioChat
         );
+    }
+
+    #[test]
+    fn image_download_url_policy_blocks_ssrf_and_downgrades() {
+        let public_api = Url::parse("https://api.openai.com/v1/images/generations").unwrap();
+        assert!(
+            validate_image_download_url(
+                &Url::parse("https://cdn.openai.com/art.png").unwrap(),
+                &public_api
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_image_download_url(
+                &Url::parse("http://cdn.openai.com/art.png").unwrap(),
+                &public_api
+            )
+            .is_err(),
+            "HTTPS-to-HTTP downgrade must be rejected"
+        );
+        assert!(
+            validate_image_download_url(
+                &Url::parse("https://127.0.0.1/internal.png").unwrap(),
+                &public_api
+            )
+            .is_err()
+        );
+        assert!(
+            validate_image_download_url(
+                &Url::parse("https://169.254.169.254/latest/meta-data").unwrap(),
+                &public_api
+            )
+            .is_err()
+        );
+        assert!(
+            validate_image_download_url(&Url::parse("file:///etc/passwd").unwrap(), &public_api)
+                .is_err()
+        );
+
+        let local_api = Url::parse("http://127.0.0.1:1234/v1/images/generations").unwrap();
+        assert!(
+            validate_image_download_url(
+                &Url::parse("http://127.0.0.1:1234/files/out.png").unwrap(),
+                &local_api
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_image_download_url(
+                &Url::parse("http://169.254.169.254/latest").unwrap(),
+                &local_api
+            )
+            .is_err(),
+            "private origin must not pivot to a distinct private/metadata host"
+        );
+    }
+
+    #[test]
+    fn normalize_square_png_rejects_oversized_dimensions_before_allocating() {
+        // Minimal PNG signature + IHDR declaring 16384x16384 (exceeds MAX_IMAGE_DIMENSION).
+        let mut fake_png = Vec::new();
+        fake_png.extend_from_slice(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        fake_png.extend_from_slice(&13u32.to_be_bytes()); // IHDR length
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(b"IHDR");
+        ihdr.extend_from_slice(&16384u32.to_be_bytes()); // width
+        ihdr.extend_from_slice(&16384u32.to_be_bytes()); // height
+        ihdr.extend_from_slice(&[8, 2, 0, 0, 0]); // bit depth, color type, compression, filter, interlace
+        fake_png.extend_from_slice(&ihdr);
+        fake_png.extend_from_slice(&0u32.to_be_bytes()); // dummy CRC (dimensions check rejects first or fails cleanly)
+
+        assert!(normalize_square_png(&fake_png).is_err());
     }
 }

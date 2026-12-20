@@ -1,0 +1,55 @@
+---
+title: SotF Audio Plugins
+description: The SotF DSP family as AU, VST3, and CLAP plug-ins for your DAW — EQ, dynamics, spatial, restoration, and more.
+template: splash
+hero:
+  tagline: 44 plugins from the SotF engine, packaged for any AU, VST3, or CLAP host. The same DSP that powers the SotF player and Systemwide, now in your DAW.
+  actions:
+    - text: Getting Started
+      link: /audio-plugins/getting-started/
+      icon: right-arrow
+      variant: primary
+    - text: Plugin Reference
+      link: /audio-plugins/reference/
+      variant: minimal
+---
+
+import ReleaseDownloads from '../../../components/ReleaseDownloads.astro';
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Download
+
+<ReleaseDownloads product="plugins" />
+
+All three formats ship the same 44 plugins, signed with an Apple
+Developer ID. See [Getting Started](/audio-plugins/getting-started/) for
+install locations and host scanning.
+
+## What's in the box
+
+<CardGrid>
+  <Card title="EQ & Dynamics" icon="setting">
+    Parametric and linear-phase EQ, compressor, multiband dynamics, gate,
+    expander, de-esser, limiter, and analog-modeled variants.
+  </Card>
+  <Card title="Spatial" icon="random">
+    Surround upmixer (to 9.1.6), binaural decoder with SOFA HRTFs,
+    ambisonics, crossfeed, crosstalk cancellation, and stereo imaging.
+  </Card>
+  <Card title="Restoration" icon="approve-check">
+    Spectral and speech denoising, de-click, and hiss reduction with
+    learnable noise profiles.
+  </Card>
+  <Card title="Utility" icon="puzzle">
+    Convolution, crossover and band routing, A/B compare, loudness
+    monitoring and compensation, resampling, dither, and more.
+  </Card>
+</CardGrid>
+
+Every parameter of every plugin is documented in the
+[Plugin Reference](/audio-plugins/reference/), generated from the same
+parameter definitions the plugins expose to hosts — so ranges, defaults,
+and units cannot drift from the code.
+
+Using the [SotF player](/) or [Systemwide](/systemwide/) instead? These
+plugins are already built in; the downloads above are only for DAW hosts.

@@ -1,0 +1,64 @@
+---
+const products = [
+  {
+    icon: '/icons/music.svg',
+    title: 'SotF Player',
+    description:
+      'Desktop and terminal music player with library, headphone and room EQ, and a 44-plugin rack.',
+    href: '/quick-start/play-gpui/',
+    action: 'Player docs',
+  },
+  {
+    icon: '/icons/volume-2.svg',
+    title: 'Systemwide (macOS)',
+    description:
+      'Route all macOS audio through your plugin chain with the SotF Virtual Audio device.',
+    href: '/systemwide/',
+    action: 'Systemwide site',
+  },
+  {
+    icon: '/icons/plug.svg',
+    title: 'Audio Plugins',
+    description:
+      'The same 44 plugins as AUv3, VST3, and CLAP for Logic Pro, Cubase, REAPER, Bitwig, and more.',
+    href: '/audio-plugins/',
+    action: 'Audio Plugins site',
+  },
+];
+---
+
+<section id="products" class="py-24 px-4 sm:px-6 fade-section">
+  <div class="max-w-6xl mx-auto">
+    <h2 class="text-3xl sm:text-4xl font-bold text-fg text-center mb-4">Three products, one engine</h2>
+    <p class="text-fg-muted text-center max-w-xl mx-auto mb-16">
+      One DSP core, three ways to use it — pick yours.
+    </p>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {products.map((product) => (
+        <a
+          href={product.href}
+          class="group p-6 bg-card border border-border rounded-xl hover:border-accent/30 transition-colors block"
+        >
+          <div class="w-10 h-10 mb-4 flex items-center justify-center rounded-lg bg-accent/10">
+            <span
+              class="product-icon w-5 h-5 bg-accent block"
+              style={`--icon-url: url(${product.icon})`}
+              aria-hidden="true"
+            ></span>
+          </div>
+          <h3 class="text-fg font-semibold mb-2">{product.title}</h3>
+          <p class="text-sm text-fg-muted leading-relaxed mb-4">{product.description}</p>
+          <span class="text-sm font-medium text-accent">{product.action} &rarr;</span>
+        </a>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .product-icon {
+    -webkit-mask: var(--icon-url) center / contain no-repeat;
+    mask: var(--icon-url) center / contain no-repeat;
+  }
+</style>

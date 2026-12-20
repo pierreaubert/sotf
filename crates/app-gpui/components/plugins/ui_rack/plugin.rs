@@ -2100,7 +2100,12 @@ impl PlayerView {
                                     let spectrum_tilt_open = app_st.app.plugin_ui.spectrum_tilt_select_open;
                                     let spectrum_ref_open = app_st.app.plugin_ui.spectrum_reference_select_open;
                                     let plugin_graph = app_st.app.plugin_state.graph.clone();
-                                    let midi_overlay = app_st.app.plugin_state.midi_mapping.build_overlay(&[]);
+                                    // Empty slice: type annotation required since build_overlay ignores its params.
+                                    let midi_overlay = app_st
+                                        .app
+                                        .plugin_state
+                                        .midi_mapping
+                                        .build_overlay::<sotf_audio_player_midi::SimpleMidiParam>(&[]);
 
                                     let midi_ref = midi_overlay.has_controller().then_some(midi_overlay);
 

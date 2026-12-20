@@ -56,6 +56,20 @@
       "label": "Biquad coefficients",
       "extension": "json",
       "description": "Raw normalized biquad coefficients with channel/order metadata"
+    },
+    {
+      "id": "RmeAdi2",
+      "cliName": "rme-adi2",
+      "label": "RME ADI-2",
+      "extension": "syx",
+      "description": "RME ADI-2 DAC SysEx (.syx) binary preset / live EQ payload"
+    },
+    {
+      "id": "RmeTotalMix",
+      "cliName": "rme-totalmix",
+      "label": "RME TotalMix FX",
+      "extension": "tmreq",
+      "description": "RME TotalMix FX Room EQ (.tmreq) XML preset (UFX+, UFX II/III, UCX II, 802 FS, MADIface XT II)"
     }
   ]
 }

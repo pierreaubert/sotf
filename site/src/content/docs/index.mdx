@@ -5,30 +5,36 @@ template: splash
 hero:
   tagline: Free, open-source audio optimization for audiophiles and home theater enthusiasts.
   actions:
-    - text: Quick Start
+    - text: Player Quick Start
       link: /quick-start/play-tui/
       icon: right-arrow
       variant: primary
-    - text: Plugin Reference
-      link: /reference/plugins/eq/
+    - text: Audio Plugins for DAWs
+      link: /audio-plugins/
       variant: minimal
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-## Choose your path
+## Three products, one engine
 
 <CardGrid>
-  <Card title="Quick Start" icon="rocket">
-    Get playing in 2 minutes. Visual, step-by-step cards — no walls of text.
+  <Card title="SotF Player" icon="rocket">
+    The desktop and terminal music player: library, playback, headphone and
+    room EQ, and a 44-plugin rack. Start with the
+    [Quick Start](/quick-start/play-tui/) or the [guides](/guides/headphone-eq/).
   </Card>
-  <Card title="How-To Guides" icon="open-book">
-    Task-oriented walkthroughs: headphone EQ, room correction, surround upmixing, and more.
+  <Card title="Systemwide (macOS)" icon="laptop">
+    Route all macOS audio through your plugin chain with the SotF Virtual
+    Audio device. [Overview & download](/systemwide/).
   </Card>
-  <Card title="Reference" icon="setting">
-    Every plugin, parameter, keybinding, and CLI flag documented.
+  <Card title="Audio Plugins" icon="puzzle">
+    The same 44 plugins as AUv3, VST3, and CLAP for your DAW.
+    [Overview & download](/audio-plugins/), with a generated
+    [parameter reference](/audio-plugins/reference/).
   </Card>
   <Card title="Concepts" icon="information">
-    Deep dives into psychoacoustics, optimization algorithms, room acoustics, and engine architecture.
+    Deep dives into [psychoacoustics](/concepts/psychoacoustics/),
+    optimization algorithms, room acoustics, and engine architecture.
   </Card>
 </CardGrid>

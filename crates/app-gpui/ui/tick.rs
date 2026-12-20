@@ -950,7 +950,16 @@ impl PlayerView {
     fn tick_background_tasks(state: &mut AppState) {
         state.app.check_library_on_startup();
 
+        let was_analyzing = state.app.scan.ctrl.replay_gain_manager.in_progress
+            || state.app.scan.ctrl.bliss_manager.in_progress
+            || state.app.scan.ctrl.waveform_manager.in_progress;
         state.app.scan.ctrl.update_all();
+        let still_analyzing = state.app.scan.ctrl.replay_gain_manager.in_progress
+            || state.app.scan.ctrl.bliss_manager.in_progress
+            || state.app.scan.ctrl.waveform_manager.in_progress;
+        if was_analyzing && !still_analyzing {
+            state.app.refresh_analysis_counts();
+        }
         state.app.update_library_scan();
         state.app.update_federation_scan();
         #[cfg(any(feature = "tidal", feature = "spotify"))]

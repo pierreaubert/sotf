@@ -41,6 +41,25 @@ use assets::Assets;
 use assets::install_default_presets;
 use types::Args;
 
+/// Path for a diagnostic log file written before normal logging exists.
+///
+/// Windows/Linux: beside the executable. macOS: beside the executable is
+/// inside the signed .app bundle (`Contents/MacOS/`), where writing breaks
+/// the code seal — use `~/Library/Logs/SOTF/` instead.
+fn diagnostic_log_path(file_name: &str) -> Option<std::path::PathBuf> {
+    #[cfg(target_os = "macos")]
+    let path = std::env::var_os("HOME")
+        .map(|home| std::path::PathBuf::from(home).join("Library/Logs/SOTF").join(file_name));
+    #[cfg(not(target_os = "macos"))]
+    let path = std::env::current_exe()
+        .ok()
+        .map(|exe| exe.with_file_name(file_name));
+    if let Some(parent) = path.as_ref().and_then(|p| p.parent()) {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    path
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "Keep the complete theme mapping or ordered application startup and capture workflow together"
@@ -56,9 +75,8 @@ fn main() {
             info,
             std::backtrace::Backtrace::force_capture(),
         );
-        // Write to crash log next to the executable (always writable)
-        if let Ok(exe) = std::env::current_exe() {
-            let crash_path = exe.with_file_name("sotf_crash.log");
+        // Write to the diagnostic crash log (never inside the app bundle)
+        if let Some(crash_path) = diagnostic_log_path("sotf_crash.log") {
             let _ = std::fs::write(&crash_path, &crash_msg);
         }
         // Also try the config dir
@@ -204,9 +222,12 @@ fn main() {
 
     // Write breadcrumbs to a startup log so we can diagnose silent crashes
     // (especially on Windows where #[windows_subsystem] eats all output).
+    // On macOS the log must not land beside the executable: that directory is
+    // inside the signed .app bundle, and writing there breaks the code seal
+    // (codesign --verify fails with "a sealed resource is missing or
+    // invalid"). Use ~/Library/Logs/SOTF/ instead.
     let breadcrumb = |msg: &str| {
-        if let Ok(exe) = std::env::current_exe() {
-            let path = exe.with_file_name("sotf_startup.log");
+        if let Some(path) = diagnostic_log_path("sotf_startup.log") {
             if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&path) {
                 let _ = writeln!(
                     f,
@@ -630,4 +651,36 @@ fn main() {
 
             let _ = window;
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::diagnostic_log_path;
+
+    #[test]
+    fn diagnostic_log_uses_requested_file_name() {
+        let path = diagnostic_log_path("sotf_probe.log").expect("log path");
+        assert_eq!(
+            path.file_name().and_then(|n| n.to_str()),
+            Some("sotf_probe.log")
+        );
+    }
+
+    /// Regression: on macOS the diagnostic logs used to be written beside the
+    /// executable, i.e. inside the signed .app bundle, which invalidated the
+    /// code seal on first launch. They must live under ~/Library/Logs.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn diagnostic_log_stays_out_of_app_bundle() {
+        let path = diagnostic_log_path("sotf_startup.log").expect("log path");
+        let home = std::env::var_os("HOME").expect("HOME set in test env");
+        let expected = std::path::PathBuf::from(home).join("Library/Logs/SOTF");
+        assert!(
+            path.starts_with(&expected),
+            "expected {path:?} under {expected:?}"
+        );
+        if let Ok(exe) = std::env::current_exe() {
+            assert_ne!(path.parent(), exe.parent());
+        }
+    }
 }

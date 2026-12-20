@@ -49,11 +49,12 @@ impl MusicDatabase {
     pub fn open<P: AsRef<Path>>(path: P) -> SqlResult<Self> {
         let path = path.as_ref();
 
-        // Security validation: ensure we're opening the database within config directory
-        crate::security::validate_write_path(path)
+        // Security validation: ensure we're opening the database within config directory,
+        // and use the exact canonicalized path returned by validation.
+        let canonical = crate::security::validate_write_path(path)
             .map_err(|e| rusqlite::Error::InvalidPath(std::path::PathBuf::from(format!("{e}"))))?;
 
-        Self::open_internal(path)
+        Self::open_internal(&canonical)
     }
 
     /// Open or create database at the given path without security validation.
@@ -71,11 +72,25 @@ impl MusicDatabase {
     /// can't access uncommitted WAL data from the writer's shared memory map.
     /// Skips WAL pragma (already set by the primary writer) and schema migration.
     ///
+    /// # Security
+    /// Applies the same config-directory containment validation and fail-closed
+    /// Unix `0o600` permission hardening as [`Self::open`].
+    ///
     /// # Errors
-    /// Returns an error if SQLite cannot execute the operation or convert stored values.
+    /// Returns an error if path validation, permission hardening, or SQLite open fails.
     pub fn open_secondary<P: AsRef<Path>>(path: P) -> SqlResult<Self> {
         let path = path.as_ref();
-        let conn = Connection::open(path)?;
+        let canonical = crate::security::validate_write_path(path)
+            .map_err(|e| rusqlite::Error::InvalidPath(std::path::PathBuf::from(format!("{e}"))))?;
+
+        #[cfg(unix)]
+        prepare_database_permissions(&canonical, false)?;
+
+        let conn = Connection::open(&canonical)?;
+
+        #[cfg(unix)]
+        restrict_database_permissions(&canonical)?;
+
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         Ok(Self { conn })
     }
@@ -84,6 +99,12 @@ impl MusicDatabase {
     pub(super) fn open_internal(path: &Path) -> SqlResult<Self> {
         let t0 = std::time::Instant::now();
 
+        // Pre-create / tighten the database file to 0o600 and reject symlinks
+        // BEFORE SQLite opens or writes WAL data so credentials are never
+        // exposed during an open/write window.
+        #[cfg(unix)]
+        prepare_database_permissions(path, true)?;
+
         let conn = Connection::open(path)?;
 
         // Enable WAL mode for better concurrency
@@ -91,10 +112,10 @@ impl MusicDatabase {
         conn.pragma_update(None, "journal_mode", "WAL")?;
 
         // The database stores federation provider credentials (e.g. rotated
-        // Tidal OAuth tokens and Subsonic passwords); keep the database file
-        // and its WAL/SHM sidecars owner-only on Unix.
+        // Tidal OAuth tokens and Subsonic passwords); fail closed if the
+        // database file or its WAL/SHM sidecars cannot be locked to 0o600.
         #[cfg(unix)]
-        restrict_database_permissions(path);
+        restrict_database_permissions(path)?;
 
         let mode: String = conn.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
         log::debug!("SQLite journal mode: {mode}");
@@ -272,26 +293,179 @@ impl MusicDatabase {
 }
 
 #[cfg(unix)]
-fn restrict_database_permissions(path: &Path) {
-    use std::os::unix::fs::PermissionsExt;
-
+fn database_and_sidecar_paths(path: &Path) -> Vec<PathBuf> {
     let mut sidecars = vec![path.to_path_buf()];
     let mut wal = path.as_os_str().to_os_string();
     wal.push("-wal");
-    sidecars.push(std::path::PathBuf::from(wal));
+    sidecars.push(PathBuf::from(wal));
     let mut shm = path.as_os_str().to_os_string();
     shm.push("-shm");
-    sidecars.push(std::path::PathBuf::from(shm));
+    sidecars.push(PathBuf::from(shm));
+    sidecars
+}
+
+#[cfg(unix)]
+fn permission_error(message: String) -> rusqlite::Error {
+    rusqlite::Error::InvalidPath(PathBuf::from(message))
+}
+
+/// Reject symlinks on the database and WAL/SHM sidecars, pre-create a missing
+/// database file with `0o600` mode when `create_if_missing` is true, and
+/// tighten any existing files to `0o600` before SQLite opens them. Fails closed
+/// on any symlink or permission error.
+#[cfg(unix)]
+fn prepare_database_permissions(path: &Path, create_if_missing: bool) -> SqlResult<()> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    if path == Path::new(":memory:") {
+        return Ok(());
+    }
+
+    for file in database_and_sidecar_paths(path) {
+        match std::fs::symlink_metadata(&file) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+                    return Err(permission_error(format!(
+                        "Refusing non-regular or symlinked database file {}",
+                        file.display()
+                    )));
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(permission_error(format!(
+                    "Failed to inspect database file {}: {err}",
+                    file.display()
+                )));
+            }
+        }
+    }
+
+    if create_if_missing {
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create_new(true).mode(0o600);
+        match opts.open(path) {
+            Ok(file) => {
+                file.set_permissions(std::fs::Permissions::from_mode(0o600))
+                    .map_err(|err| {
+                        permission_error(format!(
+                            "Failed to set 0o600 permissions on database file {}: {err}",
+                            path.display()
+                        ))
+                    })?;
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(err) => {
+                return Err(permission_error(format!(
+                    "Failed to create database file {} with 0o600 permissions: {err}",
+                    path.display()
+                )));
+            }
+        }
+    }
+
+    restrict_database_permissions(path)
+}
+
+/// Enforce `0o600` permissions on the database file and any existing WAL/SHM
+/// sidecars. Fails closed on symlinks or `chmod` errors.
+#[cfg(unix)]
+fn restrict_database_permissions(path: &Path) -> SqlResult<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    if path == Path::new(":memory:") {
+        return Ok(());
+    }
 
     let mode = std::fs::Permissions::from_mode(0o600);
-    for file in sidecars {
-        if let Err(err) = std::fs::set_permissions(&file, mode.clone())
-            && err.kind() != std::io::ErrorKind::NotFound
-        {
-            log::warn!(
-                "Failed to set 0o600 permissions on database file {}: {err}",
-                file.display()
-            );
+    for file in database_and_sidecar_paths(path) {
+        match std::fs::symlink_metadata(&file) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+                    return Err(permission_error(format!(
+                        "Refusing non-regular or symlinked database file {}",
+                        file.display()
+                    )));
+                }
+                std::fs::set_permissions(&file, mode.clone()).map_err(|err| {
+                    permission_error(format!(
+                        "Failed to set 0o600 permissions on database file {}: {err}",
+                        file.display()
+                    ))
+                })?;
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(permission_error(format!(
+                    "Failed to inspect database file {}: {err}",
+                    file.display()
+                )));
+            }
         }
+    }
+    Ok(())
+}
+
+#[cfg(all(test, unix))]
+mod permission_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn open_internal_tightens_existing_permissive_db_and_sidecars_to_0600() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("music.db");
+        std::fs::write(&db_path, b"").unwrap();
+        std::fs::set_permissions(&db_path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        let _db = MusicDatabase::open_for_testing(&db_path).unwrap();
+        let mode = std::fs::symlink_metadata(&db_path)
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+        for sidecar in database_and_sidecar_paths(&db_path) {
+            if let Ok(meta) = std::fs::symlink_metadata(&sidecar) {
+                assert_eq!(
+                    meta.permissions().mode() & 0o777,
+                    0o600,
+                    "sidecar {} must be 0600",
+                    sidecar.display()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn open_internal_rejects_symlink_database_and_sidecar() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("outside.db");
+        std::fs::write(&target, b"").unwrap();
+        let link = dir.path().join("link.db");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+
+        assert!(
+            MusicDatabase::open_for_testing(&link).is_err(),
+            "symlinked database path must fail closed"
+        );
+
+        let real_db = dir.path().join("real.db");
+        let wal_link = dir.path().join("real.db-wal");
+        std::os::unix::fs::symlink(&target, &wal_link).unwrap();
+        assert!(
+            MusicDatabase::open_for_testing(&real_db).is_err(),
+            "symlinked WAL sidecar must fail closed"
+        );
+    }
+
+    #[test]
+    fn open_secondary_enforces_config_dir_containment() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = dir.path().join("outside.db");
+        let _ = MusicDatabase::open_for_testing(&outside).unwrap();
+        assert!(
+            MusicDatabase::open_secondary(&outside).is_err(),
+            "open_secondary must reject paths outside config directory"
+        );
     }
 }

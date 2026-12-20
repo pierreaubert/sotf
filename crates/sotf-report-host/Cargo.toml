@@ -20,7 +20,7 @@ sha2.workspace = true
 tempfile.workspace = true
 uuid.workspace = true
 url.workspace = true
-autoeq-report-wasm = { path = "../../../autoeq/crates/autoeq-report-wasm" }
+autoeq-report-wasm = { workspace = true }
 autoeq-report-native = { workspace = true }
 
 [dev-dependencies]

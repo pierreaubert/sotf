@@ -32,7 +32,7 @@ autoeq-measurements = { workspace = true }
 sotf-capture = { workspace = true, optional = true }
 # Shared audio player library (provides business logic, database, plugins, etc.)
 sotf-player = { workspace = true }
-sotf-dev-api = { path = "../sotf-dev-api", optional = true, features = ["server"] }
+sotf-dev-api = { workspace = true, optional = true, features = ["server"] }
 
 # Audio engine
 sotf-plugins = { workspace = true }

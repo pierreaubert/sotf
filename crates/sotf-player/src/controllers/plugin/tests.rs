@@ -713,7 +713,8 @@ fn linear_phase_eq_apo_import_keeps_count_and_rejects_unsupported_sizes() {
         .unwrap();
     let index = ctrl.graph.linear_index_of_node(node_id).unwrap();
     ctrl.editing_plugin_index = Some(index);
-    let path = std::env::temp_dir().join(format!("sotf-lp-band-count-{}.apo", std::process::id()));
+    let path = crate::config::test_config_dir()
+        .join(format!("sotf-lp-band-count-{}.apo", std::process::id()));
     let write_apo = |count: usize| {
         let contents = (0..count)
             .map(|i| format!("Filter {}: ON PK Fc 1000 Hz Gain 2 dB Q 1", i + 1))

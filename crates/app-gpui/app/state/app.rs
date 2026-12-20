@@ -177,9 +177,18 @@ pub struct SettingsState {
     pub keybindings: KeybindingSettingsState,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AnalysisProgressCounts {
+    pub replay_gain_done: usize,
+    pub bliss_done: usize,
+    pub waveform_done: usize,
+    pub total_tracks: usize,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct LibraryFolderSettingsState {
     pub maintenance: LibraryMaintenanceState,
+    pub analysis_counts: Option<AnalysisProgressCounts>,
     pub picker_open: bool,
     /// Access or path diagnosis from the most recent folder selection.
     pub directory_error: Option<sotf_audio_player::LibraryDirectoryAccessError>,
@@ -406,7 +415,7 @@ impl App {
             },
             settings: SettingsState {
                 navigation: crate::app::types::PreferencesNavigation::default(),
-                expanded_sections: vec!["library".to_string()],
+                expanded_sections: vec!["library".to_string(), "library-analysis".to_string()],
                 show_mpd_password: false,
                 show_manual_remote_token: false,
                 metadata_error: None,
@@ -1175,17 +1184,32 @@ impl App {
     /// # Errors
     /// Returns an error if the music database cannot be read or its library rows cannot be decoded.
     pub fn load_library_from_database(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        let no_configured_roots = self.library_state.library.directories.is_empty();
         self.library_state.load_from_database()?;
-        if no_configured_roots {
-            self.library_state.library.directories.clear();
-        }
         self.library_state.ensure_cache_valid();
         // Update last scan times for directories from database
         self.update_directory_scan_times();
+        // Refresh cached ReplayGain/Bliss/waveform progress counts
+        self.refresh_analysis_counts();
         // Invalidate cached stats since library content changed
         self.invalidate_library_stats();
         Ok(())
+    }
+
+    /// Refresh cached ReplayGain, Bliss, and waveform completion counts from the database.
+    pub fn refresh_analysis_counts(&mut self) {
+        self.settings.library.analysis_counts =
+            self.library_state.library.get_database().and_then(|db| {
+                let total_tracks = db.get_track_count().ok()?;
+                let (replay_gain_done, _) = db.get_replay_gain_done_counts().ok()?;
+                let (bliss_done, _) = db.get_bliss_done_counts().ok()?;
+                let (waveform_done, _) = db.get_waveform_done_counts().ok()?;
+                Some(AnalysisProgressCounts {
+                    replay_gain_done,
+                    bliss_done,
+                    waveform_done,
+                    total_tracks,
+                })
+            });
     }
 
     /// Perform the initial database check on startup.
