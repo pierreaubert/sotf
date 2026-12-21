@@ -1811,7 +1811,7 @@ post_build() {
     fi
 
     # --- Cosign non-Apple artifacts ---
-    if ! $SKIP_SIGN; then
+    if ! $SKIP_SIGN && [ "${SOTF_SKIP_COSIGN:-0}" != "1" ]; then
         sign_with_cosign
     fi
     if [ "$BUILD_FAILED" = true ]; then
@@ -1827,7 +1827,7 @@ post_build() {
     fi
 
     # --- Cosign SHA256SUMS manifest ---
-    if ! $SKIP_SIGN; then
+    if ! $SKIP_SIGN && [ "${SOTF_SKIP_COSIGN:-0}" != "1" ]; then
         sign_checksums_with_cosign
     fi
     if [ "$BUILD_FAILED" = true ]; then

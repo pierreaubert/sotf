@@ -27,16 +27,16 @@ RUN apt-get update && \
 
 # Install the release Rust toolchain (pinned).
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-    sh -s -- -y --default-toolchain 1.99.0 --profile minimal && \
+    sh -s -- -y --default-toolchain 1.100.1 --profile minimal && \
     rm -rf /root/.cargo/registry /root/.cargo/git
 
 ENV PATH="/root/.cargo/bin:${PATH}"
 # Keep Docker builds on the pinned toolchain even when the mounted workspace
 # contains rust-toolchain.toml with channel = "stable".
-ENV RUSTUP_TOOLCHAIN=1.99.0
+ENV RUSTUP_TOOLCHAIN=1.100.1
 
 # Add the Windows target
-RUN rustup target add --toolchain 1.99.0 aarch64-pc-windows-gnullvm
+RUN rustup target add --toolchain 1.100.1 aarch64-pc-windows-gnullvm
 
 # Install just
 RUN cargo install just && \
