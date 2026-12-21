@@ -1041,14 +1041,60 @@ sync_snapshot_windows() {
 # It is a hard gate: a missing checker fails the release rather than
 # silently skipping the floor check.
 verify_linux_artifact_floors() {
-    local checker="${AGGREGATE_ROOT:-$PROJECT_ROOT/..}/scripts/check-linux-artifact.sh"
+    local agg_root="${AGGREGATE_ROOT:-$PROJECT_ROOT/..}"
+    local checker="$agg_root/scripts/check-linux-artifact.sh"
     if [ ! -x "$checker" ]; then
         checker="$PROJECT_ROOT/../scripts/check-linux-artifact.sh"
+        agg_root="$PROJECT_ROOT/.."
     fi
     if [ ! -x "$checker" ]; then
         log_error "Linux artifact floor checker not found: $checker"
         record_result "Linux artifact floors: FAILED (checker missing)"
         return 1
+    fi
+    if [ "$(uname -s)" = "Darwin" ]; then
+        # GNU objdump and AppImage --appimage-extract require Linux matching
+        # each artifact's ELF architecture (mirroring sotf-systemwide).
+        local arm64_rel=() x86_rel=() artifact base
+        for artifact in "$@"; do
+            base=$(basename "$artifact")
+            case "$base" in
+                *linux-arm64*|*_arm64.deb)
+                    arm64_rel+=("sotf/dist/$base")
+                    ;;
+                *linux-x86_64*|*_amd64.deb)
+                    x86_rel+=("sotf/dist/$base")
+                    ;;
+                *)
+                    log_error "Cannot determine Linux arch for floor check: $artifact"
+                    record_result "Linux artifact floors: FAILED"
+                    return 1
+                    ;;
+            esac
+        done
+        if [ "${#arm64_rel[@]}" -gt 0 ]; then
+            if ! docker run --rm --platform linux/arm64 \
+                -v "$agg_root":/workspace:ro \
+                -w /workspace \
+                sotf-linux-arm64 \
+                ./scripts/check-linux-artifact.sh "${arm64_rel[@]}"; then
+                record_result "Linux artifact floors (arm64): FAILED"
+                return 1
+            fi
+        fi
+        if [ "${#x86_rel[@]}" -gt 0 ]; then
+            local remote_args="" rel
+            for rel in "${x86_rel[@]}"; do
+                remote_args+=" '$rel'"
+            done
+            if ! linux_ssh_cmd "$LINUX_HOST" "${LINUX_PORT:-22}" "${LINUX_SSH_KEY:-}" \
+                "docker run --rm --platform linux/amd64 -v '$SYNCED_SNAPSHOT_ROOT':/workspace:ro -w /workspace sotf-linux-x86-gnu ./scripts/check-linux-artifact.sh$remote_args"; then
+                record_result "Linux artifact floors (x86_64): FAILED"
+                return 1
+            fi
+        fi
+        record_result "Linux artifact floors: OK"
+        return 0
     fi
     if ! "$checker" "$@"; then
         record_result "Linux artifact floors: FAILED"
