@@ -6,6 +6,7 @@
 
 ### Fixed
 
+- HAL heartbeat: track consumer `read_position` backlog progress instead of producer `write_position`/`frame_counter` in `driver-hal`, preventing a circular deadlock that permanently silenced systemwide audio after any transient >3 s stall or pause.
 - Search: prevent single-letter `PlayerView` shortcuts from stealing keystrokes on the first character typed into the Library search bar; show search results on the Genre tab; index both `album_artist` and track `artist` in `library_fts` (schema v25); add fast in-memory substring fallback and typo-tolerant fuzzy matching (e.g. `avolnation` → `AWOLNATION`) in album and track views.
 - Security: use constant-time comparison for SOTF API bearer and media tokens.
 - Security: block public WAN, DNS, and metadata IPs in DLNA GENA callback URLs.
