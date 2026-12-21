@@ -304,28 +304,54 @@ notarize_file() {
 
     log_info "Submitting for notarization: $(basename "$file_path")"
 
+    local submit_path="$file_path"
+    local tmp_zip=""
+    local can_staple=true
+    case "$file_path" in
+        *.dmg|*.pkg|*.zip) ;;
+        *)
+            # notarytool only accepts .zip, .dmg, or .pkg archives.
+            # Wrap bare Mach-O binaries in a temporary zip; Mach-O files
+            # cannot be stapled (Gatekeeper verifies the ticket online).
+            tmp_zip="$(mktemp -t sotf-notarize-XXXXXX).zip"
+            rm -f "$tmp_zip"
+            ditto -c -k --keepParent "$file_path" "$tmp_zip"
+            submit_path="$tmp_zip"
+            can_staple=false
+            ;;
+    esac
+
+    local profile="${NOTARIZATION_PROFILE:-autoeq-notarization}"
     local submission_output
-    submission_output=$(xcrun notarytool submit "$file_path" \
+    submission_output=$(xcrun notarytool submit "$submit_path" \
         --apple-id "$APPLE_ID" \
-        --keychain-profile "autoeq-notarization" \
+        --keychain-profile "$profile" \
         --wait 2>&1)
+
+    if [ -n "$tmp_zip" ]; then
+        rm -f "$tmp_zip"
+    fi
 
     echo "$submission_output"
 
     if echo "$submission_output" | grep -q "status: Accepted"; then
         log_success "Notarization accepted"
 
-        log_info "Stapling notarization ticket..."
-        xcrun stapler staple "$file_path"
-        xcrun stapler validate "$file_path"
-        log_success "Notarization ticket stapled: $(basename "$file_path")"
+        if $can_staple; then
+            log_info "Stapling notarization ticket..."
+            xcrun stapler staple "$file_path"
+            xcrun stapler validate "$file_path"
+            log_success "Notarization ticket stapled: $(basename "$file_path")"
+        else
+            log_info "Bare Mach-O binary notarized (verified online by Gatekeeper): $(basename "$file_path")"
+        fi
     else
         log_error "Notarization failed for $(basename "$file_path")"
         local submission_id
         submission_id=$(echo "$submission_output" | grep -o 'id: [a-f0-9-]*' | head -1 | cut -d' ' -f2)
         if [ -n "$submission_id" ]; then
             log_info "To get detailed logs, run:"
-            log_info "  xcrun notarytool log $submission_id --apple-id $APPLE_ID --keychain-profile autoeq-notarization"
+            log_info "  xcrun notarytool log $submission_id --apple-id $APPLE_ID --keychain-profile $profile"
         fi
         exit 1
     fi

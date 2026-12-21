@@ -627,7 +627,7 @@ write_source_manifest() {
     : > "$manifest" || return 1
     : > "$source_file_list" || return 1
 
-    for repo in . sotf sotf-daw sotf-systemwide sotf-capture autoeq math-audio sofa-reader sotf-3rdparties; do
+    for repo in . sotf sotf-daw sotf-systemwide sotf-capture autoeq math-audio sofa-reader sotf-midi symphonia-add-ons sotf-3rdparties; do
         if [ ! -d "$aggregate_root/$repo" ] || ! git -C "$aggregate_root/$repo" rev-parse --show-toplevel >/dev/null 2>&1; then
             log_error "Aggregate source tree is missing a Git workspace: $repo"
             rm -f -- "$entries_file"
@@ -652,7 +652,8 @@ write_source_manifest() {
                 case "$path" in
                     sotf|sotf/|sotf-daw|sotf-daw/|sotf-systemwide|sotf-systemwide/|\
                     sotf-capture|sotf-capture/|autoeq|autoeq/|math-audio|math-audio/|\
-                    sofa-reader|sofa-reader/|sotf-3rdparties|sotf-3rdparties/) continue ;;
+                    sofa-reader|sofa-reader/|sotf-midi|sotf-midi/|\
+                    symphonia-add-ons|symphonia-add-ons/|sotf-3rdparties|sotf-3rdparties/) continue ;;
                 esac
                 candidate="$path"
             else
@@ -680,7 +681,8 @@ write_source_manifest() {
                 case "$path" in
                     sotf|sotf/|sotf-daw|sotf-daw/|sotf-systemwide|sotf-systemwide/|\
                     sotf-capture|sotf-capture/|autoeq|autoeq/|math-audio|math-audio/|\
-                    sofa-reader|sofa-reader/|sotf-3rdparties|sotf-3rdparties/) continue ;;
+                    sofa-reader|sofa-reader/|sotf-midi|sotf-midi/|\
+                    symphonia-add-ons|symphonia-add-ons/|sotf-3rdparties|sotf-3rdparties/) continue ;;
                 esac
                 candidate="$path"
             else
@@ -695,6 +697,17 @@ write_source_manifest() {
         done < "$entries_file"
     done
     rm -f -- "$entries_file"
+
+    # Vendored crates (e.g. vendor/block-0.1.6) may be git-excluded in the
+    # aggregate root yet referenced by workspace [patch.crates-io] paths.
+    if [ -d "$aggregate_root/vendor" ]; then
+        local vendor_file rel_vendor
+        while IFS= read -r -d '' vendor_file; do
+            rel_vendor="${vendor_file#"$aggregate_root/"}"
+            is_excluded_source_path "$rel_vendor" && continue
+            printf '%s\0' "$rel_vendor" >> "$source_file_list" || return 1
+        done < <(find "$aggregate_root/vendor" -type f -print0)
+    fi
 
     # AutoEQ generates the standalone renderer outside Git. It must travel
     # with the source snapshot because desktop release builds embed it.
