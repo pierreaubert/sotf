@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
+## 0.7.23
+
 ### Fixed
 
+- Search: prevent single-letter `PlayerView` shortcuts from stealing keystrokes on the first character typed into the Library search bar; show search results on the Genre tab; index both `album_artist` and track `artist` in `library_fts` (schema v25); add fast in-memory substring fallback and typo-tolerant fuzzy matching (e.g. `avolnation` → `AWOLNATION`) in album and track views.
 - Security: use constant-time comparison for SOTF API bearer and media tokens.
 - Security: block public WAN, DNS, and metadata IPs in DLNA GENA callback URLs.
 - Security: bound concurrent MPD server sessions with a semaphore.
@@ -20,7 +23,7 @@
 - Database migrations are transactional and idempotent; future or corrupt databases are rejected.
 - Presets, tokens, servers, plugin graphs, and the remaining persistence writes now use atomic writes.
 - GPUI config gains a schema version, full validation, and corrupt-file quarantine; the dead TUI config migration is replaced with explicit version validation.
-- All git dependencies are rev-pinned at lockfile commits; `gpui-toolkit` is unified to rev f1a07bf (single gpui source) and `math-audio` is pinned to rev 73737531 with local path patches dropped.
+- All git dependencies are rev-pinned at lockfile commits; `gpui-toolkit` is upgraded to `0.12` (rev `5bddab40`, single `gpui` source) and `math-audio` is pinned to rev `73737531`.
 - Crate versions aligned across the workspace (`align_crate_versions --apply`); `rust-version = "1.99.0"` declared in `workspace.package` with `multiple_crate_versions` set to warn.
 - Library loading batches SQLite track loading/mtimes, caches prepared writes, scopes FTS triggers, and avoids double scan walks; the UI skips redundant FTS fallback, caches sort keys, and throttles non-meter tick redraws.
 - Build: enforce apple-m1 and x86-64-v2 CPU baselines across macOS, Linux, and Windows.

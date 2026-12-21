@@ -227,15 +227,15 @@ fn main() {
     // (codesign --verify fails with "a sealed resource is missing or
     // invalid"). Use ~/Library/Logs/SOTF/ instead.
     let breadcrumb = |msg: &str| {
-        if let Some(path) = diagnostic_log_path("sotf_startup.log") {
-            if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&path) {
-                let _ = writeln!(
-                    f,
-                    "[{}] {}",
-                    chrono::Local::now().format("%H:%M:%S%.3f"),
-                    msg
-                );
-            }
+        if let Some(path) = diagnostic_log_path("sotf_startup.log")
+            && let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&path)
+        {
+            let _ = writeln!(
+                f,
+                "[{}] {}",
+                chrono::Local::now().format("%H:%M:%S%.3f"),
+                msg
+            );
         }
     };
 

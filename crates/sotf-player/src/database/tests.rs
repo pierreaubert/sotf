@@ -427,8 +427,8 @@ fn assert_upgraded_to_latest(db: &MusicDatabase) {
     let history = db.get_migration_history().unwrap();
     assert_eq!(
         history.last().map(|(version, _, _)| *version),
-        Some(24),
-        "schema should be at latest version 24, history: {history:?}"
+        Some(25),
+        "schema should be at latest version 25, history: {history:?}"
     );
     let loaded = db.load_library().unwrap();
     assert_eq!(loaded.len(), 1, "seeded album must survive upgrade");
@@ -490,7 +490,7 @@ fn migration_future_version_is_rejected() {
         db.conn
             .execute(
                 "INSERT INTO schema_version (version, applied_at, description)
-                 VALUES (25, 100, 'from the future')",
+                 VALUES (26, 100, 'from the future')",
                 [],
             )
             .unwrap();
@@ -507,7 +507,7 @@ fn migration_future_version_is_rejected() {
             row.get(0)
         })
         .unwrap();
-    assert_eq!(max_version, 25);
+    assert_eq!(max_version, 26);
 }
 
 #[test]

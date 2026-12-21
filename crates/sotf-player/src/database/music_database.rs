@@ -1,4 +1,4 @@
-const LATEST_VERSION: i64 = 24;
+const LATEST_VERSION: i64 = 25;
 use super::misc::current_timestamp;
 use crate::config;
 use rusqlite::{Connection, Result as SqlResult, params};
@@ -83,13 +83,39 @@ impl MusicDatabase {
         let canonical = crate::security::validate_write_path(path)
             .map_err(|e| rusqlite::Error::InvalidPath(std::path::PathBuf::from(format!("{e}"))))?;
 
-        #[cfg(unix)]
-        prepare_database_permissions(&canonical, false)?;
+        Self::open_secondary_internal(&canonical)
+    }
 
-        let conn = Connection::open(&canonical)?;
+    /// Open an existing database at an explicit operator-supplied path (such as
+    /// `player-cli --db <PATH>`) for a secondary reader, without restricting it
+    /// to the default application config directory.
+    ///
+    /// # Security
+    /// Still rejects empty paths, symlinks/non-regular files (including WAL/SHM
+    /// sidecars), and enforces Unix `0o600` database file permissions.
+    ///
+    /// # Errors
+    /// Returns an error if the path is empty, symlinked, or SQLite/permission
+    /// hardening fails.
+    pub fn open_secondary_explicit<P: AsRef<Path>>(path: P) -> SqlResult<Self> {
+        let path = path.as_ref();
+        if path.as_os_str().is_empty() {
+            return Err(rusqlite::Error::InvalidPath(PathBuf::from(
+                "Empty database path",
+            )));
+        }
+
+        Self::open_secondary_internal(path)
+    }
+
+    fn open_secondary_internal(path: &Path) -> SqlResult<Self> {
+        #[cfg(unix)]
+        prepare_database_permissions(path, false)?;
+
+        let conn = Connection::open(path)?;
 
         #[cfg(unix)]
-        restrict_database_permissions(&canonical)?;
+        restrict_database_permissions(path)?;
 
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         Ok(Self { conn })
@@ -466,6 +492,25 @@ mod permission_tests {
         assert!(
             MusicDatabase::open_secondary(&outside).is_err(),
             "open_secondary must reject paths outside config directory"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_secondary_explicit_allows_outside_path_but_rejects_symlinks() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = dir.path().join("outside.db");
+        let _ = MusicDatabase::open_for_testing(&outside).unwrap();
+        assert!(
+            MusicDatabase::open_secondary_explicit(&outside).is_ok(),
+            "open_secondary_explicit should allow explicit existing paths outside config dir"
+        );
+
+        let link = dir.path().join("link.db");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        assert!(
+            MusicDatabase::open_secondary_explicit(&link).is_err(),
+            "open_secondary_explicit must reject symlinked database paths"
         );
     }
 }

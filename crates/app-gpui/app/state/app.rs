@@ -1195,7 +1195,7 @@ impl App {
         Ok(())
     }
 
-    /// Refresh cached ReplayGain, Bliss, and waveform completion counts from the database.
+    /// Refresh cached `ReplayGain`, Bliss, and waveform completion counts from the database.
     pub fn refresh_analysis_counts(&mut self) {
         self.settings.library.analysis_counts =
             self.library_state.library.get_database().and_then(|db| {

@@ -1339,11 +1339,11 @@ impl MusicLibrary {
         Ok((total_tracks, scanned_tracks))
     }
 
-    /// Search albums with fuzzy matching across artist, album title, and track titles.
-    /// Uses FTS5 for fast prefix matching, then supplements it with in-memory
-    /// substring matching so stale or narrower FTS results don't hide obvious matches.
+    /// Search albums with FTS5 prefix matching, in-memory substring matching,
+    /// and a typo-tolerant fuzzy fallback (e.g. `"avolnation"` -> `"AWOLNATION"`).
     pub fn search_albums(&self, query: &str) -> Vec<&Album> {
-        if query.is_empty() {
+        let trimmed = query.trim();
+        if trimmed.is_empty() {
             return self.albums.iter().collect();
         }
 
@@ -1353,35 +1353,195 @@ impl MusicLibrary {
 
         // Use FTS5 search if database is available
         if let Some(db) = &self.db
-            && let Ok(album_ids) = db.search_library(query)
+            && let Ok(album_ids) = db.search_library(trimmed)
         {
             indexed_ids.extend(album_ids);
             fts_succeeded = true;
         }
 
-        // Only run the expensive in-memory fallback on albums that are not yet
-        // persisted in SQLite (`album.id.is_none()`) or when FTS5 is unavailable.
-        let needs_in_memory_fallback =
-            !fts_succeeded || self.albums.iter().any(|album| album.id.is_none());
-        let query_lower = needs_in_memory_fallback.then(|| query.to_lowercase());
+        let query_lower = trimmed.to_lowercase();
+        let run_full_in_memory = !fts_succeeded || indexed_ids.is_empty();
 
         for album in &self.albums {
-            if let Some(album_id) = album.id {
-                if fts_succeeded {
-                    if indexed_ids.contains(&album_id) {
-                        results.push(album);
-                    }
-                    continue;
-                }
+            let indexed_match = album
+                .id
+                .is_some_and(|album_id| fts_succeeded && indexed_ids.contains(&album_id));
+            if indexed_match {
+                results.push(album);
+                continue;
             }
-            if let Some(ref query_lower) = query_lower
-                && Self::album_matches_search_query(album, query_lower)
-            {
+            let matched = if run_full_in_memory || album.id.is_none() {
+                Self::album_matches_search_query(album, &query_lower)
+            } else {
+                // Even when FTS5 returned hits for other albums, check core
+                // metadata substrings in memory so mid-word substrings (e.g.
+                // "nation" -> "AWOLNATION") and compilation track artists are
+                // never hidden by prefix-only FTS5 matching.
+                Self::album_matches_metadata_substring(album, &query_lower)
+            };
+            if matched {
                 results.push(album);
             }
         }
 
-        results
+        if !results.is_empty() || query_lower.chars().count() < 3 {
+            return results;
+        }
+
+        // Typo-tolerant fuzzy fallback when exact FTS5 and substring search
+        // produced no hits (e.g. "avolnation" for "AWOLNATION").
+        let mut fuzzy_matches: Vec<(f64, usize, &Album)> = self
+            .albums
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, album)| {
+                Self::album_fuzzy_search_score(album, &query_lower)
+                    .map(|score| (score, idx, album))
+            })
+            .collect();
+        fuzzy_matches.sort_by(|a, b| {
+            b.0.total_cmp(&a.0)
+                .then_with(|| a.1.cmp(&b.1))
+        });
+        fuzzy_matches
+            .into_iter()
+            .map(|(_, _, album)| album)
+            .collect()
+    }
+
+    fn album_matches_metadata_substring(album: &Album, query_lower: &str) -> bool {
+        if album.title.to_lowercase().contains(query_lower) {
+            return true;
+        }
+        if album.artist().to_lowercase().contains(query_lower) {
+            return true;
+        }
+        for track in &album.tracks {
+            if let Some(title) = &track.title
+                && title.to_lowercase().contains(query_lower)
+            {
+                return true;
+            }
+            if let Some(artist) = &track.artist
+                && artist.to_lowercase().contains(query_lower)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn fuzzy_word_score(query_word: &str, candidate_word: &str) -> Option<f64> {
+        if candidate_word.contains(query_word) {
+            return Some(1.0);
+        }
+        let q_len = query_word.chars().count();
+        if q_len < 4 {
+            return None;
+        }
+        let c_len = candidate_word.chars().count();
+        let max_edits = if q_len >= 7 { 2 } else { 1 };
+
+        let mut best: Option<f64> = None;
+
+        // Full-word comparison (handles typos like "avolnation" -> "awolnation").
+        if q_len.abs_diff(c_len) <= max_edits {
+            let dist = strsim::damerau_levenshtein(query_word, candidate_word);
+            if dist <= max_edits {
+                let sim = strsim::jaro_winkler(query_word, candidate_word);
+                if sim >= 0.82 {
+                    best = Some(sim);
+                }
+            }
+        }
+
+        // Prefix comparison (handles live typing with a typo, e.g. "avoln" -> "awolnation").
+        if c_len > q_len {
+            let prefix: String = candidate_word.chars().take(q_len).collect();
+            let dist = strsim::damerau_levenshtein(query_word, &prefix);
+            if dist <= 1 {
+                let sim = strsim::jaro_winkler(query_word, &prefix);
+                if sim >= 0.84 {
+                    best = Some(best.map_or(sim, |prev| prev.max(sim)));
+                }
+            }
+        }
+
+        best
+    }
+
+    fn fuzzy_text_score(text: &str, query_words: &[&str]) -> Option<f64> {
+        if query_words.is_empty() {
+            return None;
+        }
+        let text_lower = text.to_lowercase();
+        let candidate_words: Vec<&str> = text_lower
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+        if candidate_words.is_empty() {
+            return None;
+        }
+
+        let mut total = 0.0;
+        for &qw in query_words {
+            let best = candidate_words
+                .iter()
+                .filter_map(|&cw| Self::fuzzy_word_score(qw, cw))
+                .fold(0.0_f64, f64::max);
+            if best == 0.0 {
+                return None;
+            }
+            total += best;
+        }
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "Query word count is small and used only for search ranking"
+        )]
+        Some(total / query_words.len() as f64)
+    }
+
+    pub(crate) fn fuzzy_text_matches_query(text: &str, query_lower: &str) -> bool {
+        let query_words: Vec<&str> = query_lower
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+        Self::fuzzy_text_score(text, &query_words).is_some()
+    }
+
+    fn album_fuzzy_search_score(album: &Album, query_lower: &str) -> Option<f64> {
+        let query_words: Vec<&str> = query_lower
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+        if query_words.is_empty() {
+            return None;
+        }
+
+        let mut best: Option<f64> = None;
+        let mut consider = |text: &str| {
+            if let Some(score) = Self::fuzzy_text_score(text, &query_words) {
+                best = Some(best.map_or(score, |prev| prev.max(score)));
+            }
+        };
+
+        consider(&album.title);
+        consider(&album.artist());
+        for track in &album.tracks {
+            if let Some(title) = &track.title {
+                consider(title);
+            }
+            if let Some(artist) = &track.artist {
+                consider(artist);
+            }
+        }
+        // Multi-word queries can span artist + album title (e.g. "avolnation megalythic").
+        if best.is_none() && query_words.len() > 1 {
+            let combined = format!("{} {}", album.artist(), album.title);
+            best = Self::fuzzy_text_score(&combined, &query_words);
+        }
+
+        best
     }
 
     pub(super) fn album_matches_search_query(album: &Album, query_lower: &str) -> bool {

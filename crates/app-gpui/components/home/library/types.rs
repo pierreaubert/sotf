@@ -1314,9 +1314,15 @@ impl PlayerView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let d = Ds::from_cx(cx);
-        let text = PhoneTranslations::for_language(self.state.read(cx).app.ui_state.language);
-        // Check if we need to show selection UI
-        let needs_selection = selected_genre.is_none();
+        let (text, has_search_query) = {
+            let state = self.state.read(cx);
+            (
+                PhoneTranslations::for_language(state.app.ui_state.language),
+                !state.app.library_state.search_query.trim().is_empty(),
+            )
+        };
+        // Check if we need to show selection UI (skip when an active search query should show matches)
+        let needs_selection = selected_genre.is_none() && !has_search_query;
 
         if needs_selection {
             self.render_genre_selection(genre_counts, theme, cx)

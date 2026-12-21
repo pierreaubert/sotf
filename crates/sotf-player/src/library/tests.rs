@@ -92,6 +92,86 @@ fn test_search_albums_matches_directory_and_channel_label() {
 }
 
 #[test]
+fn test_search_albums_fuzzy_substring_and_compilation_with_fts() {
+    use crate::controllers::library::LibraryController;
+    use crate::database::MusicDatabase;
+    use tempfile::TempDir;
+
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("search_fuzzy.db");
+
+    {
+        let mut db = MusicDatabase::open_for_testing(&db_path).unwrap();
+        let albums = vec![
+            Album {
+                title: "Megalithic Symphony".to_string(),
+                tracks: vec![Track {
+                    path: PathBuf::from("/music/awolnation/01-sail.flac"),
+                    title: Some("Sail".to_string()),
+                    artist: Some("AWOLNATION".to_string()),
+                    album_artist: Some("AWOLNATION".to_string()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            Album {
+                title: "Nation State".to_string(),
+                tracks: vec![Track {
+                    path: PathBuf::from("/music/nation/01.flac"),
+                    title: Some("Anthem".to_string()),
+                    artist: Some("Other Band".to_string()),
+                    album_artist: Some("Other Band".to_string()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            Album {
+                title: "Indie Hits 2011".to_string(),
+                tracks: vec![Track {
+                    path: PathBuf::from("/music/compilation/01.flac"),
+                    title: Some("Not Your Fault".to_string()),
+                    artist: Some("AWOLNATION".to_string()),
+                    album_artist: Some("Various Artists".to_string()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+        ];
+        db.save_albums(&albums).unwrap();
+        db.sync_fts_index().unwrap();
+    }
+
+    let mut lib = MusicLibrary::with_custom_database_for_testing(&db_path).unwrap();
+    lib.load_from_database().unwrap();
+
+    // Exact artist matches both studio album and compilation track artist.
+    let exact = lib.search_albums("awolnation");
+    assert_eq!(exact.len(), 2);
+
+    // Mid-word substring matches both "Nation State" (FTS prefix) and "AWOLNATION" (in-memory substring).
+    let substr = lib.search_albums("nation");
+    assert_eq!(substr.len(), 3);
+
+    // Typo query ("avolnation" and prefix "avoln") matches AWOLNATION via fuzzy fallback.
+    let typo = lib.search_albums("avolnation");
+    assert_eq!(typo.len(), 2);
+    let prefix_typo = lib.search_albums("avoln");
+    assert_eq!(prefix_typo.len(), 2);
+
+    // Unrelated query still returns empty (no false positives).
+    assert!(lib.search_albums("nonexistent").is_empty());
+    assert!(lib.search_albums("xyzzy").is_empty());
+
+    // Track view also exposes tracks for fuzzy queries.
+    let mut ctrl = LibraryController::with_library(lib);
+    ctrl.set_search_query_in_current_view("avolnation".to_string());
+    ctrl.ensure_cache_valid();
+    ctrl.ensure_selection_cache_valid();
+    ctrl.ensure_track_cache_valid();
+    assert_eq!(ctrl.selection_filtered_track_indices().len(), 2);
+}
+
+#[test]
 fn test_load_directories_from_database() {
     use crate::database::MusicDatabase;
     use tempfile::TempDir;

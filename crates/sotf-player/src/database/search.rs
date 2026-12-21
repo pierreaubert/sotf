@@ -69,7 +69,11 @@ impl MusicDatabase {
                     artist, album_title, track_title, track_path, channel_label, album_id
                 )
                  SELECT
-                    COALESCE(t.album_artist, t.artist, 'Unknown Artist'),
+                    CASE
+                        WHEN t.album_artist IS NOT NULL AND t.artist IS NOT NULL AND t.album_artist != t.artist
+                            THEN t.album_artist || ' ' || t.artist
+                        ELSE COALESCE(t.album_artist, t.artist, 'Unknown Artist')
+                    END,
                     a.title,
                     t.title,
                     t.path,
@@ -98,7 +102,11 @@ impl MusicDatabase {
             self.conn.execute(
                 "INSERT INTO library_fts(artist, album_title, track_title, track_path, album_id)
                  SELECT
-                    COALESCE(t.album_artist, t.artist, 'Unknown Artist'),
+                    CASE
+                        WHEN t.album_artist IS NOT NULL AND t.artist IS NOT NULL AND t.album_artist != t.artist
+                            THEN t.album_artist || ' ' || t.artist
+                        ELSE COALESCE(t.album_artist, t.artist, 'Unknown Artist')
+                    END,
                     a.title,
                     t.title,
                     t.path,

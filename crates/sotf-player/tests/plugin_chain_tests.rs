@@ -688,10 +688,28 @@ fn preset_source_layout_does_not_override_incompatible_active_source() {
     assert_eq!(serde_json::to_value(&current).unwrap(), before);
 }
 
+fn ensure_test_config_dir() -> std::path::PathBuf {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        let dir = tempfile::tempdir().expect("create shared test config dir");
+        let path = dir.path().to_path_buf();
+        std::mem::forget(dir);
+        sotf_audio_player::config::set_config_dir_override(path);
+    });
+    sotf_audio_player::config::get_app_config_dir().expect("test config dir")
+}
+
 #[test]
 fn binaural_database_directory_updates_both_controller_addresses() {
-    let directory = tempfile::tempdir().unwrap();
+    let config_dir = ensure_test_config_dir();
+    let directory = tempfile::tempdir_in(&config_dir).unwrap();
     let path = directory.path().to_string_lossy().into_owned();
+    let canonical_path = directory
+        .path()
+        .canonicalize()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
     let file = directory.path().join("not-a-directory.sofa");
     std::fs::write(&file, b"fixture").unwrap();
     for by_node in [false, true] {
@@ -718,7 +736,10 @@ fn binaural_database_directory_updates_both_controller_addresses() {
         ));
         let settings =
             serde_json::to_value(&controller.graph.get_plugin(index).unwrap().settings).unwrap();
-        assert_eq!(settings["BinauralDecoder"]["hrtf_database_dir"], path);
+        assert_eq!(
+            settings["BinauralDecoder"]["hrtf_database_dir"],
+            canonical_path
+        );
         for invalid in [
             file.to_string_lossy().into_owned(),
             directory

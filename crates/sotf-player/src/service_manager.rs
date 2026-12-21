@@ -832,9 +832,11 @@ mod tests {
         )
         .expect("creds");
         let dbg = format!("{creds:?}");
-        assert!(!dbg.contains("access-token-abcdefghij"), "leaked: {dbg}");
-        assert!(!dbg.contains("refresh-token-abcdefghij"), "leaked: {dbg}");
-        assert!(dbg.contains("acce***"), "expected redaction: {dbg}");
+        assert!(!dbg.contains("access-token"), "leaked: {dbg}");
+        assert!(!dbg.contains("refresh-token"), "leaked: {dbg}");
+        assert!(!dbg.contains("abcdefghij"), "leaked: {dbg}");
+        assert!(!dbg.contains("***"), "legacy prefix format: {dbg}");
+        assert!(dbg.contains("[REDACTED]"), "expected redaction: {dbg}");
     }
 
     #[cfg(feature = "tidal")]

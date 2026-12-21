@@ -356,6 +356,8 @@ impl Render for PlayerView {
         // Determine key context based on input mode
         // Use "TextInput" context when typing to disable single-letter keybindings
         let key_context = if Self::is_text_input_mode(input_mode)
+            || gpui_ui_kit::is_input_editing()
+            || gpui_ui_kit::is_number_input_editing()
             || (current_screen == Screen::Recording
                 && self
                     .state
@@ -364,14 +366,13 @@ impl Render for PlayerView {
                     .measurement_state
                     .capture_panel_open())
             || (matches!(current_screen, Screen::Settings | Screen::SettingsDetail)
-                && (gpui_ui_kit::is_input_editing()
-                    || self
-                        .state
-                        .read(cx)
-                        .app
-                        .audio_device_state
-                        .hal_dropdowns
-                        .is_open()
+                && (self
+                    .state
+                    .read(cx)
+                    .app
+                    .audio_device_state
+                    .hal_dropdowns
+                    .is_open()
                     || self.state.read(cx).app.audio_device_state.output_ui.open
                     || self
                         .state
@@ -1822,7 +1823,7 @@ impl PlayerView {
         let on_activate = std::rc::Rc::new(move |cx: &mut App| {
             state_entity.update(cx, |state, _cx| {
                 let was_playing = state.app.playback.is_playing;
-                let current_path = state.app.queue.current_track_source();
+                let current_path = state.app.queue_state.current_track_source();
                 let current_pos = state.app.playback.position_secs;
 
                 state.app.audio_device_state.output_ui.open = false;
@@ -1838,7 +1839,7 @@ impl PlayerView {
                     .player
                     .set_output_device(activation_device_name.clone())
                 {
-                    log::error!("Failed to set output device: {}", e);
+                    log::error!("Failed to set output device: {e}");
                 } else if was_playing && let Some(path) = current_path {
                     Self::play_track_at(state, path, Some(current_pos));
                 }

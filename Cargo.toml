@@ -24,7 +24,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.7.21"
+version = "0.7.23"
 authors = ["Pierre F. Aubert pierre@spinorama.org"]
 edition = "2024"
 license = "GPL-3.0-or-later"
@@ -128,17 +128,17 @@ autoeq-report-native = { path = "../autoeq/crates/autoeq-report-native" }
 symphonia-codec-wavpack = { version = "0.1.1", path = "../symphonia-add-ons/symphonia-codec-wavpack" }
 
 # GPUI toolkit
-gpui-d3rs = { version = "0.11", path = "../gpui-toolkit/crates/gpui-d3rs" }
-gpui-px = { version = "0.11", path = "../gpui-toolkit/crates/gpui-px" }
-gpui-audio-kit = { version = "0.11", path = "../gpui-toolkit/crates/gpui-audio-kit" }
-gpui-design-tools = { version = "0.11", path = "../gpui-toolkit/crates/gpui-design-tools" }
-gpui-ui-kit = { version = "0.11", path = "../gpui-toolkit/crates/gpui-ui-kit" }
-gpui-themes = { version = "0.11", path = "../gpui-toolkit/crates/gpui-themes" }
-gpui-builder = { version = "0.11", path = "../gpui-toolkit/crates/gpui-builder" }
-gpui-design = { version = "0.11", path = "../gpui-toolkit/crates/gpui-design" }
-gpui-keybinding = { version = "0.11", path = "../gpui-toolkit/crates/gpui-keybinding" }
-gpui-android = { version = "0.11", path = "../gpui-toolkit/crates/gpui-android" }
-gpui-ios = { version = "0.11", path = "../gpui-toolkit/crates/gpui-ios" }
+gpui-d3rs = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-px = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-audio-kit = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-design-tools = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-ui-kit = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-themes = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-builder = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-design = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-keybinding = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-android = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-ios = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
 
 # SotF
 sotf-host = { path = "../sotf-daw/crates/sotf-plugins/crates/sotf-host", default-features = false }
@@ -379,4 +379,17 @@ strip = "symbols"
 
 [patch.crates-io]
 block = { path = "../vendor/block-0.1.6" }
+
+[patch."https://github.com/pierreaubert/sotf-3rdparties"]
+sotf-gpui-toolkit-gpui = { path = "../sotf-3rdparties/gpui/crates/gpui" }
+sotf-gpui-toolkit-gpui-apple = { path = "../sotf-3rdparties/gpui/crates/gpui_apple" }
+sotf-gpui-toolkit-gpui-macos = { path = "../sotf-3rdparties/gpui/crates/gpui_macos" }
+sotf-gpui-toolkit-gpui-linux = { path = "../sotf-3rdparties/gpui/crates/gpui_linux" }
+sotf-gpui-toolkit-gpui-windows = { path = "../sotf-3rdparties/gpui/crates/gpui_windows" }
+sotf-gpui-toolkit-gpui-wgpu = { path = "../sotf-3rdparties/gpui/crates/gpui_wgpu" }
+sotf-gpui-toolkit-gpui-web = { path = "../sotf-3rdparties/gpui/crates/gpui_web" }
+sotf-wgpu = { path = "../sotf-3rdparties/wgpu/wgpu" }
+sotf-vello = { path = "../sotf-3rdparties/vello" }
+sotf-zed-font-kit = { path = "../sotf-3rdparties/zed-font-kit" }
+sotf-objc = { path = "../sotf-3rdparties/objc" }
 

@@ -875,7 +875,7 @@ dependencies = [
  "num-complex",
  "num_cpus",
  "rand 0.10.5",
- "rand_chacha 0.10.0",
+ "rand_chacha 0.10.1",
  "rayon",
  "rustfft",
  "schemars",
@@ -2747,9 +2747,9 @@ dependencies = [
 
 [[package]]
 name = "dom_query"
-version = "0.30.0"
+version = "0.30.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b35b4f772a1a8b88e5545a67c2d3a62a93d4edccc5a68f2145fe52e39c96d275"
+checksum = "8e6286eca0cd183d236fad42b846e59e925d6cba6e948173d0b2335531346c94"
 dependencies = [
  "bit-set 0.11.1",
  "cssparser",
@@ -3891,7 +3891,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-android"
-version = "0.11.2"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "accesskit",
  "android-activity",
@@ -3918,7 +3919,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-audio-kit"
-version = "0.11.1"
+version = "0.12.1"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "gpui-d3rs",
  "gpui-design",
@@ -3929,7 +3931,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-builder"
-version = "0.11.2"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "gpui-pretext",
  "serde",
@@ -3937,7 +3940,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-d3rs"
-version = "0.11.4"
+version = "0.12.1"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "bytemuck",
  "delaunator",
@@ -3945,7 +3949,6 @@ dependencies = [
  "fontique",
  "glam 0.34.3",
  "gpui-design",
- "gpui-profiler",
  "image",
  "kurbo",
  "log",
@@ -3972,7 +3975,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-design"
-version = "0.11.1"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "serde",
  "sotf-gpui-toolkit-gpui",
@@ -3980,7 +3984,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-design-tools"
-version = "0.11.0"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "anyhow",
  "clap",
@@ -3992,14 +3997,17 @@ dependencies = [
 
 [[package]]
 name = "gpui-foreign-parent"
-version = "0.11.2"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
+ "log",
  "web-time",
 ]
 
 [[package]]
 name = "gpui-ios"
-version = "0.11.2"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -4025,7 +4033,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-keybinding"
-version = "0.11.1"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4034,15 +4043,16 @@ dependencies = [
 
 [[package]]
 name = "gpui-layout-expr"
-version = "0.11.3"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 
 [[package]]
 name = "gpui-miniapp"
-version = "0.11.0"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "console_error_panic_hook",
  "gpui-android",
- "gpui-builder",
  "gpui-design",
  "gpui-ios",
  "gpui-ui-kit",
@@ -4058,7 +4068,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-pretext"
-version = "0.11.2"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "hashbrown 0.17.2",
  "unicode-bidi",
@@ -4066,12 +4077,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-profiler"
-version = "0.11.1"
-
-[[package]]
 name = "gpui-px"
-version = "0.11.2"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "glam 0.34.3",
  "gpui-builder",
@@ -4088,7 +4096,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-themes"
-version = "0.11.1"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "gpui-design",
  "gpui-miniapp",
@@ -4100,7 +4109,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-ui-kit"
-version = "0.11.3"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "gpui-builder",
  "gpui-d3rs",
@@ -4125,7 +4135,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-ui-kit-macros"
-version = "0.11.1"
+version = "0.12.0"
+source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "gpui-layout-expr",
  "proc-macro2",
@@ -6278,7 +6289,7 @@ dependencies = [
  "mac-notification-sys",
  "serde",
  "tauri-winrt-notification",
- "zbus 6.7.0",
+ "zbus 6.8.0",
 ]
 
 [[package]]
@@ -7013,9 +7024,9 @@ dependencies = [
 
 [[package]]
 name = "openssl"
-version = "0.10.82"
+version = "0.10.83"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4de8111e94a56adca7ebfe6c365b6d42f99deb69b74b6becacd4204e2f193aa2"
+checksum = "5afbb421262f92493420c49d81f59a59357241666f42859ed77403785685df51"
 dependencies = [
  "bitflags 2.13.2",
  "cfg-if",
@@ -7044,9 +7055,9 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "openssl-sys"
-version = "0.9.118"
+version = "0.9.119"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19c413d6ec9ebaf5e1c829d355cb3e9f783778d700f135be0921d52fce3c60ae"
+checksum = "22848cd05d6e4ca75458b03a9723dfec6c9d8827032e53a0d1dc32f2a6e06608"
 dependencies = [
  "cc",
  "libc",
@@ -7080,9 +7091,9 @@ dependencies = [
 
 [[package]]
 name = "ordered-stream"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50"
+checksum = "7e27344bab6bd370563c941d3bc338c1af8c6b93245abbe4a9a75f7c03a8c41f"
 dependencies = [
  "futures-core",
  "pin-project-lite",
@@ -8394,9 +8405,9 @@ dependencies = [
 
 [[package]]
 name = "rand_chacha"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e6af7f3e25ded52c41df4e0b1af2d047e45896c2f3281792ed68a1c243daedb"
+checksum = "436542124ba846055e06bed3f40c2705a86c310daa8bb89c8304ff34f0e4a69c"
 dependencies = [
  "ppv-lite86",
  "rand_core 0.10.1",
@@ -8471,9 +8482,9 @@ checksum = "ca45419789ae5a7899559e9512e58ca889e41f04f1f2445e9f4b290ceccd1d08"
 
 [[package]]
 name = "rangemap"
-version = "1.9.0"
+version = "1.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2d43a8c8c74056248124068fde0df374d1ddf9039e747d190f01c36faeaab08"
+checksum = "29c02dfcabcb2d496f41c9cdf9d5a33e115455225c68012e1a98f589e04dbffd"
 
 [[package]]
 name = "rapidhash"
@@ -8978,7 +8989,7 @@ dependencies = [
  "num_cpus",
  "oxiblas-ndarray",
  "rand 0.10.5",
- "rand_chacha 0.10.0",
+ "rand_chacha 0.10.1",
  "roomeq-model",
  "rustfft",
  "schemars",
@@ -9871,9 +9882,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "1.16.6"
+version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "smol"
@@ -9929,7 +9940,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-android"
-version = "0.7.20"
+version = "0.7.23"
 dependencies = [
  "android-activity",
  "android_logger",
@@ -10064,7 +10075,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-dev-api"
-version = "0.7.20"
+version = "0.7.23"
 dependencies = [
  "hex",
  "serde",
@@ -10106,7 +10117,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-docs-gen"
-version = "0.7.20"
+version = "0.7.23"
 dependencies = [
  "sotf-host",
  "sotf-plugins",
@@ -10193,7 +10204,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-gpui"
-version = "0.7.20"
+version = "0.7.23"
 dependencies = [
  "anyhow",
  "autoeq-core",
@@ -10725,7 +10736,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-ios"
-version = "0.7.20"
+version = "0.7.23"
 dependencies = [
  "anyhow",
  "crossbeam",
@@ -11693,7 +11704,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-report-host"
-version = "0.7.20"
+version = "0.7.23"
 dependencies = [
  "anyhow",
  "autoeq-report-native",
@@ -11894,7 +11905,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-tvos"
-version = "0.7.20"
+version = "0.7.23"
 dependencies = [
  "anyhow",
  "gpui-design",
@@ -15372,9 +15383,9 @@ dependencies = [
 
 [[package]]
 name = "zbus"
-version = "6.7.0"
+version = "6.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a8c461d636f331358562cc0c05910b6d63ab7303b60924a0700519c8897b12e"
+checksum = "9aefdaeb64fd23280fd64bb0a13426ee68489806517c05b2702156b0c7199882"
 dependencies = [
  "async-trait",
  "bitflags 2.13.2",
@@ -15387,9 +15398,9 @@ dependencies = [
  "serde_repr",
  "uds_windows",
  "uuid",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "winnow 1.0.5",
- "zbus_macros 6.7.0",
+ "zbus_macros 6.8.0",
  "zbus_utils",
  "zcheapstr",
  "zocket",
@@ -15437,9 +15448,9 @@ dependencies = [
 
 [[package]]
 name = "zbus_macros"
-version = "6.7.0"
+version = "6.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f6bc57be3bd8340a795ebb65f39c3ba2af7d154fdebb1956b3f45df9343f1810"
+checksum = "1dfa059ddc1df07102fa4990cce0fa04b784ed11da0633e4ef77b0fdf088b9e8"
 dependencies = [
  "proc-macro2",
  "quote",

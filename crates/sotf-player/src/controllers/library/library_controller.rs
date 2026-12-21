@@ -426,6 +426,7 @@ impl LibraryController {
             let album_matches = query.is_empty()
                 || album.title.to_lowercase().contains(&query)
                 || album.artist().to_lowercase().contains(&query);
+            let mut matched_any = false;
             for (track_index, track) in album.tracks.iter().enumerate() {
                 let matches = album_matches
                     || track
@@ -442,6 +443,25 @@ impl LibraryController {
                         .contains(&query);
                 if matches {
                     rows.push((album_index, track_index));
+                    matched_any = true;
+                }
+            }
+            if !matched_any && !query.is_empty() {
+                let fuzzy_album = MusicLibrary::fuzzy_text_matches_query(&album.title, &query)
+                    || MusicLibrary::fuzzy_text_matches_query(&album.artist(), &query);
+                for (track_index, track) in album.tracks.iter().enumerate() {
+                    let fuzzy_track = fuzzy_album
+                        || track
+                            .title
+                            .as_deref()
+                            .is_some_and(|t| MusicLibrary::fuzzy_text_matches_query(t, &query))
+                        || track
+                            .artist
+                            .as_deref()
+                            .is_some_and(|a| MusicLibrary::fuzzy_text_matches_query(a, &query));
+                    if fuzzy_track {
+                        rows.push((album_index, track_index));
+                    }
                 }
             }
         }
