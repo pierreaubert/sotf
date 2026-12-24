@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## 0.8.0
+
+### Changed
+
+- Unified every member crate in the `sotf` workspace to inherit `[workspace.package]` version `0.8.0` (`version.workspace = true`).
+- Updated internal acoustic and DSP dependencies to `math-{dsp,iir-fir,rir} 0.7`, `autoeq`/`roomeq` `0.6`, `sofa-reader 0.3`, and `sotf-capture 0.7`.
+- Updated `sotf-player` and `app-gpui` RoomEQ configuration, verification, and report window integration for the Forum Acusticum 2026 / ECMA-418-2 reporting and optimization schema updates.
+- Refined `app-gpui` UI geometry, action rows, icon assets, and design-token checks with dedicated geometry tests (`ui_geometry_tests.rs`).
+
 ## 0.7.23
 
 ### Fixed

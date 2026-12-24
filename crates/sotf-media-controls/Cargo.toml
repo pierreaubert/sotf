@@ -1,6 +1,6 @@
 [package]
 name = "sotf-media-controls"
-version = "0.1.4"
+version.workspace = true
 authors.workspace = true
 edition.workspace = true
 description = "Cross-platform OS media controls (NowPlaying / MPRIS) for SOTF apps."

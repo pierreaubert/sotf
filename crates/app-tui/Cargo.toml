@@ -1,6 +1,6 @@
 [package]
 name = "sotf-tui"
-version = "0.5.210"
+version.workspace = true
 authors.workspace = true
 edition.workspace = true
 keywords.workspace = true

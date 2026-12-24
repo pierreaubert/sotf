@@ -324,7 +324,7 @@ checksum = "fb5dfbc6d8d2675589ccbe4d0fd61df2419075625f8c1a62325e718e2b0049f9"
 
 [[package]]
 name = "app-cli"
-version = "0.5.24"
+version = "0.8.0"
 dependencies = [
  "assert_cmd",
  "chrono",
@@ -9978,7 +9978,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-cast"
-version = "0.8.2"
+version = "0.8.0"
 dependencies = [
  "env_logger",
  "log",
@@ -10073,7 +10073,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-dev-driver"
-version = "0.8.5"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -10093,7 +10093,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-dlna"
-version = "0.8.2"
+version = "0.8.0"
 dependencies = [
  "env_logger",
  "log",
@@ -10172,7 +10172,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-federation"
-version = "0.8.3"
+version = "0.8.0"
 dependencies = [
  "log",
  "proptest",
@@ -10873,7 +10873,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-media-controls"
-version = "0.1.4"
+version = "0.8.0"
 dependencies = [
  "block2 0.6.2",
  "dispatch2",
@@ -10901,7 +10901,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-mpd"
-version = "0.8.2"
+version = "0.8.0"
 dependencies = [
  "env_logger",
  "insta",
@@ -10987,7 +10987,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-player"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "autoeq-core",
@@ -11756,7 +11756,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-service-spotify"
-version = "0.1.1"
+version = "0.8.0"
 dependencies = [
  "log",
  "oauth2",
@@ -11774,7 +11774,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-service-tidal"
-version = "0.1.1"
+version = "0.8.0"
 dependencies = [
  "log",
  "reqwest",
@@ -11786,7 +11786,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-services"
-version = "0.8.2"
+version = "0.8.0"
 
 [[package]]
 name = "sotf-streaming"
@@ -11818,7 +11818,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-tls"
-version = "0.8.4"
+version = "0.8.0"
 dependencies = [
  "chrono",
  "log",
@@ -11834,7 +11834,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-tui"
-version = "0.5.210"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "autoeq-core",
