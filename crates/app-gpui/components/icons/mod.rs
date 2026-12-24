@@ -136,6 +136,14 @@ pub enum IconName {
 
     // Intelligence / settings
     Cog,
+
+    // Status & chrome
+    AlertTriangle,
+    ExternalLink,
+    Bug,
+    Package,
+    Rocket,
+    Power,
 }
 
 impl IconName {
@@ -254,6 +262,12 @@ impl IconName {
             IconName::User => "icons/user.svg",
             IconName::PenTool => "icons/pen-tool.svg",
             IconName::Cog => "icons/cog.svg",
+            IconName::AlertTriangle => "icons/triangle-alert.svg",
+            IconName::ExternalLink => "icons/external-link.svg",
+            IconName::Bug => "icons/bug.svg",
+            IconName::Package => "icons/package.svg",
+            IconName::Rocket => "icons/rocket.svg",
+            IconName::Power => "icons/power.svg",
         }
     }
 }
@@ -312,6 +326,37 @@ impl IconSize {
             IconSize::Xxl => rems(2.25), // 36px at 16px rem
         }
     }
+
+    /// Canonical icon size for an [`gpui_ui_kit::IconButtonSize`] keeping
+    /// the icon within 50%–60% of the button container.
+    #[must_use]
+    pub const fn for_icon_button(size: gpui_ui_kit::IconButtonSize) -> Self {
+        match size {
+            gpui_ui_kit::IconButtonSize::Xs => Self::Xs,
+            gpui_ui_kit::IconButtonSize::Sm => Self::Sm,
+            gpui_ui_kit::IconButtonSize::Md => Self::Md,
+            gpui_ui_kit::IconButtonSize::Lg | gpui_ui_kit::IconButtonSize::Xl => Self::Lg,
+            gpui_ui_kit::IconButtonSize::Custom(px) => {
+                if px <= 24 {
+                    Self::Xs
+                } else if px <= 32 {
+                    Self::Sm
+                } else {
+                    Self::Md
+                }
+            }
+        }
+    }
+
+    /// Canonical inline icon size paired with a [`gpui_ui_kit::ButtonSize`].
+    #[must_use]
+    pub const fn for_button(size: gpui_ui_kit::ButtonSize) -> Self {
+        match size {
+            gpui_ui_kit::ButtonSize::Xs => Self::Xs,
+            gpui_ui_kit::ButtonSize::Sm | gpui_ui_kit::ButtonSize::Md => Self::Sm,
+            gpui_ui_kit::ButtonSize::Lg => Self::Md,
+        }
+    }
 }
 
 /// Icon component that renders Lucide SVG icons
@@ -331,6 +376,18 @@ impl Icon {
             size: IconSize::default(),
             color: None,
         }
+    }
+
+    /// Create an icon sized to pair proportionally with an `IconButton`.
+    #[must_use]
+    pub fn for_icon_button(name: IconName, button_size: gpui_ui_kit::IconButtonSize) -> Self {
+        Self::new(name).size(IconSize::for_icon_button(button_size))
+    }
+
+    /// Create an icon sized to pair proportionally with a `Button`.
+    #[must_use]
+    pub fn for_button(name: IconName, button_size: gpui_ui_kit::ButtonSize) -> Self {
+        Self::new(name).size(IconSize::for_button(button_size))
     }
 
     /// Set the icon size

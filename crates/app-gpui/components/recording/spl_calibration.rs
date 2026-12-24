@@ -14,8 +14,8 @@ use crate::app::types::recording::SplCalibrationCaptureStatus;
 use crate::ui::PlayerView;
 use gpui::{AnyElement, Context, IntoElement};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, HStack, NumberInput, NumberInputSize, StackAlign,
-    StackSpacing, Text, TextSize, TextWeight, VStack,
+    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, NumberInput, NumberInputSize,
+    StackAlign, StackSpacing, Text, TextSize, VStack,
 };
 
 macro_rules! dev_track {
@@ -84,7 +84,7 @@ impl PlayerView {
             dev_track!(
                 Button::new("spl-cal-cancel", recording_text.cancel)
                     .variant(ButtonVariant::Secondary)
-                    .size(ButtonSize::Md)
+                    .size(ButtonSize::Sm)
                     .on_click({
                         let view = view.clone();
                         move |_, cx| {
@@ -105,7 +105,7 @@ impl PlayerView {
             dev_track!(
                 Button::new("spl-cal-start", button_label)
                     .variant(ButtonVariant::Primary)
-                    .size(ButtonSize::Md)
+                    .size(ButtonSize::Sm)
                     .on_click({
                         let view = view.clone();
                         move |_, cx| {
@@ -119,11 +119,7 @@ impl PlayerView {
 
         let mut column = VStack::new()
             .spacing(StackSpacing::Sm)
-            .child(
-                Text::new(translations.recording_spl_calibration)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.recording_spl_calibration))
             .child(Text::new(recording_text.spl_calibration_instructions).size(TextSize::Sm))
             .child(Text::new(status_line).size(TextSize::Sm))
             .child({

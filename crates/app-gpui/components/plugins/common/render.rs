@@ -13,7 +13,8 @@ use gpui::{
 };
 use gpui_audio_kit::PotentiometerSize;
 use gpui_ui_kit::{
-    ButtonSet, ButtonSetOption, ButtonSetSize, NumberInput, NumberInputSize, Slider, SliderSize,
+    ButtonSet, ButtonSetOption, ButtonSetSize, HStack, NumberInput, NumberInputSize, Slider,
+    SliderSize, StackAlign, StackSpacing, VStack,
 };
 use sotf_audio_player_midi::PhysicalControlKind;
 use sotf_audio_player_midi::mapping::{MidiOverlay, ParamAssignment};
@@ -453,11 +454,10 @@ pub fn render_toggle_enabled(
                 .selected(checked),
         )
     };
-    div()
-        .flex()
-        .flex_wrap()
-        .items_center()
-        .gap_1()
+    HStack::new()
+        .wrap(true)
+        .align(StackAlign::Center)
+        .spacing(StackSpacing::Sm)
         .child(gpui_ui_kit::Text::label(label.to_string()))
         .child(toggle)
 }
@@ -1309,20 +1309,20 @@ fn render_knob_sized_enabled_with_focus(
     // Legacy callers retain their size argument while every plugin adopts the same row height.
     let _ = size;
     div()
-        .flex()
-        .flex_col()
-        .gap_1()
         .w(rems(16.0))
         .max_w_full()
-        .child(gpui_ui_kit::Text::label(label))
         .child(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_1()
-                .child(slider)
-                .child(exact),
+            VStack::new()
+                .spacing(StackSpacing::Sm)
+                .child(gpui_ui_kit::Text::label(label))
+                .child(
+                    HStack::new()
+                        .wrap(true)
+                        .align(StackAlign::Center)
+                        .spacing(StackSpacing::Sm)
+                        .child(slider)
+                        .child(exact),
+                ),
         )
         .into_any_element()
 }

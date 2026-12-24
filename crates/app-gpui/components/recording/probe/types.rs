@@ -5,8 +5,8 @@ use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{AnyElement, px};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, Column, HStack, Progress, ProgressSize, Spinner,
-    SpinnerSize, StackAlign, StackSpacing, Table, TableTheme, Text, TextSize, TextWeight, VStack,
+    Button, ButtonSize, ButtonVariant, Card, Column, HStack, Heading, Progress, ProgressSize,
+    Spinner, SpinnerSize, StackAlign, StackSpacing, Table, TableTheme, Text, TextSize, VStack,
 };
 use sotf_audio_player::room_eq_types::estimate_probe_sequence_ms;
 
@@ -64,11 +64,7 @@ impl PlayerView {
             .content(
                 VStack::new()
                     .spacing(StackSpacing::Sm)
-                    .child(
-                        Text::new(translations.recording_probe_delay)
-                            .weight(TextWeight::Bold)
-                            .size(TextSize::Md),
-                    )
+                    .child(Heading::h4(translations.recording_probe_delay))
                     .child(
                         Text::new(recording_text.probe_description)
                             .size(TextSize::Xs)

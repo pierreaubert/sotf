@@ -1,12 +1,14 @@
 use super::PlayerView;
 use crate::app::Screen;
 use crate::app::i18n::{DesktopTranslations, SpectrumTranslations};
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::components::icons::{Icon, IconName};
 use gpui::prelude::*;
 use gpui::{AnyElement, SharedString, div};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Select, SelectOption, TabItem, TabVariant, Tabs, Text,
+    Button, ButtonSize, ButtonVariant, Select, SelectOption, SelectSize, TabItem, TabVariant, Tabs,
+    Text,
 };
 
 fn studio_tab(id: String, label: &str, icon: IconName, selector: String) -> TabItem {
@@ -343,11 +345,13 @@ impl PlayerView {
             .track_focus(&self.window_state.navigation_focus)
             .flex()
             .flex_wrap()
+            .items_center()
             .gap(d.gap)
             .p(d.pad_y)
             .child({
                 let select = Select::new("desktop-go-to")
                     .label(text.category)
+                    .size(SelectSize::Sm)
                     .options(
                         destinations
                             .iter()
@@ -464,7 +468,7 @@ impl PlayerView {
             .flex_col()
             .gap(d.section);
         for (index, group) in groups.into_iter().enumerate() {
-            let mut row = div().flex().flex_wrap().gap(d.gap);
+            let mut row = toolbar_row(&d);
             let mut count = 0;
             for (screen, label) in group {
                 if !ui.release_channel.allows(screen.maturity()) {

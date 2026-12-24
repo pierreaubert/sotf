@@ -249,7 +249,8 @@ impl PlayerView {
                                     let button = if let Some(icon) = icon {
                                         IconButton::with_child(
                                             format!("flat-queue-{index}-{action}"),
-                                            Icon::new(icon).small().color(theme.text_primary),
+                                            Icon::for_icon_button(icon, IconButtonSize::Sm)
+                                                .color(theme.text_primary),
                                         )
                                         .size(IconButtonSize::Sm)
                                         .variant(IconButtonVariant::Ghost)
@@ -289,6 +290,7 @@ impl PlayerView {
                                         .child(
                                             div()
                                                 .flex()
+                                                .items_center()
                                                 .flex_shrink_0()
                                                 .gap(d.gap)
                                                 .children(buttons),

@@ -263,7 +263,7 @@ impl PlayerView {
                 let select = Select::new(SharedString::from(format!(
                     "imported-route-{index}-{output}"
                 )))
-                .size(gpui_ui_kit::SelectSize::Md)
+                .size(gpui_ui_kit::SelectSize::Sm)
                 .options(options)
                 .selected(selected.map_or_default(|value| value.to_string()))
                 .placeholder(label)
@@ -425,7 +425,7 @@ impl PlayerView {
                             div().w(px(160.0)).child(
                                 // intentional: channel-select dropdown width
                                 Select::new("plot_channel_select")
-                                    .size(gpui_ui_kit::SelectSize::Md)
+                                    .size(gpui_ui_kit::SelectSize::Sm)
                                     .options(channel_options)
                                     .selected(selected_channel_value)
                                     .is_open(channel_dropdown_open)
@@ -486,7 +486,7 @@ impl PlayerView {
                             div().w(px(140.0)).child(
                                 // intentional: smoothing-select dropdown width
                                 Select::new("plot_smoothing_select")
-                                    .size(gpui_ui_kit::SelectSize::Md)
+                                    .size(gpui_ui_kit::SelectSize::Sm)
                                     .options(smoothing_options)
                                     .selected(selected_smoothing_value)
                                     .is_open(smoothing_dropdown_open)

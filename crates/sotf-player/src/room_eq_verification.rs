@@ -1021,6 +1021,7 @@ fn build_untrimmed_arm_profile(
         binaural_specific_loudness_target: None,
         early_iacc_e3: None,
         weights: PerceptualScoreWeights::default(),
+        ..Default::default()
     });
     let features_5d = [
         score_v2.timbre_error,

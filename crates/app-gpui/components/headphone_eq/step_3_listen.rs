@@ -4,8 +4,8 @@ use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{div, px};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, HStack, NumberInput, NumberInputSize, StackSpacing,
-    Text, TextSize, TextWeight, VStack,
+    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, NumberInput, NumberInputSize,
+    StackSpacing, Text, TextSize, TextWeight, VStack,
 };
 
 impl PlayerView {
@@ -33,6 +33,7 @@ impl PlayerView {
                 div()
                     .flex()
                     .flex_wrap()
+                    .items_center()
                     .gap(d.gap)
                     .children([false, true].map(|corrected| {
                         let entity = self.state.clone();
@@ -174,12 +175,7 @@ impl PlayerView {
 
         VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.listen_preview)
-                    .color(theme.text_primary)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.listen_preview))
             .child(
                 Text::new(translations.listen_preview_description)
                     .size(TextSize::Xs)

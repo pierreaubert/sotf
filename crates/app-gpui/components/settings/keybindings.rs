@@ -10,6 +10,7 @@ use crate::app::keybindings::{
 };
 use crate::app::types::PreferencesSetting;
 use crate::app::{AppState, DocumentedKeybinding};
+use crate::components::action_row::{choice_row, equal_choice_slot, toolbar_row};
 use crate::components::design::Ds;
 use crate::ui::PlayerView;
 use gpui::prelude::*;
@@ -17,10 +18,8 @@ use gpui::{
     App, ClickEvent, ElementId, Entity, FocusHandle, FontWeight, KeyDownEvent, MouseButton,
     SharedString, Window, div, rems,
 };
-use gpui_ui_kit::accessibility::{
-    AccessibilityExt, AccessibilityNode, AriaProps, AriaRole, AriaState,
-};
-use gpui_ui_kit::{Button, ButtonSize, ButtonVariant};
+use gpui_ui_kit::accessibility::{AccessibilityExt, AccessibilityNode, AriaProps, AriaRole};
+use gpui_ui_kit::{Button, ButtonSize, ButtonVariant, Text};
 use std::collections::HashMap;
 
 thread_local! {
@@ -57,10 +56,6 @@ fn focus_keymap_preset_relative(
     };
     window.focus(&handles[next], cx);
     true
-}
-
-fn activate_key(event: &KeyDownEvent) -> bool {
-    matches!(event.keystroke.key.as_str(), "enter" | "space")
 }
 
 fn keybinding_selector_id(action_name: &str) -> String {
@@ -186,15 +181,8 @@ impl PlayerView {
                     preset.name()
                 )));
                 let focus_handle = keymap_preset_focus_handle(&element_id, cx);
-                cx.register_accessible(AccessibilityNode {
-                    element_id: element_id.clone(),
-                    label: label.into(),
-                    props: AriaProps::with_role(AriaRole::Button)
-                        .maybe_state(selected, AriaState::Pressed(true)),
-                });
 
                 let state_for_click = self.state.clone();
-                let state_for_key = self.state.clone();
                 let button = Button::new(element_id, label)
                     .variant(if selected {
                         ButtonVariant::Primary
@@ -203,14 +191,10 @@ impl PlayerView {
                     })
                     .size(ButtonSize::Sm)
                     .selected(selected)
+                    .full_width(true)
+                    .focus_handle(focus_handle.clone())
                     .theme(theme.to_button_theme())
-                    .build()
-                    .text_size(d.text_sm)
-                    .px(d.pad_x)
-                    .py(d.pad_y_half)
-                    .track_focus(&focus_handle)
-                    .track_focus_element(&focus_handle)
-                    .on_click(move |_: &ClickEvent, _window, cx| {
+                    .on_click_event(move |_: &ClickEvent, _window, cx| {
                         state_for_click.update(cx, |state, cx| {
                             state.app.set_keymap_preset(preset);
                             state.app.settings.keybindings.editing_action = None;
@@ -220,20 +204,6 @@ impl PlayerView {
                             apply_keymap_and_persist(state, cx);
                             cx.notify();
                         });
-                    })
-                    .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                            state_for_key.update(cx, |state, cx| {
-                                state.app.set_keymap_preset(preset);
-                                state.app.settings.keybindings.editing_action = None;
-                                state.app.settings.keybindings.capturing = false;
-                                state.app.settings.keybindings.pending_key_spec = None;
-                                state.app.settings.keybindings.conflict = None;
-                                apply_keymap_and_persist(state, cx);
-                                cx.notify();
-                            });
-                            cx.stop_propagation();
-                        }
                     });
 
                 #[cfg(feature = "dev-api")]
@@ -242,7 +212,7 @@ impl PlayerView {
                     DevElementState::default().selected(selected),
                 );
 
-                (button.into_any_element(), focus_handle)
+                (equal_choice_slot(button), focus_handle)
             })
             .collect::<Vec<_>>();
         let preset_focus_handles = preset_controls
@@ -271,18 +241,9 @@ impl PlayerView {
                     .flex()
                     .flex_col()
                     .gap(d.gap_md)
+                    .child(Text::section_header(text.keymap_preset).color(theme.text_primary))
                     .child(
-                        div()
-                            .text_size(d.text_sm)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme.text_primary)
-                            .child(text.keymap_preset),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(d.gap_md)
+                        choice_row(&d)
                             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                                 if event.keystroke.key.as_str() == "tab"
                                     && focus_keymap_preset_relative(
@@ -329,13 +290,7 @@ impl PlayerView {
                     .flex_1()
                     .min_h_0()
                     .gap(d.gap_md)
-                    .child(
-                        div()
-                            .text_size(d.text_sm)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme.text_primary)
-                            .child(text.comparison),
-                    )
+                    .child(Text::section_header(text.comparison).color(theme.text_primary))
                     .child(
                         div()
                             .id("keybindings-table")
@@ -441,29 +396,16 @@ fn render_custom_keybinding_editor(
             } else {
                 keymap_preset_focus_handle(&edit_id, cx)
             };
-            cx.register_accessible(AccessibilityNode {
-                element_id: edit_id.clone(),
-                label: format!("{}: {}", text.edit, action_label).into(),
-                props: AriaProps::with_role(AriaRole::Button),
-            });
-
             let click_state = state_entity.clone();
-            let key_state = state_entity.clone();
             let click_action = action_name.to_string();
-            let key_action = click_action.clone();
             let click_capture_focus = capture_focus.clone();
-            let key_capture_focus = capture_focus.clone();
             let edit_button = Button::new(edit_id, text.edit)
+                .aria_label(format!("{}: {}", text.edit, action_label))
                 .variant(ButtonVariant::Secondary)
                 .size(ButtonSize::Sm)
+                .focus_handle(edit_focus)
                 .theme(theme.to_button_theme())
-                .build()
-                .text_size(d.text_sm)
-                .px(d.pad_x)
-                .py(d.pad_y_half)
-                .track_focus(&edit_focus)
-                .track_focus_element(&edit_focus)
-                .on_click(move |_: &ClickEvent, window, cx| {
+                .on_click_event(move |_: &ClickEvent, window, cx| {
                     click_state.update(cx, |state, cx| {
                         state.app.settings.keybindings.editing_action = Some(click_action.clone());
                         state.app.settings.keybindings.capturing = true;
@@ -473,21 +415,6 @@ fn render_custom_keybinding_editor(
                         cx.notify();
                     });
                     window.focus(&click_capture_focus, cx);
-                })
-                .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                    if activate_key(event) {
-                        key_state.update(cx, |state, cx| {
-                            state.app.settings.keybindings.editing_action =
-                                Some(key_action.clone());
-                            state.app.settings.keybindings.capturing = true;
-                            state.app.settings.keybindings.pending_key_spec = None;
-                            state.app.settings.keybindings.conflict = None;
-                            state.app.settings.keybindings.confirm_reset_all = false;
-                            cx.notify();
-                        });
-                        window.focus(&key_capture_focus, cx);
-                        cx.stop_propagation();
-                    }
                 });
             #[cfg(feature = "dev-api")]
             let edit_button =
@@ -503,26 +430,15 @@ fn render_custom_keybinding_editor(
                     "keybinding-reset-{selector_id}"
                 )));
                 let reset_focus = keymap_preset_focus_handle(&reset_id, cx);
-                cx.register_accessible(AccessibilityNode {
-                    element_id: reset_id.clone(),
-                    label: format!("{}: {}", text.reset_this, action_label).into(),
-                    props: AriaProps::with_role(AriaRole::Button),
-                });
                 let click_state = state_entity.clone();
-                let key_state = state_entity.clone();
                 let click_action = action_name.to_string();
-                let key_action = click_action.clone();
                 let button = Button::new(reset_id, text.reset_this)
+                    .aria_label(format!("{}: {}", text.reset_this, action_label))
                     .variant(ButtonVariant::Ghost)
                     .size(ButtonSize::Sm)
+                    .focus_handle(reset_focus)
                     .theme(theme.to_button_theme())
-                    .build()
-                    .text_size(d.text_sm)
-                    .px(d.pad_x)
-                    .py(d.pad_y_half)
-                    .track_focus(&reset_focus)
-                    .track_focus_element(&reset_focus)
-                    .on_click(move |_: &ClickEvent, _window, cx| {
+                    .on_click_event(move |_: &ClickEvent, _window, cx| {
                         click_state.update(cx, |state, cx| {
                             state
                                 .app
@@ -536,24 +452,6 @@ fn render_custom_keybinding_editor(
                             apply_keymap_and_persist(state, cx);
                             cx.notify();
                         });
-                    })
-                    .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                        if activate_key(event) {
-                            key_state.update(cx, |state, cx| {
-                                state
-                                    .app
-                                    .settings
-                                    .keybindings
-                                    .overrides
-                                    .retain(|custom| custom.action_name != key_action);
-                                state.app.settings.keybindings.editing_action = None;
-                                state.app.settings.keybindings.pending_key_spec = None;
-                                state.app.settings.keybindings.conflict = None;
-                                apply_keymap_and_persist(state, cx);
-                                cx.notify();
-                            });
-                            cx.stop_propagation();
-                        }
                     });
                 #[cfg(feature = "dev-api")]
                 let button = button.dev_track(format!("settings.keybinding.reset.{selector_id}"));
@@ -609,24 +507,13 @@ fn render_custom_keybinding_editor(
     let reset_all_button = (!custom_overrides.is_empty() && !confirm_reset_all).then(|| {
         let id = ElementId::from(SharedString::from("keybinding-reset-all"));
         let focus = keymap_preset_focus_handle(&id, cx);
-        cx.register_accessible(AccessibilityNode {
-            element_id: id.clone(),
-            label: text.reset_all.into(),
-            props: AriaProps::with_role(AriaRole::Button),
-        });
         let click_state = state_entity.clone();
-        let key_state = state_entity.clone();
         let button = Button::new(id, text.reset_all)
             .variant(ButtonVariant::Ghost)
             .size(ButtonSize::Sm)
+            .focus_handle(focus)
             .theme(theme.to_button_theme())
-            .build()
-            .text_size(d.text_sm)
-            .px(d.pad_x)
-            .py(d.pad_y_half)
-            .track_focus(&focus)
-            .track_focus_element(&focus)
-            .on_click(move |_: &ClickEvent, _window, cx| {
+            .on_click_event(move |_: &ClickEvent, _window, cx| {
                 click_state.update(cx, |state, cx| {
                     state.app.settings.keybindings.confirm_reset_all = true;
                     state.app.settings.keybindings.editing_action = None;
@@ -634,18 +521,6 @@ fn render_custom_keybinding_editor(
                     state.app.settings.keybindings.conflict = None;
                     cx.notify();
                 });
-            })
-            .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                if activate_key(event) {
-                    key_state.update(cx, |state, cx| {
-                        state.app.settings.keybindings.confirm_reset_all = true;
-                        state.app.settings.keybindings.editing_action = None;
-                        state.app.settings.keybindings.pending_key_spec = None;
-                        state.app.settings.keybindings.conflict = None;
-                        cx.notify();
-                    });
-                    cx.stop_propagation();
-                }
             });
         #[cfg(feature = "dev-api")]
         let button = button.dev_track("settings.keybinding.reset-all");
@@ -659,11 +534,7 @@ fn render_custom_keybinding_editor(
             .variant(ButtonVariant::Secondary)
             .size(ButtonSize::Sm)
             .theme(theme.to_button_theme())
-            .build()
-            .text_size(d.text_sm)
-            .px(d.pad_x)
-            .py(d.pad_y_half)
-            .on_click(move |_: &ClickEvent, _window, cx| {
+            .on_click_event(move |_: &ClickEvent, _window, cx| {
                 cancel_state.update(cx, |state, cx| {
                     state.app.settings.keybindings.confirm_reset_all = false;
                     cx.notify();
@@ -676,11 +547,7 @@ fn render_custom_keybinding_editor(
             .variant(ButtonVariant::Destructive)
             .size(ButtonSize::Sm)
             .theme(theme.to_button_theme())
-            .build()
-            .text_size(d.text_sm)
-            .px(d.pad_x)
-            .py(d.pad_y_half)
-            .on_click(move |_: &ClickEvent, _window, cx| {
+            .on_click_event(move |_: &ClickEvent, _window, cx| {
                 confirm_state.update(cx, |state, cx| {
                     state.app.settings.keybindings.overrides.clear();
                     state.app.settings.keybindings.confirm_reset_all = false;
@@ -700,20 +567,14 @@ fn render_custom_keybinding_editor(
             .border_1()
             .border_color(theme.warning)
             .bg(theme.surface)
-            .child(
-                div()
-                    .text_size(d.text_sm)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.text_primary)
-                    .child(text.reset_all_question),
-            )
+            .child(Text::section_header(text.reset_all_question).color(theme.text_primary))
             .child(
                 div()
                     .text_size(d.text_xs)
                     .text_color(theme.text_secondary)
                     .child(text.reset_all_warning),
             )
-            .child(div().flex().gap(d.gap_md).child(cancel).child(confirm))
+            .child(toolbar_row(d).child(cancel).child(confirm))
     });
 
     let editor = editing_action.map(|action_name| {
@@ -836,11 +697,7 @@ fn render_custom_keybinding_editor(
             .variant(ButtonVariant::Secondary)
             .size(ButtonSize::Sm)
             .theme(theme.to_button_theme())
-            .build()
-            .text_size(d.text_sm)
-            .px(d.pad_x)
-            .py(d.pad_y_half)
-            .on_click(move |_: &ClickEvent, _window, cx| {
+            .on_click_event(move |_: &ClickEvent, _window, cx| {
                 cancel_state.update(cx, |state, cx| {
                     state.app.settings.keybindings.editing_action = None;
                     state.app.settings.keybindings.capturing = false;
@@ -869,11 +726,7 @@ fn render_custom_keybinding_editor(
                 })
                 .size(ButtonSize::Sm)
                 .theme(theme.to_button_theme())
-                .build()
-                .text_size(d.text_sm)
-                .px(d.pad_x)
-                .py(d.pad_y_half)
-                .on_click(move |_: &ClickEvent, _window, cx| {
+                .on_click_event(move |_: &ClickEvent, _window, cx| {
                     save_state.update(cx, |state, cx| {
                         set_custom_keybinding(
                             &mut state.app.settings.keybindings.overrides,
@@ -906,16 +759,10 @@ fn render_custom_keybinding_editor(
             .border_1()
             .border_color(theme.accent)
             .bg(theme.surface)
-            .child(
-                div()
-                    .text_size(d.text_sm)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.text_primary)
-                    .child(action_label),
-            )
+            .child(Text::section_header(action_label).color(theme.text_primary))
             .child(capture)
             .children(conflict)
-            .child(div().flex().gap(d.gap_md).child(cancel).children(save))
+            .child(toolbar_row(d).child(cancel).children(save))
     });
 
     div()
@@ -936,13 +783,7 @@ fn render_custom_keybinding_editor(
                         .w_full()
                         .min_w_0()
                         .gap(d.gap)
-                        .child(
-                            div()
-                                .text_size(d.text_sm)
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(theme.text_primary)
-                                .child(text.customize),
-                        )
+                        .child(Text::section_header(text.customize).color(theme.text_primary))
                         .child(
                             div()
                                 .w_full()

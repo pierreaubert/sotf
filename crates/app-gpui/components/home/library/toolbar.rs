@@ -1,5 +1,6 @@
 use crate::app::i18n::{LibraryToolbarTranslations, PhoneTranslations};
 use crate::app::{InputMode, LibrarySortOrder};
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
@@ -148,12 +149,14 @@ impl PlayerView {
             let layout_view = toolbar_view.clone();
             let button = IconButton::with_child(
                 "library-album-layout",
-                Icon::new(if is_list_view {
-                    IconName::List
-                } else {
-                    IconName::LayoutGrid
-                })
-                .small()
+                Icon::for_icon_button(
+                    if is_list_view {
+                        IconName::List
+                    } else {
+                        IconName::LayoutGrid
+                    },
+                    IconButtonSize::Sm,
+                )
                 .color(theme.text_primary),
             )
             .size(IconButtonSize::Sm)
@@ -189,7 +192,7 @@ impl PlayerView {
             let tool_view = toolbar_view.clone();
             let button = IconButton::with_child(
                 format!("library-tool-{id}"),
-                Icon::new(icon).small().color(theme.text_primary),
+                Icon::for_icon_button(icon, IconButtonSize::Sm).color(theme.text_primary),
             )
             .size(IconButtonSize::Sm)
             .selected(selected)
@@ -264,7 +267,7 @@ impl PlayerView {
             .child(views)
             .child(utilities);
         if app.ui_state.filter_menu_open {
-            let mut advanced = div().flex().flex_wrap().gap(d.gap);
+            let mut advanced = toolbar_row(&d);
             for (id, order, label) in [
                 ("year", LibrarySortOrder::Year, t.library_years),
                 ("genre", LibrarySortOrder::Genre, t.library_genres),

@@ -1,11 +1,12 @@
 #[cfg(feature = "dev-api")]
 use crate::app::dev_api::DevTrackExt;
 use crate::app::i18n::LibraryMaintenanceTranslations;
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{div, rems};
-use gpui_ui_kit::{Button, ButtonVariant, Text};
+use gpui_ui_kit::{Button, ButtonSize, ButtonVariant, Text};
 
 impl PlayerView {
     #[expect(
@@ -140,7 +141,7 @@ impl PlayerView {
         .detach();
     }
 
-    #[expect(
+    #[allow(
         clippy::too_many_lines,
         reason = "Keep the declarative layout and its interaction handlers together"
     )]
@@ -162,6 +163,7 @@ impl PlayerView {
             },
         )
         .variant(ButtonVariant::Secondary)
+        .size(ButtonSize::Sm)
         .disabled(busy)
         .theme(theme.to_button_theme())
         .on_click_event(cx.listener(|view, _, _, cx| view.run_library_maintenance(false, cx)));
@@ -172,13 +174,16 @@ impl PlayerView {
             .flex_col()
             .gap(d.gap_md)
             .mt(d.section)
-            .child(Text::section_header(
-                state
-                    .app
-                    .ui_state
-                    .translations
-                    .settings_database_maintenance,
-            ))
+            .child(
+                Text::section_header(
+                    state
+                        .app
+                        .ui_state
+                        .translations
+                        .settings_database_maintenance,
+                )
+                .color(theme.text_primary),
+            )
             .child(Text::body(text.description))
             .child(button)
             .when_some(maintenance.error.clone(), |content, error| {
@@ -189,6 +194,7 @@ impl PlayerView {
             })
             .when_some(maintenance.review.as_ref(), |content, review| {
                 let confirm = Button::new("library-maintenance-confirm", text.confirm)
+                    .size(ButtonSize::Sm)
                     .disabled(busy || review.entries().is_empty())
                     .theme(theme.to_button_theme())
                     .on_click_event(
@@ -196,6 +202,19 @@ impl PlayerView {
                     );
                 #[cfg(feature = "dev-api")]
                 let confirm = confirm.dev_track("settings.library.maintenance-confirm");
+                let cancel = Button::new("library-maintenance-cancel", text.cancel)
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Sm)
+                    .disabled(busy)
+                    .theme(theme.to_button_theme())
+                    .on_click_event(cx.listener(|view, _, _, cx| {
+                        view.state.update(cx, |state, _| {
+                            state.app.settings.library.maintenance.review = None;
+                        });
+                        cx.notify();
+                    }));
+                #[cfg(feature = "dev-api")]
+                let cancel = cancel.dev_track("settings.library.maintenance-cancel");
                 content
                     .child(Text::body(format!(
                         "{}: {} · {}: {}",
@@ -228,25 +247,7 @@ impl PlayerView {
                                     ))
                             })),
                     )
-                    .child(confirm)
-                    .child(
-                        Button::new("library-maintenance-cancel", text.cancel)
-                            .variant(ButtonVariant::Secondary)
-                            .disabled(busy)
-                            .theme(theme.to_button_theme())
-                            .on_click_event(cx.listener(|view, _, _, cx| {
-                                view.state.update(cx, |state, _| {
-                                    state.app.settings.library.maintenance.review = None;
-                                });
-                                cx.notify();
-                            }))
-                            .map(|button| {
-                                #[cfg(feature = "dev-api")]
-                                let button =
-                                    button.dev_track("settings.library.maintenance-cancel");
-                                button
-                            }),
-                    )
+                    .child(toolbar_row(&d).child(confirm).child(cancel))
             })
     }
 }

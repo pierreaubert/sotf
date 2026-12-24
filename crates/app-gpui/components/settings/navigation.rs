@@ -1,13 +1,14 @@
 use crate::app::i18n::DesktopTranslations;
 use crate::app::types::{PreferencesCategory, PreferencesSetting, Screen, SettingsTab};
+use crate::components::action_row::{dialog_actions_row, equal_action_slot};
 use crate::components::icons::{Icon, IconName};
 use crate::components::{design::Ds, settings_tab_label};
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{AnyElement, SharedString, div, rems};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Input, InputSize, Select, SelectOption, TabItem, TabVariant,
-    Tabs, Text,
+    Button, ButtonSize, ButtonVariant, Dialog, DialogSize, Input, InputSize, Select, SelectOption,
+    TabItem, TabVariant, Tabs, Text,
 };
 
 pub(super) fn preferences_tab(
@@ -411,7 +412,7 @@ impl PlayerView {
         let mut close_dialog = None;
         if close_pending {
             let labels = close_labels;
-            let mut actions = div().flex().flex_wrap().gap(d.gap);
+            let mut actions = dialog_actions_row(&d);
             for (action, label) in [
                 ("keep", labels[1]),
                 ("discard", labels[2]),
@@ -420,6 +421,7 @@ impl PlayerView {
                 let button = Button::new(format!("preferences-close-{action}"), label)
                     .disabled(action != "keep" && audio_apply_pending)
                     .size(ButtonSize::Sm)
+                    .full_width(true)
                     .variant(if action == "apply" {
                         ButtonVariant::Primary
                     } else {
@@ -452,40 +454,31 @@ impl PlayerView {
                     use crate::app::dev_api::DevTrackExt;
                     button.dev_track(format!("preferences.close.{action}"))
                 };
-                actions = actions.child(button);
+                actions = actions.child(equal_action_slot(button));
             }
+            let close_state = self.state.clone();
+            let restore_focus = self.focus_handle.clone();
             close_dialog = Some(
-                div()
-                    .id("preferences-close-dialog")
-                    .absolute()
-                    .inset_0()
-                    .occlude()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .bg(theme.background.opacity(0.8))
-                    .child(
-                        div()
-                            .w(rems(32.0))
-                            .max_w_full()
-                            .p(d.section)
-                            .rounded(d.r_md)
-                            .bg(theme.background_secondary)
-                            .border_1()
-                            .border_color(theme.border)
-                            .flex()
-                            .flex_col()
-                            .gap(d.section)
-                            .child(Text::section_header(if audio_apply_pending {
-                                applying_label
-                            } else {
-                                labels[0]
-                            }))
-                            .when_some(close_error, |el, error| {
-                                el.child(Text::body(error).color(theme.error))
-                            })
-                            .child(actions),
-                    ),
+                Dialog::new("preferences-close-dialog")
+                    .title(if audio_apply_pending {
+                        applying_label
+                    } else {
+                        labels[0]
+                    })
+                    .size(DialogSize::Sm)
+                    .show_close_button(false)
+                    .close_on_backdrop(false)
+                    .restore_focus_to(restore_focus)
+                    .on_close(move |_window, cx| {
+                        close_state.update(cx, |state, cx| {
+                            state.app.settings.navigation.close_pending = false;
+                            cx.notify();
+                        });
+                    })
+                    .when_some(close_error, |dialog, error| {
+                        dialog.content(Text::body(error).color(theme.error))
+                    })
+                    .footer(actions),
             );
         }
         if compact {

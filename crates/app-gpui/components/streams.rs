@@ -3,8 +3,8 @@
 use gpui::prelude::*;
 use gpui::{AnyElement, MouseButton, SharedString, div, rems};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, HStack, Heading, Input, InputSize, StackAlign, StackSpacing,
-    Text, TextSize, TextWeight, Toggle, ToggleSize, ToggleStyle, VStack,
+    Button, ButtonSize, ButtonVariant, EmptyState, HStack, Heading, Input, InputSize, StackAlign,
+    StackSpacing, Text, TextSize, TextWeight, Toggle, ToggleSize, ToggleStyle, VStack,
 };
 
 use crate::components::design::Ds;
@@ -131,9 +131,7 @@ impl PlayerView {
                         .rounded(d.r_md)
                         .border_1()
                         .border_color(theme.border)
-                        .text_size(d.text_sm)
-                        .text_color(theme.text_muted)
-                        .child(translations.no_saved_streams),
+                        .child(EmptyState::new(translations.no_saved_streams)),
                 )
             })
             .children(

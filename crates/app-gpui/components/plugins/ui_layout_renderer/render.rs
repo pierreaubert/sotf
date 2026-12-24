@@ -384,6 +384,7 @@ pub fn render_from_layout(
                 .items_center()
                 .gap(d.gap)
                 .children(render_param_as_number_input(
+                    d,
                     entity.clone(),
                     plugin_idx,
                     idx,
@@ -2552,7 +2553,12 @@ fn render_horizontal_param_impl(
     clippy::cast_precision_loss,
     reason = "UI controls and graph coordinates use approximate floating-point parameter values"
 )]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "GPUI rendering and callback interfaces accept the complete UI context"
+)]
 fn render_param_as_number_input(
+    d: &Ds,
     entity: Entity<AppState>,
     plugin_idx: usize,
     idx: usize,
@@ -2608,7 +2614,7 @@ fn render_param_as_number_input(
         div()
             .flex()
             .flex_col()
-            .gap_1()
+            .gap(d.grid)
             .child(gpui_ui_kit::Text::label(param.name))
             .child(input)
             .into_any_element(),
@@ -3308,9 +3314,7 @@ pub(crate) fn render_file_picker(
     let param_name = param.name;
     let file_button = IconButton::with_child(
         SharedString::from(format!("load-file-btn-{plugin_idx}-{idx}")),
-        Icon::new(IconName::Folder)
-            .small()
-            .color(theme.text_secondary),
+        Icon::for_icon_button(IconName::Folder, IconButtonSize::Sm).color(theme.text_secondary),
     )
     .variant(IconButtonVariant::Outline)
     .size(IconButtonSize::Sm)

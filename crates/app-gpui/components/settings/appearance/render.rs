@@ -6,24 +6,15 @@ use super::types::set_schedule_boundary;
 use crate::components::design::Ds;
 use crate::theme::ThemeAccentPreference;
 use gpui::prelude::*;
-use gpui::{Entity, FontWeight, Rgba, SharedString, div, rems};
+use gpui::{Entity, Rgba, SharedString, div, rems};
 use gpui_themes::TimeOfDay;
-use gpui_ui_kit::{NumberInput, NumberInputSize};
+use gpui_ui_kit::{NumberInput, NumberInputSize, Text};
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Element builders accept owned snapshots and clone handles into deferred callbacks"
-)]
 pub(super) fn render_settings_heading(
-    d: Ds,
-    theme: crate::theme::Theme,
+    theme: &crate::theme::Theme,
     label: impl Into<SharedString>,
 ) -> impl IntoElement {
-    div()
-        .text_size(d.text_base)
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(theme.text_primary)
-        .child(label.into())
+    Text::section_header(label.into()).color(theme.text_primary)
 }
 
 #[expect(
@@ -132,6 +123,7 @@ pub(super) fn render_accent_swatch(
         .flex()
         .items_center()
         .gap(d.gap)
+        .min_h(d.control_sm)
         .px(d.pad_x)
         .py(d.pad_y_half)
         .rounded(d.r_sm)

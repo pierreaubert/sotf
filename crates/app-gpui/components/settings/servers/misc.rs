@@ -3,11 +3,11 @@ use crate::components::design::Ds;
 use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
 use gpui::prelude::*;
-use gpui::{ClickEvent, FontWeight, SharedString, Window, div, px, rems};
+use gpui::{ClickEvent, SharedString, Window, div, px, rems};
 use gpui_ui_kit::{
     Button, ButtonSet, ButtonSetOption, ButtonSetSize, ButtonSize, ButtonVariant, Divider, HStack,
-    IconButton, IconButtonSize, IconButtonVariant, Input, InputSize, QrCode, StackSpacing, Text,
-    TextSize, TextWeight, VStack,
+    IconButton, IconButtonSize, IconButtonVariant, Input, InputSize, QrCode, StackAlign,
+    StackSpacing, Text, VStack,
 };
 use std::rc::Rc;
 
@@ -44,13 +44,7 @@ impl PlayerView {
             .flex()
             .flex_col()
             .gap(d.section_lg)
-            .child(
-                div()
-                    .text_size(d.text_sm)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.text_primary)
-                    .child(text.serves_media),
-            )
+            .child(Text::section_header(text.serves_media).color(theme.text_primary))
             // SOTF API section
             .child(self.render_sotf_api_section(&server_config, &theme, &d, cx))
             // MPD Server section
@@ -103,12 +97,7 @@ impl PlayerView {
             .child(
                 HStack::new()
                     .spacing(StackSpacing::Md)
-                    .child(
-                        Text::new(text.sotf_api)
-                            .size(TextSize::Sm)
-                            .weight(TextWeight::Bold)
-                            .color(theme.text_primary),
-                    )
+                    .child(Text::section_header(text.sotf_api).color(theme.text_primary))
                     .child(div().flex_1())
                     .child(dev_track!(
                         self.preference_toggle(
@@ -270,12 +259,7 @@ impl PlayerView {
             .child(
                 HStack::new()
                     .spacing(StackSpacing::Md)
-                    .child(
-                        Text::new(text.mpd_server)
-                            .size(TextSize::Sm)
-                            .weight(TextWeight::Bold)
-                            .color(theme.text_primary),
-                    )
+                    .child(Text::section_header(text.mpd_server).color(theme.text_primary))
                     .child(div().flex_1())
                     .child(
                         ButtonSet::new("mpd-enabled")
@@ -487,7 +471,7 @@ impl PlayerView {
             )
     }
 
-    #[expect(
+    #[allow(
         clippy::too_many_lines,
         reason = "Keep the declarative layout and its interaction handlers together"
     )]
@@ -527,12 +511,7 @@ impl PlayerView {
             .child(
                 HStack::new()
                     .spacing(StackSpacing::Md)
-                    .child(
-                        Text::new(text.dlna_server)
-                            .size(TextSize::Sm)
-                            .weight(TextWeight::Bold)
-                            .color(theme.text_primary),
-                    )
+                    .child(Text::section_header(text.dlna_server).color(theme.text_primary))
                     .child(div().flex_1())
                     .child(
                         ButtonSet::new("dlna-enabled")
@@ -669,12 +648,8 @@ impl PlayerView {
             .child(
                 HStack::new()
                     .spacing(StackSpacing::Md)
-                    .child(
-                        Text::new(text.remote_players)
-                            .size(TextSize::Sm)
-                            .weight(TextWeight::Bold)
-                            .color(theme.text_primary),
-                    )
+                    .align(StackAlign::Center)
+                    .child(Text::section_header(text.remote_players).color(theme.text_primary))
                     .child(div().flex_1())
                     .child(self.render_scan_sotf_qr_button(theme, d, cx))
                     .child({
@@ -682,7 +657,8 @@ impl PlayerView {
                         let discovery_view = cx.entity().clone();
                         IconButton::with_child(
                             "discover-sotf-remotes",
-                            Icon::new(IconName::RotateCw).color(theme.text_primary),
+                            Icon::for_icon_button(IconName::RotateCw, IconButtonSize::Sm)
+                                .color(theme.text_primary),
                         )
                         .variant(if discovery_running {
                             IconButtonVariant::Ghost
@@ -869,7 +845,7 @@ impl PlayerView {
         {
             Button::new("scan-sotf-remote-qr", text.scan_qr)
                 .variant(ButtonVariant::Secondary)
-                .size(ButtonSize::Xs)
+                .size(ButtonSize::Sm)
                 .theme(theme.to_button_theme())
                 .on_click_event(cx.listener(|_view, _: &ClickEvent, _window, _cx| {
                     unsafe extern "C" {
@@ -886,7 +862,7 @@ impl PlayerView {
         {
             Button::new("scan-sotf-remote-qr", text.scan_qr)
                 .variant(ButtonVariant::Secondary)
-                .size(ButtonSize::Xs)
+                .size(ButtonSize::Sm)
                 .theme(theme.to_button_theme())
                 .on_click_event(cx.listener(|view, _: &ClickEvent, _window, cx| {
                     let weak_state = view.state.downgrade();
@@ -920,7 +896,7 @@ impl PlayerView {
         {
             Button::new("scan-sotf-remote-qr", text.scan_qr)
                 .variant(ButtonVariant::Secondary)
-                .size(ButtonSize::Xs)
+                .size(ButtonSize::Sm)
                 .theme(theme.to_button_theme())
                 .on_click_event(cx.listener(|view, _: &ClickEvent, _window, cx| {
                     view.state.update(cx, |state, _| {
@@ -1215,7 +1191,7 @@ pub(crate) fn server_secret_field(
                 if revealed { "Hide" } else { "Show" },
             )
             .variant(ButtonVariant::Ghost)
-            .size(ButtonSize::Xs)
+            .size(ButtonSize::Sm)
             .theme(theme.to_button_theme())
             .aria_label(reveal_label)
             .on_click(move |_, cx| {

@@ -10,8 +10,8 @@ use gpui::prelude::*;
 use gpui::{SharedString, div, px};
 use gpui_px::line;
 use gpui_ui_kit::{
-    Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, HStack, Progress, ProgressSize,
-    ProgressVariant, StackSpacing, Text, TextSize, TextWeight, VStack,
+    Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, HStack, Heading, Progress,
+    ProgressSize, ProgressVariant, StackSpacing, Text, TextSize, TextWeight, VStack,
 };
 
 macro_rules! dev_track {
@@ -955,12 +955,7 @@ impl PlayerView {
 
         VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.spinorama_configure_optimization)
-                    .color(theme.text_primary)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.spinorama_configure_optimization))
             .child(
                 Text::new(translations.spinorama_set_parameters)
                     .size(TextSize::Xs)
@@ -1122,7 +1117,7 @@ impl PlayerView {
                                         discovery_text.cancel
                                     )
                                     .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Md)
+                                    .size(ButtonSize::Sm)
                                     .full_width(true)
                                     .theme(theme.to_button_theme())
                                     .on_click_event(
@@ -1139,7 +1134,7 @@ impl PlayerView {
                                         discovery_text.generate_speaker_eq,
                                     )
                                     .variant(ButtonVariant::Primary)
-                                    .size(ButtonSize::Md)
+                                    .size(ButtonSize::Sm)
                                     .full_width(true)
                                     .theme(theme.to_button_theme())
                                     .on_click_event(

@@ -1,13 +1,14 @@
 use crate::components::design::Ds;
+use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
 #[cfg(feature = "dev-api")]
 use gpui::Result;
 
 use gpui::prelude::*;
-use gpui::{MouseButton, SharedString, div, px};
+use gpui::{SharedString, div, px};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, HStack, StackAlign, StackSpacing, Text, TextSize,
-    TextWeight, VStack,
+    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, StackAlign, StackSpacing, Text,
+    TextSize, TextWeight, VStack,
 };
 
 macro_rules! dev_track {
@@ -132,11 +133,7 @@ impl PlayerView {
             .when(has_result && !result_is_current, |stack| {
                 stack.child(Text::body(stale_text).color(theme.warning))
             })
-            .child(
-                Text::new(translations.roomeq_export_and_apply)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.roomeq_export_and_apply))
             .child(
                 Text::new(translations.roomeq_export_desc)
                     .size(TextSize::Xs)
@@ -171,6 +168,7 @@ impl PlayerView {
                                 Button::new("apply_to_player", translations.roomeq_apply_to_rack)
                                     .disabled(!result_is_current || application_pending)
                                     .variant(ButtonVariant::Secondary)
+                                    .size(ButtonSize::Sm)
                                     .theme(theme.to_button_theme())
                                     .on_click_event(cx.listener(|view, _, _, cx| {
                                         view.apply_room_eq_to_player(cx);
@@ -203,6 +201,7 @@ impl PlayerView {
                                 Button::new("apply_as_graph", translations.roomeq_apply_as_graph)
                                     .disabled(!result_is_current || application_pending)
                                     .variant(ButtonVariant::Secondary)
+                                    .size(ButtonSize::Sm)
                                     .theme(theme.to_button_theme())
                                     .on_click_event(cx.listener(|view, _, _, cx| {
                                         view.apply_room_eq_as_graph(cx);
@@ -234,6 +233,7 @@ impl PlayerView {
                             .child(
                                 Button::new("backup_rack", translations.roomeq_save_rack_backup)
                                     .variant(ButtonVariant::Secondary)
+                                    .size(ButtonSize::Sm)
                                     .theme(theme.to_button_theme())
                                     .on_click_event(cx.listener(|view, _, _, cx| {
                                         view.save_rack_backup(cx);
@@ -266,34 +266,33 @@ impl PlayerView {
                                         .color(theme.text_secondary),
                                 )
                                 .child(dev_track!(
-                                    div()
-                                        .id("export-format-selector")
-                                        .px(d.pad_x)
-                                        .py(px(6.0)) // intentional: between pad_y_half (4) and pad_y (8), matches rounded(6) selector pill
-                                        .rounded(d.r_md)
-                                        .border_1()
-                                        .border_color(theme.accent)
-                                        .cursor_pointer()
-                                        .hover(|s| s.bg(theme.surface_hover))
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(|view, _, _, cx| {
-                                                view.state.update(cx, |state, _| {
-                                                    let open = &mut state
-                                                        .app
-                                                        .measurement_state
-                                                        .room_eq_state
-                                                        .dropdowns
-                                                        .export_format_open;
-                                                    *open = !*open;
-                                                });
-                                                cx.notify();
-                                            }),
-                                        )
-                                        .child(
-                                            Text::label(format!("{format_name} (.{format_ext})"))
-                                                .color(theme.text_primary),
-                                        ),
+                                    Button::new(
+                                        "export-format-selector",
+                                        format!("{format_name} (.{format_ext})"),
+                                    )
+                                    .size(ButtonSize::Sm)
+                                    .variant(ButtonVariant::Secondary)
+                                    .expanded(format_dropdown_open)
+                                    .custom_icon_right(
+                                        Icon::new(IconName::ChevronDown)
+                                            .xs()
+                                            .color(theme.text_muted),
+                                    )
+                                    .theme(theme.to_button_theme())
+                                    .on_click_event(
+                                        cx.listener(|view, _, _, cx| {
+                                            view.state.update(cx, |state, _| {
+                                                let open = &mut state
+                                                    .app
+                                                    .measurement_state
+                                                    .room_eq_state
+                                                    .dropdowns
+                                                    .export_format_open;
+                                                *open = !*open;
+                                            });
+                                            cx.notify();
+                                        })
+                                    ),
                                     "roomeq.export_target"
                                 ))
                                 .child({
@@ -356,6 +355,10 @@ impl PlayerView {
                             export_content = export_content.child(
                                 div()
                                     .id("export-format-dropdown")
+                                    .flex()
+                                    .flex_col()
+                                    .p(d.grid)
+                                    .gap(d.half_grid)
                                     .w(px(300.0)) // intentional: dropdown layout width
                                     .max_h(px(250.0)) // intentional: dropdown layout height
                                     .overflow_y_scroll()
@@ -367,55 +370,39 @@ impl PlayerView {
                                         |(i, (name, ext))| {
                                             let is_selected = i == selected_format_idx;
                                             let supported = format_supported(i);
-                                            let name = name.to_string();
-                                            let ext = ext.to_string();
-                                            let item = div()
-                                                .id(SharedString::from(format!("export-fmt-{i}")))
-                                                .px(px(10.0)) // intentional: compact dropdown item padding, no matching token
-                                                .py(px(5.0)) // intentional: compact dropdown item padding, no matching token
-                                                .bg(if is_selected {
-                                                    theme.accent_muted
-                                                } else {
-                                                    theme.surface
-                                                })
-                                                .child(
-                                                    Text::new(format!("{name} (.{ext})"))
-                                                        .size(TextSize::Xs)
-                                                        .color(if !supported {
-                                                            theme.text_secondary
-                                                        } else if is_selected {
-                                                            theme.accent
-                                                        } else {
-                                                            theme.text_primary
-                                                        }),
-                                                );
+                                            let item = Button::new(
+                                                SharedString::from(format!("export-fmt-{i}")),
+                                                format!("{name} (.{ext})"),
+                                            )
+                                            .size(ButtonSize::Sm)
+                                            .full_width(true)
+                                            .variant(if is_selected {
+                                                ButtonVariant::Primary
+                                            } else {
+                                                ButtonVariant::Ghost
+                                            })
+                                            .disabled(!supported)
+                                            .theme(theme.to_button_theme());
                                             if supported {
                                                 dev_track!(
-                                                    item.cursor_pointer()
-                                                        .hover(|s| s.bg(theme.surface_hover))
-                                                        .on_mouse_down(MouseButton::Left, {
-                                                            cx.listener(move |view, _, _, cx| {
-                                                                view.state.update(
-                                                                    cx,
-                                                                    |state, _| {
-                                                                        state
-                                                                            .app
-                                                                            .measurement_state
-                                                                            .room_eq_state
-                                                                            .export_format_index =
-                                                                            i;
-                                                                        state
-                                                                            .app
-                                                                            .measurement_state
-                                                                            .room_eq_state
-                                                                            .dropdowns
-                                                                            .export_format_open =
-                                                                            false;
-                                                                    },
-                                                                );
-                                                                cx.notify();
-                                                            })
-                                                        }),
+                                                    item.on_click_event(cx.listener(
+                                                        move |view, _, _, cx| {
+                                                            view.state.update(cx, |state, _| {
+                                                                state
+                                                                    .app
+                                                                    .measurement_state
+                                                                    .room_eq_state
+                                                                    .export_format_index = i;
+                                                                state
+                                                                    .app
+                                                                    .measurement_state
+                                                                    .room_eq_state
+                                                                    .dropdowns
+                                                                    .export_format_open = false;
+                                                            });
+                                                            cx.notify();
+                                                        },
+                                                    )),
                                                     format!("roomeq.export_target.{i}")
                                                 )
                                                 .into_any_element()

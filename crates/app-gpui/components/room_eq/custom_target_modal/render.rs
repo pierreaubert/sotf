@@ -372,6 +372,7 @@ impl PlayerView {
                     .child(
                         div()
                             .flex()
+                            .items_center()
                             .gap(d.gap)
                             .justify_end()
                             .child(

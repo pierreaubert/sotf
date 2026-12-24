@@ -4,10 +4,11 @@ use crate::app::i18n::HeadphoneIdentityTranslations;
 use crate::app::types::headphone_eq::HeadphoneMeasurementSource;
 use crate::components::autoeq::HEADPHONE_TARGET_CURVE_OPTIONS;
 use crate::components::design::Ds;
+use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
 use gpui::div;
 use gpui::prelude::*;
-use gpui_ui_kit::{Button, ButtonVariant, Text};
+use gpui_ui_kit::{Button, ButtonSize, ButtonVariant, Text};
 
 impl PlayerView {
     #[expect(
@@ -35,9 +36,22 @@ impl PlayerView {
             .iter()
             .any(|section| section == "measurement-identity");
         let button = Button::new("headphone-measurement-identity", text.title)
-            .icon_left(if expanded { "▾" } else { "▸" })
+            .custom_icon_left(
+                Icon::new(if expanded {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                })
+                .xs()
+                .color(if expanded {
+                    theme.text_on_accent
+                } else {
+                    theme.text_secondary
+                }),
+            )
             .selected(expanded)
             .variant(ButtonVariant::Ghost)
+            .size(ButtonSize::Sm)
             .theme(theme.to_button_theme())
             .on_click_event(cx.listener(|view, _, _, cx| {
                 view.state.update(cx, |state, _| {

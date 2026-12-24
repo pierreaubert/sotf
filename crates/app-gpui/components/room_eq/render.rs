@@ -1987,7 +1987,6 @@ fn render_linear_phase_taps_controls(
                     cx.notify();
                 });
             })
-            .build()
     };
 
     div()
@@ -3298,8 +3297,7 @@ fn render_group_delay_graph(
     if before_values.is_some()
         && let Some(ref av) = after_values
     {
-        chart_builder =
-            chart_builder.add_series(av, Some("After (computed)"), ORANGE, 1.5, 0.9);
+        chart_builder = chart_builder.add_series(av, Some("After (computed)"), ORANGE, 1.5, 0.9);
     }
 
     let chart_element: Option<gpui::AnyElement> = chart_builder

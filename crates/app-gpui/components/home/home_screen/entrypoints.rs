@@ -1,6 +1,7 @@
 use crate::app::actions::{AddDirectory, PlayPause};
 use crate::app::i18n::{DesktopTranslations, HomeEntryTranslations};
 use crate::app::{Screen, SettingsTab};
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::ui::PlayerView;
 use gpui::prelude::*;
@@ -65,10 +66,7 @@ impl PlayerView {
                     .child(Text::section_header(title))
                     .child(Text::body(format!("{artist} · {}", item.album.title)))
                     .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(d.gap)
+                        toolbar_row(&d)
                             .child(tracked!(
                                 Button::new(
                                     "home-resume",
@@ -116,7 +114,7 @@ impl PlayerView {
         let d = Ds::from_cx(cx);
         let theme = state.app.ui_state.theme.clone();
         let labels = HomeEntryTranslations::for_language(state.app.ui_state.language);
-        let mut actions = div().flex().flex_wrap().gap(d.gap);
+        let mut actions = toolbar_row(&d);
         #[cfg(not(target_os = "tvos"))]
         {
             actions = actions.child(tracked!(

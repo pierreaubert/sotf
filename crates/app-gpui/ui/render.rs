@@ -1162,11 +1162,10 @@ impl PlayerView {
             .child({
                 let toggle = gpui_ui_kit::IconButton::with_child(
                     "app-sidebar-toggle",
-                    Icon::new(toggle_icon)
-                        .size(IconSize::Sm)
+                    Icon::for_icon_button(toggle_icon, gpui_ui_kit::IconButtonSize::Md)
                         .color(theme.text_muted),
                 )
-                .size(gpui_ui_kit::IconButtonSize::Custom(32))
+                .size(gpui_ui_kit::IconButtonSize::Md)
                 .variant(gpui_ui_kit::IconButtonVariant::Ghost)
                 .theme(theme.to_icon_button_theme())
                 .aria_label(toggle_label)
@@ -1402,11 +1401,18 @@ impl PlayerView {
                     },
                 )
                 .custom_icon_left(
-                    Icon::new(IconName::Speaker)
-                        .size(IconSize::Sm)
+                    Icon::for_button(IconName::Speaker, gpui_ui_kit::ButtonSize::Md)
                         .color(theme.text_secondary),
                 )
-                .icon_right(if open { "⌄" } else { "⌃" })
+                .custom_icon_right(
+                    Icon::new(if open {
+                        IconName::ChevronDown
+                    } else {
+                        IconName::ChevronUp
+                    })
+                    .xs()
+                    .color(theme.text_secondary),
+                )
                 .size(gpui_ui_kit::ButtonSize::Md)
                 .variant(gpui_ui_kit::ButtonVariant::Outline)
                 .full_width(true)

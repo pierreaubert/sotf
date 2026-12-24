@@ -5,6 +5,7 @@ use crate::app::i18n::AudioDeviceTranslations;
 use crate::app::state::audio_device::{HalConfig, format_buffer_size, format_sample_rate};
 #[cfg(all(target_os = "macos", feature = "hal"))]
 use crate::app::types::PlaybackSource;
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::ui::PlayerView;
 #[cfg(all(target_os = "macos", feature = "hal"))]
@@ -15,7 +16,7 @@ use gpui::{
     AnyElement, App, FontWeight, MouseButton, MouseUpEvent, ObjectFit, Rgba, SharedString, div,
     img, rems,
 };
-use gpui_ui_kit::{Button, ButtonSize, ButtonVariant, Select, SelectOption};
+use gpui_ui_kit::{Button, ButtonSize, ButtonVariant, Select, SelectOption, SelectSize};
 use gpui_ui_kit::{HStack, StackAlign, StackSpacing, Text, VStack};
 
 impl PlayerView {
@@ -444,10 +445,7 @@ impl PlayerView {
                 element.child(Text::body(error).color(theme.error))
             })
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(d.gap)
+                toolbar_row(&d)
                     .child(
                         Button::new("audio-output-discard", text.discard_routing)
                             .disabled(disabled)
@@ -574,6 +572,7 @@ impl PlayerView {
         let view_highlight = cx.entity().downgrade();
         let selector = Select::new("audio-output-device")
             .label(translations.devices_title)
+            .size(SelectSize::Sm)
             .options(options)
             .selected(selected)
             .is_open(devices.output_ui.open)
@@ -660,7 +659,7 @@ impl PlayerView {
             content = content
                 .child(Text::label(text.audio_source))
                 .child({
-                    let mut choices = div().flex().flex_wrap().gap(d.gap);
+                    let mut choices = toolbar_row(&d);
                     for (systemwide, key, label) in [
                         (false, "file", text.file_player),
                         (true, "hal", text.hal_device),
@@ -698,13 +697,11 @@ impl PlayerView {
                             )
                         } else {
                             button
-                                .build()
-                                .text_size(d.text_sm)
-                                .px(d.pad_x)
-                                .py(d.pad_y_half)
-                                .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
-                                    change_source(view, window, cx);
-                                }))
+                                .on_click_event(cx.listener(
+                                    move |view, _: &ClickEvent, window, cx| {
+                                        change_source(view, window, cx);
+                                    },
+                                ))
                                 .into_any_element()
                         };
                         #[cfg(feature = "dev-api")]
@@ -771,6 +768,7 @@ impl PlayerView {
                         div()
                             .flex()
                             .flex_wrap()
+                            .items_center()
                             .gap(d.gap_md)
                             .child({
                                 // Sample Rate selector
@@ -782,6 +780,7 @@ impl PlayerView {
                                 let view_for_highlight = view_entity.clone();
                                 Select::new("hal-sample-rate")
                                     .label(text.sample_rate)
+                                    .size(SelectSize::Sm)
                                     .options(sample_rate_options)
                                     .selected(hal_config.sample_rate.to_string())
                                     .is_open(hal_dropdowns.sample_rate_open)
@@ -846,6 +845,7 @@ impl PlayerView {
                                 let view_for_highlight = view_entity.clone();
                                 Select::new("hal-channel-count")
                                     .label(text.channels)
+                                    .size(SelectSize::Sm)
                                     .options(channel_options)
                                     .selected(hal_config.channel_count.to_string())
                                     .is_open(hal_dropdowns.channel_count_open)
@@ -910,6 +910,7 @@ impl PlayerView {
                                 let view_for_highlight = view_entity.clone();
                                 Select::new("hal-buffer-size")
                                     .label(text.buffer_size)
+                                    .size(SelectSize::Sm)
                                     .options(buffer_options)
                                     .selected(hal_config.buffer_frames.to_string())
                                     .is_open(hal_dropdowns.buffer_size_open)

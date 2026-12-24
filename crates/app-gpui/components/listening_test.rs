@@ -25,6 +25,7 @@ macro_rules! dev_track {
     }};
 }
 use crate::app::state::plugin::{ABPathTarget, EarTrainingSurface, ListeningWorkspacePhase};
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::components::graphs::response_graphs::{
     ChartConfig, Series, channel_color, render_line_chart,
@@ -184,10 +185,7 @@ impl PlayerView {
                                     .child(Text::caption(subtitle).color(theme.text_secondary)),
                             )
                             .child(
-                                div()
-                                    .flex()
-                                    .flex_wrap()
-                                    .gap(d.grid)
+                                toolbar_row(&d)
                                     .child(
                                         Button::new(
                                             "ear-training-learning-app",
@@ -254,11 +252,8 @@ impl PlayerView {
                     })
                     .when(is_learning, |header| {
                         header.child(
-                            div()
+                            toolbar_row(&d)
                                 .id("ear-training-learning-navigation")
-                                .flex()
-                                .flex_wrap()
-                                .gap(d.grid)
                                 .child(dev_track!(
                                     Button::new("ear-training-eq-mode", eq_text.title)
                                         .size(ButtonSize::Sm)
@@ -955,10 +950,7 @@ impl PlayerView {
                             ),
                     )
                     .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(d.gap)
+                        toolbar_row(&d)
                             .child(self.listening_test_file_button(
                                 "listening-load-session",
                                 translations.setup.load_session,
@@ -1142,6 +1134,7 @@ impl PlayerView {
                                 div()
                                     .flex()
                                     .flex_wrap()
+                                    .items_center()
                                     .gap(d.grid)
                                     .child(self.listening_metric_button(
                                         "listening-metric-momentary",
@@ -1207,7 +1200,7 @@ impl PlayerView {
                                     "listening-use-current-position",
                                     level_text.use_current_position,
                                 )
-                                .size(ButtonSize::Xs)
+                                .size(ButtonSize::Sm)
                                 .variant(ButtonVariant::Secondary)
                                 .theme(theme.to_button_theme())
                                 .on_click_event(cx.listener(|view, _, _, cx| {
@@ -1342,9 +1335,7 @@ impl PlayerView {
                     )
                     .when(trial_ready && pending_mode.is_none(), |panel| {
                         panel.child(
-                            div()
-                                .flex()
-                                .gap(d.gap)
+                            toolbar_row(&d)
                                 .child(self.listening_trial_button(
                                     "start-blind-ab",
                                     translations.trial.start_blind_ab,
@@ -1571,7 +1562,7 @@ impl PlayerView {
             .eq_session
             .as_ref()
             .map_or(0, |session| session.config.trial_count);
-        let mut answers = div().flex().flex_wrap().gap(d.gap);
+        let mut answers = toolbar_row(&d);
         for (index, (answer_label, is_answer)) in answer_labels.iter().enumerate() {
             let is_selected = index == selected_band;
             let label = if *is_answer {
@@ -1826,10 +1817,7 @@ impl PlayerView {
                             })
                             .when(complete, |panel| {
                                 panel.child(
-                                    div()
-                                        .flex()
-                                        .flex_wrap()
-                                        .gap(d.gap)
+                                    toolbar_row(&d)
                                         .child(dev_track!(
                                             Button::new("eq-practice-retry", eq_text.restart)
                                                 .size(ButtonSize::Sm)
@@ -1869,10 +1857,7 @@ impl PlayerView {
                                 let text =
                                     &self.state.read(cx).app.ui_state.translations.listening_test;
                                 panel.child(
-                                    div()
-                                        .flex()
-                                        .flex_wrap()
-                                        .gap(d.gap)
+                                    toolbar_row(&d)
                                         .child(dev_track!(
                                             Button::new(
                                                 "eq-practice-pause",
@@ -1909,10 +1894,7 @@ impl PlayerView {
                                         .gap(d.gap)
                                         .child(Text::body(format!("{}: {submitted}", lifecycle[4])))
                                         .child(
-                                            div()
-                                                .flex()
-                                                .flex_wrap()
-                                                .gap(d.gap)
+                                            toolbar_row(&d)
                                                 .child(dev_track!(
                                                     Button::new("eq-practice-keep", lifecycle[1])
                                                         .size(ButtonSize::Sm)
@@ -1946,10 +1928,7 @@ impl PlayerView {
                             })
                             .when(has_question && !complete && !locked, |panel| {
                                 panel.child(
-                                    div()
-                                        .flex()
-                                        .flex_wrap()
-                                        .gap(d.gap)
+                                    toolbar_row(&d)
                                         .child(dev_track!(
                                             Button::new(
                                                 "eq-training-original",
@@ -2002,10 +1981,7 @@ impl PlayerView {
                                 ))
                             })
                             .child(
-                                div()
-                                    .flex()
-                                    .flex_wrap()
-                                    .gap(d.gap)
+                                toolbar_row(&d)
                                     .when(has_question && !answered && !locked, |row| {
                                         row.child(dev_track!(
                                             Button::new(
@@ -2102,10 +2078,7 @@ impl PlayerView {
                 ))
             })
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(d.grid)
+                toolbar_row(&d)
                     .child(dev_track!(
                         Button::new("eq-source-add", eq_text.learning.add_current)
                             .size(ButtonSize::Sm)
@@ -2465,10 +2438,7 @@ impl PlayerView {
                     .child(Text::caption(summary)),
             )
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(d.gap)
+                toolbar_row(&d)
                     .child({
                         let button = Button::new(
                             SharedString::from(format!("capture-listening-{suffix}")),
@@ -2516,6 +2486,7 @@ impl PlayerView {
                             div()
                                 .flex()
                                 .flex_wrap()
+                                .items_center()
                                 .gap(d.grid)
                                 .child(
                                     Button::new(
@@ -2629,85 +2600,98 @@ impl PlayerView {
                                     .flex_wrap()
                                     .items_center()
                                     .justify_between()
+                                    .gap(d.grid)
                                     .child(Text::caption(format!("{node_id} · {editor_label}")))
                                     .child(
-                                        Button::new(
-                                            SharedString::from(format!(
-                                                "listening-cancel-node-{suffix}"
-                                            )),
-                                            translations.setup.cancel,
-                                        )
-                                        .size(ButtonSize::Xs)
-                                        .variant(ButtonVariant::Secondary)
-                                        .theme(theme.to_button_theme())
-                                        .on_click_event(
-                                            move |_, _, cx| {
-                                                state_for_cancel.update(cx, |state, _| {
-                                                    let listening = &mut state
-                                                        .app
-                                                        .plugin_state
-                                                        .listening_test_state;
-                                                    listening.editing_path_target = None;
-                                                    listening.editing_path_node_id = None;
-                                                    listening.editing_path_parameters.clear();
-                                                });
-                                            },
-                                        ),
-                                    )
-                                    .child(
-                                        Button::new(
-                                            SharedString::from(format!(
-                                                "listening-close-node-{suffix}"
-                                            )),
-                                            translations.setup.done,
-                                        )
-                                        .size(ButtonSize::Xs)
-                                        .variant(ButtonVariant::Secondary)
-                                        .theme(theme.to_button_theme())
-                                        .on_click_event(
-                                            move |_, _, cx| {
-                                                state_for_close.update(cx, |state, _| {
-                                        let draft = state
-                                            .app
-                                            .plugin_state
-                                            .listening_test_state
-                                            .editing_path_parameters
-                                            .clone();
-                                        let valid_draft = matches!(
-                                            serde_json::from_str::<serde_json::Value>(&draft),
-                                            Ok(parameters) if parameters.is_object()
-                                        );
-                                        if !valid_draft {
-                                            let localized = state
-                                                .app
-                                                .ui_state
-                                                .translations
-                                                .listening_test
-                                                .status
-                                                .clone();
-                                            state
-                                                .app
-                                                .plugin_state
-                                                .listening_test_state
-                                                .status = localized.params_invalid.into();
-                                            return;
-                                        }
-                                        update_listening_node_parameters(
-                                            state,
-                                            target,
-                                            &node_id_for_close,
-                                            draft,
-                                        );
-                                        let listening = &mut state
-                                            .app
-                                            .plugin_state
-                                                        .listening_test_state;
-                                                    listening.editing_path_target = None;
-                                                    listening.editing_path_node_id = None;
-                                                    listening.editing_path_parameters.clear();
-                                                });
-                                            },
-                                        ),
+                                        div()
+                                            .flex()
+                                            .flex_wrap()
+                                            .items_center()
+                                            .gap(d.grid)
+                                            .child(
+                                                Button::new(
+                                                    SharedString::from(format!(
+                                                        "listening-cancel-node-{suffix}"
+                                                    )),
+                                                    translations.setup.cancel,
+                                                )
+                                                .size(ButtonSize::Xs)
+                                                .variant(ButtonVariant::Secondary)
+                                                .theme(theme.to_button_theme())
+                                                .on_click_event(
+                                                    move |_, _, cx| {
+                                                        state_for_cancel.update(cx, |state, _| {
+                                                            let listening = &mut state
+                                                                .app
+                                                                .plugin_state
+                                                                .listening_test_state;
+                                                            listening.editing_path_target = None;
+                                                            listening.editing_path_node_id = None;
+                                                            listening
+                                                                .editing_path_parameters
+                                                                .clear();
+                                                        });
+                                                    },
+                                                ),
+                                            )
+                                            .child(
+                                                Button::new(
+                                                    SharedString::from(format!(
+                                                        "listening-close-node-{suffix}"
+                                                    )),
+                                                    translations.setup.done,
+                                                )
+                                                .size(ButtonSize::Xs)
+                                                .variant(ButtonVariant::Secondary)
+                                                .theme(theme.to_button_theme())
+                                                .on_click_event(
+                                                    move |_, _, cx| {
+                                                        state_for_close.update(cx, |state, _| {
+                                                            let draft = state
+                                                                .app
+                                                                .plugin_state
+                                                                .listening_test_state
+                                                                .editing_path_parameters
+                                                                .clone();
+                                                            let valid_draft = matches!(
+                                                                serde_json::from_str::<serde_json::Value>(&draft),
+                                                                Ok(parameters) if parameters.is_object()
+                                                            );
+                                                            if !valid_draft {
+                                                                let localized = state
+                                                                    .app
+                                                                    .ui_state
+                                                                    .translations
+                                                                    .listening_test
+                                                                    .status
+                                                                    .clone();
+                                                                state
+                                                                    .app
+                                                                    .plugin_state
+                                                                    .listening_test_state
+                                                                    .status =
+                                                                    localized.params_invalid.into();
+                                                                return;
+                                                            }
+                                                            update_listening_node_parameters(
+                                                                state,
+                                                                target,
+                                                                &node_id_for_close,
+                                                                draft,
+                                                            );
+                                                            let listening = &mut state
+                                                                .app
+                                                                .plugin_state
+                                                                .listening_test_state;
+                                                            listening.editing_path_target = None;
+                                                            listening.editing_path_node_id = None;
+                                                            listening
+                                                                .editing_path_parameters
+                                                                .clear();
+                                                        });
+                                                    },
+                                                ),
+                                            ),
                                     ),
                             )
                             .child(
@@ -2764,7 +2748,7 @@ impl PlayerView {
             .listening_test
             .trial
             .clone();
-        let mut row = div().flex().flex_wrap().gap(d.gap);
+        let mut row = toolbar_row(&d);
         let cues: &[(TrialCue, &str)] = match mode {
             TrialMode::BlindAb => &[
                 (TrialCue::First, translations.play_first),
@@ -2802,6 +2786,7 @@ impl PlayerView {
         let mut menu = div()
             .flex()
             .flex_wrap()
+            .items_center()
             .gap(d.grid)
             .p(d.pad_y)
             .rounded(d.r_sm)
@@ -3087,6 +3072,7 @@ impl PlayerView {
             .child(
                 div()
                     .flex()
+                    .items_center()
                     .gap(d.grid)
                     .child(
                         Button::new(
@@ -3486,7 +3472,7 @@ impl PlayerView {
                 (TrialAnswer::B, translations.x_is_b),
             ],
         };
-        let mut row = div().flex().flex_wrap().gap(d.gap);
+        let mut row = toolbar_row(&d);
         for &(answer, label) in answers {
             let theme = self.state.read(cx).app.ui_state.theme.clone();
             let selected = self

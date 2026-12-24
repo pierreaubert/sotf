@@ -9,7 +9,9 @@ use crate::components::design::Ds;
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{AnyElement, SharedString, div, rems};
-use gpui_ui_kit::{Button, ButtonSize, ButtonVariant, ScrollArea, Select, SelectOption, Text};
+use gpui_ui_kit::{
+    Button, ButtonSize, ButtonVariant, ScrollArea, Select, SelectOption, SelectSize, Text,
+};
 
 fn recording_config_confirmation_labels(
     language: crate::app::i18n::Language,
@@ -108,7 +110,7 @@ impl PlayerView {
                 let status = div()
                     .flex()
                     .flex_col()
-                    .gap_1()
+                    .gap(d.grid)
                     .p(d.pad_x)
                     .when(current, |element| {
                         element.child(Text::body(export.calculated))
@@ -302,6 +304,7 @@ impl PlayerView {
         };
         let count = labels.len();
         let selector = Select::new("workflow-step")
+            .size(SelectSize::Sm)
             .label(format!("{title} · {} / {count}", current + 1))
             .options(
                 labels

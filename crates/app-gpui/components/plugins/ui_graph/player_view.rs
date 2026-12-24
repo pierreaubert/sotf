@@ -26,8 +26,8 @@ use gpui::{Bounds, point, size};
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, AppContext, DragMoveEvent, FontWeight, MouseButton, MouseUpEvent, SharedString,
-    Window, canvas, div, px, rems,
+    AnyElement, AppContext, DragMoveEvent, FontWeight, MouseButton, SharedString, Window, canvas,
+    div, px, rems,
 };
 use gpui_ui_kit::workflow::{Position, WorkflowCanvas, WorkflowNodeData};
 use gpui_ui_kit::{
@@ -408,7 +408,19 @@ impl PlayerView {
                 div()
                     .child(super::connections::track_routing_button(
                         Button::new("routing-signal-details", label)
-                            .icon_left(if open { "▾" } else { "▸" })
+                            .custom_icon_left(
+                                Icon::new(if open {
+                                    IconName::ChevronDown
+                                } else {
+                                    IconName::ChevronRight
+                                })
+                                .xs()
+                                .color(if open {
+                                    theme.text_on_accent
+                                } else {
+                                    theme.text_secondary
+                                }),
+                            )
                             .selected(open)
                             .expanded(open)
                             .aria_label(label)
@@ -847,6 +859,7 @@ impl PlayerView {
     ) -> impl IntoElement {
         let d = Ds::from_cx(cx);
         let theme = self.state.read(cx).app.ui_state.theme.clone();
+        let studio_label = self.state.read(cx).app.ui_state.translations.screen_studio;
         let graph_text =
             PluginGraphTranslations::for_language(self.state.read(cx).app.ui_state.language);
 
@@ -876,7 +889,6 @@ impl PlayerView {
 
         let state_for_home = self.state.clone();
         let text_muted = theme.text_muted;
-        let surface_hover = theme.surface_hover;
         let selected_count = self
             .state
             .read(cx)
@@ -908,22 +920,19 @@ impl PlayerView {
             .border_color(theme.border)
             // Home button on the left
             .child(
-                div()
-                    .id("graph-home-button")
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .w(rems(2.5))
-                    .h(rems(2.0))
-                    .cursor_pointer()
-                    .rounded(d.r_md)
-                    .hover(move |s| s.bg(surface_hover))
-                    .child(Icon::new(IconName::Home).color(text_muted))
-                    .on_mouse_down(MouseButton::Left, move |_event, _window, cx| {
-                        state_for_home.update(cx, |state, _cx| {
-                            state.app.set_screen(Screen::StudioHub, "RoutingClose");
-                        });
-                    }),
+                IconButton::with_child(
+                    "graph-home-button",
+                    Icon::for_icon_button(IconName::Home, IconButtonSize::Sm).color(text_muted),
+                )
+                .size(IconButtonSize::Sm)
+                .variant(IconButtonVariant::Ghost)
+                .theme(theme.to_icon_button_theme())
+                .aria_label(studio_label)
+                .on_click_event(move |_event, _window, cx| {
+                    state_for_home.update(cx, |state, _cx| {
+                        state.app.set_screen(Screen::StudioHub, "RoutingClose");
+                    });
+                }),
             )
             // Title and stats
             .child(
@@ -1031,36 +1040,26 @@ impl PlayerView {
                     )
                     // Reset view button
                     .child(
-                        div()
-                            .id("reset-view")
-                            .px(d.pad_y)
-                            .py(d.pad_y_half)
-                            .rounded(d.r_md)
-                            .bg(theme.surface)
-                            .text_size(d.text_xs)
-                            .text_color(theme.text_secondary)
-                            .cursor_pointer()
-                            .hover(|s| s.bg(theme.surface_hover))
-                            .on_mouse_up(
-                                MouseButton::Left,
-                                cx.listener(|view, _: &MouseUpEvent, _window, cx| {
-                                    if let Some(canvas) = view
-                                        .state
-                                        .read(cx)
-                                        .app
-                                        .plugin_state
-                                        .graph_state
-                                        .workflow_canvas
-                                        .clone()
-                                    {
-                                        canvas.update(cx, |canvas, cx| {
-                                            canvas.reset_viewport(cx);
-                                        });
-                                    }
-                                    cx.notify();
-                                }),
-                            )
-                            .child(graph_text.nodes.reset_view),
+                        Button::new("reset-view", graph_text.nodes.reset_view)
+                            .size(ButtonSize::Sm)
+                            .variant(ButtonVariant::Secondary)
+                            .theme(theme.to_button_theme())
+                            .on_click_event(cx.listener(|view, _event, _window, cx| {
+                                if let Some(canvas) = view
+                                    .state
+                                    .read(cx)
+                                    .app
+                                    .plugin_state
+                                    .graph_state
+                                    .workflow_canvas
+                                    .clone()
+                                {
+                                    canvas.update(cx, |canvas, cx| {
+                                        canvas.reset_viewport(cx);
+                                    });
+                                }
+                                cx.notify();
+                            })),
                     ),
             )
     }
@@ -1394,7 +1393,11 @@ impl PlayerView {
                                         let state = state_for_config.clone();
                                         IconButton::with_child(
                                             "graph-node-config",
-                                            Icon::new(IconName::Settings).small().color(
+                                            Icon::for_icon_button(
+                                                IconName::Settings,
+                                                IconButtonSize::Sm,
+                                            )
+                                            .color(
                                                 if graph_config_open {
                                                     theme.text_on_accent
                                                 } else {

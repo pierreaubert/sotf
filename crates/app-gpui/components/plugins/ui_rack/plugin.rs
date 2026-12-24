@@ -812,7 +812,6 @@ impl PlayerView {
                                         .justify_start()
                                         .py(d.half_grid)
                                         .px(d.half_grid)
-                                        .gap_0()
                                         .h_full()
                                         .border_r_1()
                                         .border_color(theme_c.border)
@@ -830,14 +829,23 @@ impl PlayerView {
                         .child(dev_track!(
                             IconButton::with_child(
                                                         ("plugin-active", idx),
-                                                        div().text_size(d.text_xs).child(if enabled { "ON" } else { "OFF" }),
+                                                        Icon::for_icon_button(
+                                                            IconName::Power,
+                                                            IconButtonSize::Xs,
+                                                        )
+                                                        .color(if enabled {
+                                                            active_theme.text_on_accent
+                                                        } else {
+                                                            active_theme.text_muted
+                                                        }),
                                                     )
                                                     .variant(if enabled {
                                                         IconButtonVariant::Filled
                                                     } else {
                                                         IconButtonVariant::Outline
                                                     })
-                                                    .size(IconButtonSize::Custom(24))
+                                                    .selected(enabled)
+                                                    .size(IconButtonSize::Xs)
                                                     .theme(active_theme.to_icon_button_theme())
                                                     .aria_label(active_tooltip)
                                 .on_click_event(move |_event, _window, cx| {
@@ -874,14 +882,18 @@ impl PlayerView {
                                                 .child(
                                                     IconButton::with_child(
                                                         ("plugin-presets", idx),
-                                                        Icon::new(IconName::Folder).small().color(preset_theme.text_primary),
+                                                        Icon::for_icon_button(
+                                                            IconName::Folder,
+                                                            IconButtonSize::Xs,
+                                                        )
+                                                        .color(preset_theme.text_primary),
                                                     )
                                                     .variant(if preset_open == Some(idx) {
                                                         IconButtonVariant::Filled
                                                     } else {
                                                         IconButtonVariant::Outline
                                                     })
-                                                    .size(IconButtonSize::Custom(24))
+                                                    .size(IconButtonSize::Xs)
                                                     .theme(preset_theme.to_icon_button_theme())
                                                     .aria_label(preset_tooltip)
                                                     .on_click_event(move |_event, _window, cx| {
@@ -936,17 +948,26 @@ impl PlayerView {
                                                     .child(
                                                         dev_track!(IconButton::with_child(
                                                             ("plugin-close", idx),
-                                                            div()
-                                                                .text_size(d.text_xs)
-                                                                .font_weight(FontWeight::BOLD)
-                                                                .child(if confirming { "?" } else { "X" }),
+                                                            Icon::for_icon_button(
+                                                                if confirming {
+                                                                    IconName::AlertTriangle
+                                                                } else {
+                                                                    IconName::X
+                                                                },
+                                                                IconButtonSize::Xs,
+                                                            )
+                                                            .color(if confirming {
+                                                                remove_theme.warning
+                                                            } else {
+                                                                remove_theme.text_primary
+                                                            }),
                                                         )
                                                         .variant(if confirming {
                                                             IconButtonVariant::Filled
                                                         } else {
                                                             IconButtonVariant::Outline
                                                         })
-                                                        .size(IconButtonSize::Custom(24))
+                                                        .size(IconButtonSize::Xs)
                                                         .theme(remove_theme.to_icon_button_theme())
                                                         .aria_label(remove_tooltip)
                                                         .on_click_event(move |_event, _window, cx| {
@@ -1349,9 +1370,6 @@ impl PlayerView {
                     .child({
                         let state_for_load = self.state.clone();
                         let state_for_save = self.state.clone();
-                        let text_muted = theme.text_muted;
-                        let surface_hover = theme.surface_hover;
-                        let save_surface_hover = theme.surface_hover;
                         div()
                             .w(rems(10.75))
                             .h(rems(6.5))
@@ -1372,18 +1390,11 @@ impl PlayerView {
                                     .justify_end()
                                     .gap(d.grid)
                                     .child(
-                                        div()
-                                            .id("rack-load-preset")
-                                            .cursor_pointer()
-                                            .rounded(d.r_md)
-                                            .px(d.pad_y)
-                                            .py(d.pad_y_half)
-                                            .text_size(d.text_xs)
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(text_muted)
-                                            .hover(move |s| s.bg(surface_hover))
-                            .child(text.load)
-                                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                        Button::new("rack-load-preset", text.load)
+                                            .variant(ButtonVariant::Ghost)
+                                            .size(ButtonSize::Xs)
+                                            .theme(theme.to_button_theme())
+                                            .on_click_event(move |_, _, cx| {
                                                 state_for_load.update(cx, |state, _cx| {
                                                     state.app.refresh_plugin_presets();
                                                     state.app.input_state.plugin_file_input.clear();
@@ -1392,20 +1403,16 @@ impl PlayerView {
                                                 });
                                             }),
                                     )
-                                    .child(div().text_size(d.text_xs).child("|"))
                                     .child(
-                                        div()
-                                            .id("rack-save-preset")
-                                            .cursor_pointer()
-                                            .rounded(d.r_md)
-                                            .px(d.pad_y)
-                                            .py(d.pad_y_half)
-                                            .text_size(d.text_xs)
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(text_muted)
-                                            .hover(move |s| s.bg(save_surface_hover))
-                            .child(text.save)
-                                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                        // intentional: 1px hairline divider
+                                        div().w(px(1.0)).h(d.text_sm).bg(theme.border),
+                                    )
+                                    .child(
+                                        Button::new("rack-save-preset", text.save)
+                                            .variant(ButtonVariant::Ghost)
+                                            .size(ButtonSize::Xs)
+                                            .theme(theme.to_button_theme())
+                                            .on_click_event(move |_, _, cx| {
                                                 state_for_save.update(cx, |state, _cx| {
                                                     state.app.refresh_plugin_presets();
                                                     state.app.input_state.plugin_file_input.clear();
@@ -1756,7 +1763,7 @@ impl PlayerView {
                 let rack_scroll = self.scroll.rack_modules.clone();
                 let icon = plugin_icon(&pt, false, false);
                 let button = Button::new(add_element_id, name)
-                    .custom_icon_left(Icon::new(icon).small().color(color))
+                    .custom_icon_left(Icon::for_button(icon, ButtonSize::Md).color(color))
                     .aria_label(name)
                     .variant(ButtonVariant::Outline)
                     .size(ButtonSize::Md)
@@ -2237,9 +2244,11 @@ impl PlayerView {
                                         .child(
                                             dev_track!(IconButton::with_child(
                                                 "rack-plugin-config",
-                                                Icon::new(IconName::Settings)
-                                                    .size(IconSize::Sm)
-                                                    .color(gear_theme.text_primary),
+                                                Icon::for_icon_button(
+                                                    IconName::Settings,
+                                                    IconButtonSize::Sm,
+                                                )
+                                                .color(gear_theme.text_primary),
                                             )
                                             .variant(IconButtonVariant::Filled)
                                             .size(IconButtonSize::Sm)
@@ -2756,7 +2765,6 @@ impl PlayerView {
                     .flex()
                     .items_stretch()
                     .justify_center()
-                    .gap_0()
                     .flex_1()
                     .w_full()
                     .min_h(rems(18.75))

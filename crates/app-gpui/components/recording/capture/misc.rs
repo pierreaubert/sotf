@@ -1,15 +1,16 @@
 // intentional-file: fixed pixel values here are graph and plugin control geometry.
 use crate::app::i18n::RecordingTranslations;
 use crate::app::types::{ChannelRecordingState, RecordingResult, RecordingSignalType};
+use crate::components::action_row::{dialog_actions_row, equal_action_slot};
 use crate::components::design::Ds;
 use crate::components::icons::{Icon, IconName, IconSize};
 use crate::ui::PlayerView;
 use gpui::prelude::*;
-use gpui::{AnyElement, Entity, FontWeight, Result, SharedString, div, px};
+use gpui::{AnyElement, Entity, Result, SharedString, div, px};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, NumberInput, NumberInputSize,
-    Progress, ProgressSize, ProgressVariant, Select, SelectOption, StackAlign, StackJustify,
-    StackSpacing, Text, TextSize, VStack,
+    Button, ButtonSize, ButtonVariant, Card, Dialog, DialogSize, HStack, Heading, NumberInput,
+    NumberInputSize, Progress, ProgressSize, ProgressVariant, Select, SelectOption, StackAlign,
+    StackJustify, StackSpacing, Text, TextSize, VStack,
 };
 use sotf_audio_player::ui_models::recording::BatchNextAction;
 use std::fmt::Write as _;
@@ -114,7 +115,7 @@ impl PlayerView {
             .collect();
 
         Select::new("signal_type")
-            .size(gpui_ui_kit::SelectSize::Md)
+            .size(gpui_ui_kit::SelectSize::Sm)
             .options(options)
             .selected(recording_state.signal_type.as_str())
             .is_open(recording_state.signal_type_dropdown_open)
@@ -184,7 +185,7 @@ impl PlayerView {
         let current_duration = recording_state.signal_duration_secs as i32;
 
         Select::new("signal_duration")
-            .size(gpui_ui_kit::SelectSize::Md)
+            .size(gpui_ui_kit::SelectSize::Sm)
             .options(options)
             .selected(current_duration.to_string())
             .is_open(recording_state.duration_dropdown_open)
@@ -798,7 +799,11 @@ impl PlayerView {
                                 HStack::new()
                                     .spacing(StackSpacing::Xs)
                                     .align(StackAlign::Center)
-                                    .child(Text::new("⚠").size(TextSize::Sm).color(theme.warning))
+                                    .child(
+                                        Icon::new(IconName::AlertTriangle)
+                                            .size(IconSize::Sm)
+                                            .color(theme.warning),
+                                    )
                                     .child(
                                         Text::new(warning_msg)
                                             .size(TextSize::Xs)
@@ -844,7 +849,9 @@ impl PlayerView {
                                         .spacing(StackSpacing::Xs)
                                         .align(StackAlign::Center)
                                         .child(
-                                            Text::new("⚠").size(TextSize::Sm).color(theme.warning),
+                                            Icon::new(IconName::AlertTriangle)
+                                                .size(IconSize::Sm)
+                                                .color(theme.warning),
                                         )
                                         .child(
                                             Text::new(Self::gain_guidance_text(
@@ -1274,7 +1281,7 @@ impl PlayerView {
                             .iter()
                             .any(|(_, s)| *s != ChannelRecordingState::Empty);
                         if has_any_result {
-                            row = row.child(div().pl_6().child(
+                            row = row.child(div().pl(d.section_lg).child(
                                 HStack::new().spacing(StackSpacing::Sm).children(
                                     mic_states.iter().map(|(mic_idx, mic_state)| {
                                         let icon_el: AnyElement = match mic_state {
@@ -3546,7 +3553,6 @@ impl PlayerView {
     }
 
     /// Render the migration confirmation modal
-    /// Using a simple manual modal instead of Dialog component to debug click issues
     #[expect(
         clippy::too_many_lines,
         reason = "Keep the declarative layout and its interaction handlers together"
@@ -3573,181 +3579,118 @@ impl PlayerView {
 
         let view = cx.entity().clone();
         let view2 = view.clone();
+        let view_close = view.clone();
 
-        // Simple modal implementation (not using Dialog component)
-        // Use a backdrop that only closes on direct clicks (not on child elements)
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                // Backdrop layer - clickable to close
-                div()
-                    .id("migration-backdrop")
-                    .absolute()
-                    .inset_0()
-                    .bg(theme.feedback.overlay_bg)
-                    .on_click({
-                        let view = view.clone();
-                        move |_event, _window, cx| {
-                            log::info!("Backdrop clicked - closing modal");
-                            view.update(cx, |this, cx| {
-                                this.state.update(cx, |state, _| {
-                                    let rec_state =
-                                        &mut state.app.measurement_state.recording_state;
-                                    rec_state.migration_modal_open = false;
-                                    rec_state.migration_pending_json = None;
-                                });
-                                cx.notify();
-                            });
-                        }
-                    }),
-            )
-            .child(
-                // Modal container - positioned above backdrop
-                div()
-                    .id("migration-modal-container")
-                    .relative()
-                    .w(px(480.0)) // intentional: fixed modal dialog width
-                    .bg(theme.surface)
-                    .border_1()
-                    .border_color(theme.accent)
-                    .rounded(d.r_lg)
-                    .shadow_lg()
-                    .overflow_hidden()
-                    // Header
+        Dialog::new("migration-modal-container")
+            .title(translations.recording_convert_format_title)
+            .size(DialogSize::Md)
+            .close_on_backdrop(true)
+            .on_close(move |_window, cx| {
+                log::info!("Backdrop clicked - closing modal");
+                let view = view_close.clone();
+                cx.defer(move |cx| {
+                    view.update(cx, |this, cx| {
+                        this.state.update(cx, |state, _| {
+                            let rec_state = &mut state.app.measurement_state.recording_state;
+                            rec_state.migration_modal_open = false;
+                            rec_state.migration_pending_json = None;
+                        });
+                        cx.notify();
+                    });
+                });
+            })
+            .content(
+                VStack::new()
+                    .spacing(StackSpacing::Md)
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .px(d.card)
-                            .py(d.pad_x)
-                            .border_b_1()
-                            .border_color(theme.border)
-                            .child(
-                                div()
-                                    .text_size(d.text_lg)
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(theme.text_primary)
-                                    .child(translations.recording_convert_format_title),
-                            ),
+                        Text::new(translations.recording_older_format)
+                            .size(TextSize::Sm)
+                            .color(theme.text_primary),
                     )
-                    // Content
                     .child(
-                        div().px(d.card).py(d.card).child(
-                            VStack::new()
-                                .spacing(StackSpacing::Md)
-                                .child(
-                                    Text::new(translations.recording_older_format)
-                                        .size(TextSize::Sm)
-                                        .color(theme.text_primary),
-                                )
-                                .child(
-                                    VStack::new()
-                                        .spacing(StackSpacing::Xs)
-                                        .child(
-                                            HStack::new()
-                                                .spacing(StackSpacing::Sm)
-                                                .child(
-                                                    Text::new(translations.recording_file_label)
-                                                        .size(TextSize::Xs)
-                                                        .color(theme.text_secondary),
-                                                )
-                                                .child(
-                                                    Text::new(file_name)
-                                                        .size(TextSize::Xs)
-                                                        .color(theme.text_primary),
-                                                ),
-                                        )
-                                        .child(
-                                            HStack::new()
-                                                .spacing(StackSpacing::Sm)
-                                                .child(
-                                                    Text::new(translations.recording_size_label)
-                                                        .size(TextSize::Xs)
-                                                        .color(theme.text_secondary),
-                                                )
-                                                .child(
-                                                    Text::new(format!("{file_size_mb:.2} MB"))
-                                                        .size(TextSize::Xs)
-                                                        .color(theme.warning),
-                                                ),
-                                        )
-                                        .child(
-                                            HStack::new()
-                                                .spacing(StackSpacing::Sm)
-                                                .child(
-                                                    Text::new(
-                                                        translations.recording_channels_label,
-                                                    )
-                                                    .size(TextSize::Xs)
-                                                    .color(theme.text_secondary),
-                                                )
-                                                .child(
-                                                    Text::new(format!("{channel_count}"))
-                                                        .size(TextSize::Xs)
-                                                        .color(theme.text_primary),
-                                                ),
-                                        ),
-                                ),
-                        ),
-                    )
-                    // Footer with buttons
-                    .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap(d.gap_md)
-                            .px(d.card)
-                            .py(d.pad_x)
-                            .border_t_1()
-                            .border_color(theme.border)
-                            // Cancel button
+                        VStack::new()
+                            .spacing(StackSpacing::Xs)
                             .child(
-                                Button::new("migration-cancel-btn", translations.general_cancel)
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .theme(theme.to_button_theme())
-                                    .on_click_event({
-                                        let view = view.clone();
-                                        move |_event, _window, cx| {
-                                            log::info!("Cancel button clicked!");
-                                            view.update(cx, |this, cx| {
-                                                this.state.update(cx, |state, _| {
-                                                    let rec_state = &mut state
-                                                        .app
-                                                        .measurement_state
-                                                        .recording_state;
-                                                    rec_state.migration_modal_open = false;
-                                                    rec_state.migration_pending_json = None;
-                                                });
-                                                cx.notify();
-                                            });
-                                        }
-                                    }),
+                                HStack::new()
+                                    .spacing(StackSpacing::Sm)
+                                    .child(
+                                        Text::new(translations.recording_file_label)
+                                            .size(TextSize::Xs)
+                                            .color(theme.text_secondary),
+                                    )
+                                    .child(
+                                        Text::new(file_name)
+                                            .size(TextSize::Xs)
+                                            .color(theme.text_primary),
+                                    ),
                             )
-                            // Convert button
                             .child(
-                                Button::new(
-                                    "migration-convert-btn",
-                                    translations.recording_convert_button,
-                                )
-                                .variant(ButtonVariant::Primary)
-                                .size(ButtonSize::Sm)
-                                .theme(theme.to_button_theme())
-                                .on_click_event({
-                                    move |_event, _window, cx| {
-                                        log::info!("Convert button clicked!");
-                                        view2.update(cx, |this, cx| {
-                                            this.perform_migration(cx);
-                                        });
-                                    }
-                                }),
+                                HStack::new()
+                                    .spacing(StackSpacing::Sm)
+                                    .child(
+                                        Text::new(translations.recording_size_label)
+                                            .size(TextSize::Xs)
+                                            .color(theme.text_secondary),
+                                    )
+                                    .child(
+                                        Text::new(format!("{file_size_mb:.2} MB"))
+                                            .size(TextSize::Xs)
+                                            .color(theme.warning),
+                                    ),
+                            )
+                            .child(
+                                HStack::new()
+                                    .spacing(StackSpacing::Sm)
+                                    .child(
+                                        Text::new(translations.recording_channels_label)
+                                            .size(TextSize::Xs)
+                                            .color(theme.text_secondary),
+                                    )
+                                    .child(
+                                        Text::new(format!("{channel_count}"))
+                                            .size(TextSize::Xs)
+                                            .color(theme.text_primary),
+                                    ),
                             ),
                     ),
+            )
+            .footer(
+                dialog_actions_row(&d)
+                    .child(equal_action_slot(
+                        Button::new("migration-cancel-btn", translations.general_cancel)
+                            .variant(ButtonVariant::Secondary)
+                            .size(ButtonSize::Sm)
+                            .full_width(true)
+                            .theme(theme.to_button_theme())
+                            .on_click_event(move |_event, _window, cx| {
+                                log::info!("Cancel button clicked!");
+                                view.update(cx, |this, cx| {
+                                    this.state.update(cx, |state, _| {
+                                        let rec_state =
+                                            &mut state.app.measurement_state.recording_state;
+                                        rec_state.migration_modal_open = false;
+                                        rec_state.migration_pending_json = None;
+                                    });
+                                    cx.notify();
+                                });
+                            }),
+                    ))
+                    .child(equal_action_slot(
+                        Button::new(
+                            "migration-convert-btn",
+                            translations.recording_convert_button,
+                        )
+                        .variant(ButtonVariant::Primary)
+                        .size(ButtonSize::Sm)
+                        .full_width(true)
+                        .theme(theme.to_button_theme())
+                        .on_click_event(move |_event, _window, cx| {
+                            log::info!("Convert button clicked!");
+                            view2.update(cx, |this, cx| {
+                                this.perform_migration(cx);
+                            });
+                        }),
+                    )),
             )
     }
 
@@ -3776,9 +3719,7 @@ impl PlayerView {
         cx.notify();
     }
 
-    /// Render the "move microphones to next position" modal. Same
-    /// manual-modal pattern as `render_migration_modal` (the comment
-    /// there explains why we don't use the `Dialog` component here).
+    /// Render the "move microphones to next position" modal.
     pub(crate) fn render_move_position_modal(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let d = Ds::from_cx(cx);
         let state = self.state.read(cx);
@@ -3795,95 +3736,52 @@ impl PlayerView {
         let view = cx.entity().clone();
         let view_cancel = view.clone();
 
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .id("move-position-backdrop")
-                    .absolute()
-                    .inset_0()
-                    .bg(theme.feedback.overlay_bg),
+        Dialog::new("move-position-modal-container")
+            .title(format!(
+                "Move microphones to position {next_pos_one_based} of {total_positions}"
+            ))
+            .size(DialogSize::Md)
+            .close_on_backdrop(false)
+            .show_close_button(false)
+            .dismiss_on_escape(false)
+            .content(
+                VStack::new().spacing(StackSpacing::Md).child(
+                    Text::new(
+                        crate::app::i18n::RecordingWorkflowTranslations::for_language(
+                            state.app.ui_state.language,
+                        )
+                        .move_position_body(next_pos_one_based),
+                    )
+                    .size(TextSize::Sm)
+                    .color(theme.text_primary),
+                ),
             )
-            .child(
-                div()
-                    .id("move-position-modal-container")
-                    .relative()
-                    .w(px(480.0)) // intentional: fixed modal dialog width
-                    .bg(theme.surface)
-                    .border_1()
-                    .border_color(theme.accent)
-                    .rounded(d.r_lg)
-                    .shadow_lg()
-                    .overflow_hidden()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .px(d.card)
-                            .py(d.pad_x)
-                            .border_b_1()
-                            .border_color(theme.border)
-                            .child(
-                                div()
-                                    .text_size(d.text_lg)
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(theme.text_primary)
-                                    .child(format!(
-                                        "Move microphones to position {next_pos_one_based} of {total_positions}"
-                                    )),
-                            ),
-                    )
-                    .child(
-                        div().px(d.card).py(d.card).child(
-                            VStack::new().spacing(StackSpacing::Md).child(
-                                Text::new(
-                                    crate::app::i18n::RecordingWorkflowTranslations::for_language(
-                                        state.app.ui_state.language,
-                                    )
-                                    .move_position_body(next_pos_one_based),
-                                )
-                                .size(TextSize::Sm)
-                                .color(theme.text_primary),
-                            ),
-                        ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap(d.gap_md)
-                            .px(d.card)
-                            .py(d.pad_x)
-                            .border_t_1()
-                            .border_color(theme.border)
-                            .child(
-                                Button::new("move-position-cancel-btn", text.cancel_session)
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .theme(theme.to_button_theme())
-                                    .on_click_event(move |_event, _window, cx| {
-                                        view_cancel.update(cx, |this, cx| {
-                                            this.cancel_position_modal(cx);
-                                        });
-                                    }),
-                            )
-                            .child(
-                                Button::new("move-position-continue-btn", text.continue_action)
-                                    .variant(ButtonVariant::Primary)
-                                    .size(ButtonSize::Sm)
-                                    .theme(theme.to_button_theme())
-                                    .on_click_event(move |_event, _window, cx| {
-                                        view.update(cx, |this, cx| {
-                                            this.continue_position_modal(cx);
-                                        });
-                                    }),
-                            ),
-                    ),
+            .footer(
+                dialog_actions_row(&d)
+                    .child(equal_action_slot(
+                        Button::new("move-position-cancel-btn", text.cancel_session)
+                            .variant(ButtonVariant::Secondary)
+                            .size(ButtonSize::Sm)
+                            .full_width(true)
+                            .theme(theme.to_button_theme())
+                            .on_click_event(move |_event, _window, cx| {
+                                view_cancel.update(cx, |this, cx| {
+                                    this.cancel_position_modal(cx);
+                                });
+                            }),
+                    ))
+                    .child(equal_action_slot(
+                        Button::new("move-position-continue-btn", text.continue_action)
+                            .variant(ButtonVariant::Primary)
+                            .size(ButtonSize::Sm)
+                            .full_width(true)
+                            .theme(theme.to_button_theme())
+                            .on_click_event(move |_event, _window, cx| {
+                                view.update(cx, |this, cx| {
+                                    this.continue_position_modal(cx);
+                                });
+                            }),
+                    )),
             )
     }
 

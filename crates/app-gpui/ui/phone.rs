@@ -494,16 +494,9 @@ impl PlayerView {
         let text = self.phone_translations(cx);
         let theme = self.state.read(cx).app.ui_state.theme.clone();
         let state_for_search = self.state.clone();
-        let state_for_search_key = self.state.clone();
         let search_element_id: ElementId = "phone-home-search".into();
         let search_focus = interactive_focus_handle(&search_element_id, cx);
         let search_mouse_focus = search_focus.clone();
-        let search_props = AriaProps::with_role(AriaRole::Button);
-        cx.register_accessible(AccessibilityNode {
-            element_id: search_element_id.clone(),
-            label: text.search_library.into(),
-            props: search_props.clone(),
-        });
 
         div()
             .id("phone-home-header")
@@ -522,51 +515,27 @@ impl PlayerView {
                     .text_color(theme.text_primary)
                     .child("SOTF"),
             )
-            .child(phone_dev_track!(
-                div()
-                    .id(search_element_id)
-                    .track_focus(&search_focus)
-                    .track_focus_element(&search_focus)
-                    .size(rems(2.75))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(d.r_md)
-                    .cursor_pointer()
-                    .focus_visible({
-                        let theme = theme.clone();
-                        move |style| style.border_2().border_color(theme.accent)
-                    })
-                    .hover({
-                        let theme = theme.clone();
-                        move |s| s.bg(theme.surface_hover)
-                    })
-                    .child(
-                        Icon::new(IconName::Search)
-                            .size(IconSize::Md)
-                            .color(theme.text_primary),
-                    )
-                    .on_mouse_up(MouseButton::Left, move |_event, window, cx| {
-                        state_for_search.update(cx, |state, cx| {
-                            state.app.ui_state.input_mode = crate::app::InputMode::Search;
-                            state.app.set_screen(Screen::Library, "PhoneHomeSearch");
-                            cx.notify();
-                        });
-                        window.focus(&search_mouse_focus, cx);
-                    })
-                    .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                        let key = event.keystroke.key.as_str();
-                        if key == "enter" || key == "space" {
-                            state_for_search_key.update(cx, |state, cx| {
-                                state.app.ui_state.input_mode = crate::app::InputMode::Search;
-                                state.app.set_screen(Screen::Library, "PhoneHomeSearch");
-                                cx.notify();
-                            });
-                            cx.stop_propagation();
-                        }
-                    }),
+            .child(div().flex_none().child(phone_dev_track!(
+                gpui_ui_kit::IconButton::with_child(
+                    search_element_id,
+                    Icon::for_icon_button(IconName::Search, gpui_ui_kit::IconButtonSize::Lg)
+                        .color(theme.text_primary),
+                )
+                .size(gpui_ui_kit::IconButtonSize::Lg)
+                .variant(gpui_ui_kit::IconButtonVariant::Ghost)
+                .theme(theme.to_icon_button_theme())
+                .focus_handle(search_focus)
+                .aria_label(text.search_library)
+                .on_click(move |window, cx| {
+                    state_for_search.update(cx, |state, cx| {
+                        state.app.ui_state.input_mode = crate::app::InputMode::Search;
+                        state.app.set_screen(Screen::Library, "PhoneHomeSearch");
+                        cx.notify();
+                    });
+                    window.focus(&search_mouse_focus, cx);
+                }),
                 "phone.home.search"
-            ))
+            )))
             .into_any_element()
     }
 
@@ -585,17 +554,9 @@ impl PlayerView {
         let text = self.phone_translations(cx);
         let theme = self.state.read(cx).app.ui_state.theme.clone();
         let state_for_back = self.state.clone();
-        let state_for_back_key = self.state.clone();
         let back_element_id: ElementId = "phone-screen-back".into();
         let back_focus = interactive_focus_handle(&back_element_id, cx);
         let return_focus = interactive_focus_handle(&return_focus_element_id, cx);
-        let return_focus_key = return_focus.clone();
-        let back_props = AriaProps::with_role(AriaRole::Button);
-        cx.register_accessible(AccessibilityNode {
-            element_id: back_element_id.clone(),
-            label: text.back.into(),
-            props: back_props.clone(),
-        });
 
         div()
             .id("phone-screen-header")
@@ -609,50 +570,26 @@ impl PlayerView {
             .bg(theme.surface)
             .border_b_1()
             .border_color(theme.border)
-            .child(phone_dev_track!(
-                div()
-                    .id(back_element_id)
-                    .track_focus(&back_focus)
-                    .track_focus_element(&back_focus)
-                    .size(rems(2.75))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(d.r_md)
-                    .cursor_pointer()
-                    .focus_visible({
-                        let theme = theme.clone();
-                        move |style| style.border_2().border_color(theme.accent)
-                    })
-                    .hover({
-                        let theme = theme.clone();
-                        move |s| s.bg(theme.surface_hover)
-                    })
-                    .child(
-                        Icon::new(IconName::ChevronLeft)
-                            .size(IconSize::Md)
-                            .color(theme.text_primary),
-                    )
-                    .on_mouse_up(MouseButton::Left, move |_event, window, cx| {
-                        state_for_back.update(cx, |state, cx| {
-                            state.app.set_screen(back_screen, "PhoneBack");
-                            cx.notify();
-                        });
-                        window.focus(&return_focus, cx);
-                    })
-                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                        let key = event.keystroke.key.as_str();
-                        if key == "enter" || key == "space" {
-                            state_for_back_key.update(cx, |state, cx| {
-                                state.app.set_screen(back_screen, "PhoneBack");
-                                cx.notify();
-                            });
-                            window.focus(&return_focus_key, cx);
-                            cx.stop_propagation();
-                        }
-                    }),
+            .child(div().flex_none().child(phone_dev_track!(
+                gpui_ui_kit::IconButton::with_child(
+                    back_element_id,
+                    Icon::for_icon_button(IconName::ChevronLeft, gpui_ui_kit::IconButtonSize::Lg)
+                        .color(theme.text_primary),
+                )
+                .size(gpui_ui_kit::IconButtonSize::Lg)
+                .variant(gpui_ui_kit::IconButtonVariant::Ghost)
+                .theme(theme.to_icon_button_theme())
+                .focus_handle(back_focus)
+                .aria_label(text.back)
+                .on_click(move |window, cx| {
+                    state_for_back.update(cx, |state, cx| {
+                        state.app.set_screen(back_screen, "PhoneBack");
+                        cx.notify();
+                    });
+                    window.focus(&return_focus, cx);
+                }),
                 "phone.screen.back"
-            ))
+            )))
             .child(
                 div()
                     .flex_1()
@@ -1167,6 +1104,7 @@ impl PlayerView {
                 div()
                     .id("phone-library-primary-chips")
                     .flex()
+                    .items_center()
                     .gap(d.grid)
                     .overflow_x_scroll()
                     .children(chips.into_iter().map(|(label, sort, filter, action)| {
@@ -1178,6 +1116,7 @@ impl PlayerView {
                     div()
                         .id("phone-library-more-chips")
                         .flex()
+                        .items_center()
                         .gap(d.grid)
                         .overflow_x_scroll()
                         .children(overflow_chips.into_iter().map(
@@ -1628,15 +1567,19 @@ impl PlayerView {
             let remove_accessible_label = format!("{remove_label}: {title}");
             let remove_id: ElementId = format!("phone-queue-remove-{album_idx}-{track_idx}").into();
             let remove_focus = interactive_focus_handle(&remove_id, cx);
-            let remove_props = AriaProps::with_role(AriaRole::Button);
-            cx.register_accessible(AccessibilityNode {
-                element_id: remove_id.clone(),
-                label: remove_accessible_label.clone().into(),
-                props: remove_props.clone(),
-            });
             let state_for_remove = self.state.clone();
             let view_for_remove = cx.entity().clone();
-            let remove_activate = std::rc::Rc::new(move |cx: &mut App| {
+            let button = gpui_ui_kit::IconButton::with_child(
+                remove_id,
+                Icon::for_icon_button(IconName::X, gpui_ui_kit::IconButtonSize::Lg)
+                    .color(theme.text_muted),
+            )
+            .size(gpui_ui_kit::IconButtonSize::Lg)
+            .variant(gpui_ui_kit::IconButtonVariant::Ghost)
+            .theme(theme.to_icon_button_theme())
+            .focus_handle(remove_focus)
+            .aria_label(remove_accessible_label)
+            .on_click(move |_window, cx| {
                 state_for_remove.update(cx, |state, _cx| {
                     if album_idx >= state.app.queue_state.items.len() {
                         return;
@@ -1674,51 +1617,13 @@ impl PlayerView {
                 });
                 view_for_remove.update(cx, |_view, cx| cx.notify());
             });
-            let remove_mouse = std::rc::Rc::clone(&remove_activate);
-            let remove_key = remove_activate;
-            let element = div()
-                .id(remove_id)
-                .track_focus(&remove_focus)
-                .track_focus_element(&remove_focus)
-                .size(rems(2.75))
+            div()
                 .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(d.r_md)
-                .cursor_pointer()
-                .focus_visible({
-                    let theme = theme.clone();
-                    move |style| style.border_2().border_color(theme.accent)
-                })
-                .hover({
-                    let theme = theme.clone();
-                    move |style| style.bg(theme.surface_hover)
-                })
-                .child(
-                    Icon::new(IconName::X)
-                        .size(IconSize::Sm)
-                        .color(theme.text_muted),
-                )
-                .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
-                    remove_mouse(cx);
-                })
-                .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                    let key = event.keystroke.key.as_str();
-                    if key == "enter" || key == "space" {
-                        remove_key(cx);
-                        cx.stop_propagation();
-                    }
-                });
-            let element = gpui_ui_kit::accessibility::apply_native_accessibility(
-                element,
-                remove_accessible_label,
-                &remove_props,
-            );
-            phone_dev_track!(
-                element,
-                format!("phone.queue.remove.{album_idx}.{track_idx}")
-            )
+                .child(phone_dev_track!(
+                    button,
+                    format!("phone.queue.remove.{album_idx}.{track_idx}")
+                ))
+                .into_any_element()
         });
 
         div()
@@ -2114,13 +2019,7 @@ impl PlayerView {
         let queue_element_id: ElementId = "phone-now-queue".into();
         let queue_focus = interactive_focus_handle(&queue_element_id, cx);
         let queue_mouse_focus = queue_focus.clone();
-        cx.register_accessible(AccessibilityNode {
-            element_id: queue_element_id.clone(),
-            label: queue_label.into(),
-            props: AriaProps::with_role(AriaRole::Button),
-        });
         let state_for_queue = self.state.clone();
-        let state_for_queue_key = self.state.clone();
         div()
             .id("phone-now-playing")
             .flex()
@@ -2333,44 +2232,26 @@ impl PlayerView {
                         cx,
                     ))
                     .child(phone_dev_track!(
-                        div()
-                            .id(queue_element_id)
-                            .role(gpui::Role::Button)
-                            .aria_label(queue_label)
-                            .track_focus(&queue_focus)
-                            .track_focus_element(&queue_focus)
-                            .size(rems(2.75))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(d.r_md)
-                            .cursor_pointer()
-                            .focus_visible({
-                                let theme = theme.clone();
-                                move |style| style.border_2().border_color(theme.accent)
-                            })
-                            .child(
-                                Icon::new(IconName::ListMusic)
-                                    .size(IconSize::Lg)
-                                    .color(theme.text_muted),
+                        gpui_ui_kit::IconButton::with_child(
+                            queue_element_id,
+                            Icon::for_icon_button(
+                                IconName::ListMusic,
+                                gpui_ui_kit::IconButtonSize::Xl,
                             )
-                            .on_click(move |_event, window, cx| {
-                                state_for_queue.update(cx, |state, cx| {
-                                    state.app.set_screen(Screen::Queue, "PhoneQueueButton");
-                                    cx.notify();
-                                });
-                                window.focus(&queue_mouse_focus, cx);
-                            })
-                            .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                                let key = event.keystroke.key.as_str();
-                                if key == "enter" || key == "space" {
-                                    state_for_queue_key.update(cx, |state, cx| {
-                                        state.app.set_screen(Screen::Queue, "PhoneQueueButton");
-                                        cx.notify();
-                                    });
-                                    cx.stop_propagation();
-                                }
-                            }),
+                            .color(theme.text_muted),
+                        )
+                        .size(gpui_ui_kit::IconButtonSize::Xl)
+                        .variant(gpui_ui_kit::IconButtonVariant::Ghost)
+                        .theme(theme.to_icon_button_theme())
+                        .focus_handle(queue_focus)
+                        .aria_label(queue_label)
+                        .on_click(move |window, cx| {
+                            state_for_queue.update(cx, |state, cx| {
+                                state.app.set_screen(Screen::Queue, "PhoneQueueButton");
+                                cx.notify();
+                            });
+                            window.focus(&queue_mouse_focus, cx);
+                        }),
                         "phone.now.queue"
                     )),
             )
@@ -2430,7 +2311,7 @@ impl PlayerView {
         };
         let button = gpui_ui_kit::IconButton::with_child(
             id,
-            Icon::new(icon).size(IconSize::Lg).color(icon_color),
+            Icon::for_icon_button(icon, gpui_ui_kit::IconButtonSize::Xl).color(icon_color),
         )
         .size(gpui_ui_kit::IconButtonSize::Xl)
         .variant(gpui_ui_kit::IconButtonVariant::Ghost)
@@ -2755,58 +2636,24 @@ impl PlayerView {
         let state_for_back = self.state.clone();
         let back_id: ElementId = "phone-plugin-rack-back".into();
         let back_focus = interactive_focus_handle(&back_id, cx);
-        let back_props = AriaProps::with_role(AriaRole::Button);
-        cx.register_accessible(AccessibilityNode {
-            element_id: back_id.clone(),
-            label: text.back.into(),
-            props: back_props.clone(),
-        });
-        let back_activate = std::rc::Rc::new(move |cx: &mut App| {
-            state_for_back.update(cx, |state, _cx| {
-                state.app.set_screen(Screen::StudioHub, "PhoneRackBack");
-            });
-        });
-        let back_mouse = std::rc::Rc::clone(&back_activate);
-        let back_key = back_activate;
-        let back_element = div()
-            .id(back_id)
-            .track_focus(&back_focus)
-            .track_focus_element(&back_focus)
-            .size(rems(2.75))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(d.r_md)
-            .cursor_pointer()
-            .focus_visible({
-                let theme = theme.clone();
-                move |style| style.border_2().border_color(theme.accent)
-            })
-            .hover({
-                let theme = theme.clone();
-                move |style| style.bg(theme.surface_hover)
-            })
-            .child(
-                Icon::new(IconName::ChevronLeft)
-                    .size(IconSize::Md)
+        let back_element = div().flex_none().child(phone_dev_track!(
+            gpui_ui_kit::IconButton::with_child(
+                back_id,
+                Icon::for_icon_button(IconName::ChevronLeft, gpui_ui_kit::IconButtonSize::Lg)
                     .color(theme.text_primary),
             )
-            .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
-                back_mouse(cx);
-            })
-            .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                let key = event.keystroke.key.as_str();
-                if key == "enter" || key == "space" {
-                    back_key(cx);
-                    cx.stop_propagation();
-                }
-            });
-        let back_element = gpui_ui_kit::accessibility::apply_native_accessibility(
-            back_element,
-            text.back,
-            &back_props,
-        );
-        let back_element = phone_dev_track!(back_element, "phone.plugin-rack.back");
+            .size(gpui_ui_kit::IconButtonSize::Lg)
+            .variant(gpui_ui_kit::IconButtonVariant::Ghost)
+            .theme(theme.to_icon_button_theme())
+            .focus_handle(back_focus)
+            .aria_label(text.back)
+            .on_click(move |_window, cx| {
+                state_for_back.update(cx, |state, _cx| {
+                    state.app.set_screen(Screen::StudioHub, "PhoneRackBack");
+                });
+            }),
+            "phone.plugin-rack.back"
+        ));
 
         let edit_label = if rack_editing { text.done() } else { text.edit };
         let edit_id: ElementId = "phone-plugin-rack-edit".into();
@@ -2865,53 +2712,28 @@ impl PlayerView {
 
         let add_id: ElementId = "phone-plugin-rack-add".into();
         let add_focus = interactive_focus_handle(&add_id, cx);
-        let add_props = AriaProps::with_role(AriaRole::Button);
-        cx.register_accessible(AccessibilityNode {
-            element_id: add_id.clone(),
-            label: text.add.into(),
-            props: add_props.clone(),
-        });
-        let add_activate = std::rc::Rc::new(move |cx: &mut App| {
-            state_for_add.update(cx, |state, _cx| {
-                state.app.ui_state.active_menu = crate::app::ActiveMenu::AddPlugin;
-            });
-        });
-        let add_mouse = std::rc::Rc::clone(&add_activate);
-        let add_key = add_activate;
-        let add_element = div()
-            .id(add_id)
-            .track_focus(&add_focus)
-            .track_focus_element(&add_focus)
-            .min_h(rems(2.75))
-            .px(d.pad_x)
-            .flex()
-            .items_center()
-            .gap(d.grid)
-            .rounded(d.r_md)
-            .bg(theme.accent)
-            .text_color(theme.text_on_accent)
-            .cursor_pointer()
-            .focus_visible({
-                let theme = theme.clone();
-                move |style| style.border_2().border_color(theme.text_on_accent)
-            })
-            .child(Icon::new(IconName::Plus).size(IconSize::Sm))
-            .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
-                add_mouse(cx);
-            })
-            .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                let key = event.keystroke.key.as_str();
-                if key == "enter" || key == "space" {
-                    add_key(cx);
-                    cx.stop_propagation();
-                }
-            });
-        let add_element = gpui_ui_kit::accessibility::apply_native_accessibility(
-            add_element,
-            text.add,
-            &add_props,
+        let mut add_theme = theme.to_icon_button_theme();
+        add_theme.filled_bg = theme.accent;
+        add_theme.filled_hover_bg = theme.accent_hover;
+        add_theme.text = theme.text_on_accent;
+        let add_element = phone_dev_track!(
+            gpui_ui_kit::IconButton::with_child(
+                add_id,
+                Icon::for_icon_button(IconName::Plus, gpui_ui_kit::IconButtonSize::Lg)
+                    .color(theme.text_on_accent),
+            )
+            .size(gpui_ui_kit::IconButtonSize::Lg)
+            .variant(gpui_ui_kit::IconButtonVariant::Filled)
+            .theme(add_theme)
+            .focus_handle(add_focus)
+            .aria_label(text.add)
+            .on_click(move |_window, cx| {
+                state_for_add.update(cx, |state, _cx| {
+                    state.app.ui_state.active_menu = crate::app::ActiveMenu::AddPlugin;
+                });
+            }),
+            "phone.plugin-rack.add"
         );
-        let add_element = phone_dev_track!(add_element, "phone.plugin-rack.add");
 
         let menu_text =
             ContextMenuTranslations::for_language(self.state.read(cx).app.ui_state.language);
@@ -3009,6 +2831,7 @@ impl PlayerView {
                 div()
                     .id("phone-plugin-picker-scroll")
                     .flex()
+                    .items_center()
                     .gap(d.grid)
                     .overflow_x_scroll()
                     .children(choices.into_iter().map(|plugin_type| {
@@ -3347,7 +3170,7 @@ impl PlayerView {
         };
         let button = gpui_ui_kit::IconButton::with_child(
             format!("phone-plugin-{idx}-{suffix}"),
-            Icon::new(icon).size(IconSize::Sm),
+            Icon::for_icon_button(icon, gpui_ui_kit::IconButtonSize::Lg),
         )
         .size(gpui_ui_kit::IconButtonSize::Lg)
         .variant(gpui_ui_kit::IconButtonVariant::Filled)
@@ -3382,61 +3205,27 @@ impl PlayerView {
         };
         let back_id: ElementId = "phone-plugin-sheet-back".into();
         let back_focus = interactive_focus_handle(&back_id, cx);
-        let back_props = AriaProps::with_role(AriaRole::Button);
-        cx.register_accessible(AccessibilityNode {
-            element_id: back_id.clone(),
-            label: text.back.into(),
-            props: back_props.clone(),
-        });
         let state_for_close = self.state.clone();
         let view_for_close = cx.entity().clone();
-        let close_activate = std::rc::Rc::new(move |cx: &mut App| {
-            state_for_close.update(cx, |state, _cx| {
-                state.app.plugin_state.editing_plugin_index = None;
-            });
-            view_for_close.update(cx, |_view, cx| cx.notify());
-        });
-        let close_mouse = std::rc::Rc::clone(&close_activate);
-        let close_key = close_activate;
-        let back_element = div()
-            .id(back_id)
-            .track_focus(&back_focus)
-            .track_focus_element(&back_focus)
-            .size(rems(2.75))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(d.r_md)
-            .cursor_pointer()
-            .focus_visible({
-                let theme = theme.clone();
-                move |style| style.border_2().border_color(theme.accent)
-            })
-            .hover({
-                let theme = theme.clone();
-                move |style| style.bg(theme.surface_hover)
-            })
-            .child(
-                Icon::new(IconName::ChevronLeft)
-                    .size(IconSize::Md)
+        let back_element = div().flex_none().child(phone_dev_track!(
+            gpui_ui_kit::IconButton::with_child(
+                back_id,
+                Icon::for_icon_button(IconName::ChevronLeft, gpui_ui_kit::IconButtonSize::Lg)
                     .color(theme.text_primary),
             )
-            .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
-                close_mouse(cx);
-            })
-            .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                let key = event.keystroke.key.as_str();
-                if key == "enter" || key == "space" {
-                    close_key(cx);
-                    cx.stop_propagation();
-                }
-            });
-        let back_element = gpui_ui_kit::accessibility::apply_native_accessibility(
-            back_element,
-            text.back,
-            &back_props,
-        );
-        let back_element = phone_dev_track!(back_element, "phone.plugin-sheet.back");
+            .size(gpui_ui_kit::IconButtonSize::Lg)
+            .variant(gpui_ui_kit::IconButtonVariant::Ghost)
+            .theme(theme.to_icon_button_theme())
+            .focus_handle(back_focus)
+            .aria_label(text.back)
+            .on_click(move |_window, cx| {
+                state_for_close.update(cx, |state, _cx| {
+                    state.app.plugin_state.editing_plugin_index = None;
+                });
+                view_for_close.update(cx, |_view, cx| cx.notify());
+            }),
+            "phone.plugin-sheet.back"
+        ));
 
         let bypass_label = format!(
             "{title}: {}",
@@ -4123,8 +3912,7 @@ impl PlayerView {
                 move |style| style.border_2().border_color(theme.accent)
             })
             .child(
-                Icon::new(IconName::Minus)
-                    .size(IconSize::Sm)
+                Icon::for_icon_button(IconName::Minus, gpui_ui_kit::IconButtonSize::Lg)
                     .color(theme.text_primary),
             )
             .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
@@ -4185,8 +3973,7 @@ impl PlayerView {
                 move |style| style.border_2().border_color(theme.accent)
             })
             .child(
-                Icon::new(IconName::Plus)
-                    .size(IconSize::Sm)
+                Icon::for_icon_button(IconName::Plus, gpui_ui_kit::IconButtonSize::Lg)
                     .color(theme.text_primary),
             )
             .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
@@ -4947,7 +4734,10 @@ impl PlayerView {
                 let theme = theme.clone();
                 move |style| style.border_2().border_color(theme.text_primary)
             })
-            .child(Icon::new(IconName::Play).size(IconSize::Sm))
+            .child(Icon::for_icon_button(
+                IconName::Play,
+                gpui_ui_kit::IconButtonSize::Lg,
+            ))
             .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
                 cx.stop_propagation();
                 play_mouse_activate(cx);
@@ -5056,7 +4846,7 @@ impl PlayerView {
         };
         let button = gpui_ui_kit::IconButton::with_child(
             selector.replace('.', "-"),
-            Icon::new(icon).small().color(icon_color),
+            Icon::for_icon_button(icon, gpui_ui_kit::IconButtonSize::Sm).color(icon_color),
         )
         .variant(variant)
         .size(gpui_ui_kit::IconButtonSize::Sm)
@@ -5174,6 +4964,8 @@ impl PlayerView {
         let wizard_back = self.state.clone();
         let wizard_next = self.state.clone();
         let state_for_back = self.state.clone();
+        let back_id: ElementId = "phone-tool-back".into();
+        let back_focus = interactive_focus_handle(&back_id, cx);
 
         div()
             .id(SharedString::from(format!("phone-tool-{title}")))
@@ -5196,30 +4988,30 @@ impl PlayerView {
                             .justify_between()
                             .gap(d.grid)
                             .child(
-                                div()
-                                    .id("phone-tool-back")
-                                    .size(rems(2.75))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(d.r_md)
-                                    .cursor_pointer()
-                                    .hover({
-                                        let theme = theme.clone();
-                                        move |s| s.bg(theme.surface_hover)
-                                    })
-                                    .child(
-                                        Icon::new(IconName::ChevronLeft)
-                                            .size(IconSize::Md)
-                                            .color(theme.text_primary),
+                                div().flex_none().child(
+                                    gpui_ui_kit::IconButton::with_child(
+                                        back_id,
+                                        Icon::for_icon_button(
+                                            IconName::ChevronLeft,
+                                            gpui_ui_kit::IconButtonSize::Lg,
+                                        )
+                                        .color(theme.text_primary),
                                     )
-                                    .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
-                                        state_for_back.update(cx, |state, _cx| {
-                                            state
-                                                .app
-                                                .set_screen(Screen::StudioHub, "PhoneToolBack");
-                                        });
-                                    }),
+                                    .size(gpui_ui_kit::IconButtonSize::Lg)
+                                    .variant(gpui_ui_kit::IconButtonVariant::Ghost)
+                                    .theme(theme.to_icon_button_theme())
+                                    .focus_handle(back_focus)
+                                    .aria_label(text.back)
+                                    .on_click(
+                                        move |_window, cx| {
+                                            state_for_back.update(cx, |state, _cx| {
+                                                state
+                                                    .app
+                                                    .set_screen(Screen::StudioHub, "PhoneToolBack");
+                                            });
+                                        },
+                                    ),
+                                ),
                             )
                             .child(
                                 div()
@@ -5840,9 +5632,9 @@ impl PlayerView {
         });
         let button = gpui_ui_kit::IconButton::with_child(
             id,
-            Icon::new(icon).size(IconSize::Md).color(theme.text_primary),
+            Icon::for_icon_button(icon, gpui_ui_kit::IconButtonSize::Lg).color(theme.text_primary),
         )
-        .size(gpui_ui_kit::IconButtonSize::Custom(44))
+        .size(gpui_ui_kit::IconButtonSize::Lg)
         .variant(gpui_ui_kit::IconButtonVariant::Ghost)
         .rounded_full()
         .theme(theme.to_icon_button_theme())
@@ -5892,8 +5684,7 @@ impl PlayerView {
         button_theme.text = theme.text_on_accent;
         let button = gpui_ui_kit::IconButton::with_child(
             id,
-            Icon::new(icon)
-                .size(IconSize::Md)
+            Icon::for_icon_button(icon, gpui_ui_kit::IconButtonSize::Xl)
                 .color(theme.text_on_accent),
         )
         .size(gpui_ui_kit::IconButtonSize::Xl)

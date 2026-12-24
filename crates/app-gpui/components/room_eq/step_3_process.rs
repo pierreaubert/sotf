@@ -8,8 +8,8 @@
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, HStack, StackAlign, StackSpacing, Text, TextSize,
-    TextWeight, VStack,
+    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, StackAlign, StackSpacing, Text,
+    TextSize, VStack,
 };
 use sotf_audio_player::room_eq_types::RoomEqWizardMode;
 
@@ -45,11 +45,7 @@ impl PlayerView {
 
         VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.roomeq_choose_workflow)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.roomeq_choose_workflow))
             .child(
                 Text::new(workflow_text.choose_configuration)
                     .size(TextSize::Xs)
@@ -75,9 +71,7 @@ impl PlayerView {
                                 VStack::new()
                                     .spacing(StackSpacing::Sm)
                                     .child(
-                                        Text::new(translations.roomeq_simple_wizard)
-                                            .weight(TextWeight::Bold)
-                                            .size(TextSize::Md)
+                                        Text::section_header(translations.roomeq_simple_wizard)
                                             .color(if simple_selected {
                                                 theme.accent
                                             } else {
@@ -141,9 +135,7 @@ impl PlayerView {
                                 VStack::new()
                                     .spacing(StackSpacing::Sm)
                                     .child(
-                                        Text::new(translations.roomeq_full_wizard)
-                                            .weight(TextWeight::Bold)
-                                            .size(TextSize::Md)
+                                        Text::section_header(translations.roomeq_full_wizard)
                                             .color(if full_selected {
                                                 theme.accent
                                             } else {

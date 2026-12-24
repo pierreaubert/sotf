@@ -1,4 +1,5 @@
 use crate::app::i18n::{CastTranslations, PhoneTranslations};
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::components::icons::{Icon, IconName, IconSize};
 use crate::components::themed_tooltip as footer_tooltip;
@@ -6,7 +7,10 @@ use crate::ui::{FOOTER_HEIGHT_REMS, PlayerView};
 use gpui::prelude::*;
 use gpui::*;
 use gpui_audio_kit::VolumeKnob;
-use gpui_ui_kit::{Menu, MenuItem};
+use gpui_ui_kit::{
+    Button, ButtonSize, ButtonVariant, IconButton, IconButtonSize, IconButtonVariant, Menu,
+    MenuItem,
+};
 
 impl PlayerView {
     pub(crate) fn render_footer_right(
@@ -94,7 +98,7 @@ impl PlayerView {
                                 .gap(d.grid)
                                 .child(
                                     Icon::new(IconName::SlidersHorizontal)
-                                        .size(IconSize::Xxl)
+                                        .size(IconSize::Md)
                                         .color(theme_clone.text_secondary),
                                 )
                                 .child(
@@ -136,7 +140,7 @@ impl PlayerView {
                                 // Speaker icon
                                 .child(
                                     Icon::new(IconName::Speaker)
-                                        .size(IconSize::Xxl)
+                                        .size(IconSize::Md)
                                         .color(theme_clone.text_secondary),
                                 )
                                 // Device name below
@@ -217,53 +221,39 @@ impl PlayerView {
                             .child(header_label),
                     )
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(d.grid)
+                        toolbar_row(&d)
                             .child(
-                                div()
-                                    .id("scan-cast")
-                                    .cursor_pointer()
-                                    .px(d.pad_y)
-                                    .py(d.pad_y_half)
-                                    .rounded(d.r_sm)
-                                    .text_size(d.text_xs)
-                                    .text_color(theme_header.text_muted)
-                                    .hover(|s| s.bg(theme_header.surface_hover))
-                                    .on_mouse_up(
-                                        MouseButton::Left,
-                                        cx.listener(|view, _: &MouseUpEvent, _window, cx| {
+                                Button::new("scan-cast", text.cast)
+                                    .variant(ButtonVariant::Ghost)
+                                    .size(ButtonSize::Xs)
+                                    .theme(theme_header.to_button_theme())
+                                    .on_click_event(cx.listener(
+                                        |view, _: &ClickEvent, _window, cx| {
                                             view.state.update(cx, |state, _cx| {
                                                 state.app.start_cast_discovery();
                                             });
                                             cx.notify();
-                                        }),
-                                    )
-                                    .child(text.cast),
+                                        },
+                                    )),
                             )
                             .child(
-                                div()
-                                    .id("refresh-devices")
-                                    .cursor_pointer()
-                                    .p(d.grid)
-                                    .rounded(d.r_sm)
-                                    .hover(|s| s.bg(theme_header.surface_hover))
-                                    .on_mouse_up(
-                                        MouseButton::Left,
-                                        cx.listener(|view, _: &MouseUpEvent, _window, cx| {
-                                            view.state.update(cx, |state, _cx| {
-                                                state.app.load_audio_devices();
-                                            });
-                                            cx.notify();
-                                        }),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(d.text_sm)
-                                            .text_color(theme_header.text_muted)
-                                            .child("⟳"),
-                                    ),
+                                IconButton::with_child(
+                                    "refresh-devices",
+                                    Icon::for_icon_button(IconName::RotateCw, IconButtonSize::Xs)
+                                        .color(theme_header.text_muted),
+                                )
+                                .size(IconButtonSize::Xs)
+                                .variant(IconButtonVariant::Ghost)
+                                .aria_label(text.refresh)
+                                .theme(theme_header.to_icon_button_theme())
+                                .on_click_event(cx.listener(
+                                    |view, _: &ClickEvent, _window, cx| {
+                                        view.state.update(cx, |state, _cx| {
+                                            state.app.load_audio_devices();
+                                        });
+                                        cx.notify();
+                                    },
+                                )),
                             ),
                     )
             })

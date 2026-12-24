@@ -7,11 +7,13 @@ use crate::app::state::{
     ExternalPluginWorkerHealth, external_plugin_error_key, external_plugin_worker_health,
 };
 use crate::app::types::{PluginUpdateType, PreferencesSetting};
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::theme::Theme;
 use crate::ui::PlayerView;
 use gpui::prelude::*;
-use gpui::{AnyElement, ClickEvent, Entity, FontWeight, KeyDownEvent, Result, div, rems};
+use gpui::{AnyElement, ClickEvent, Entity, Result, div, rems};
 use gpui_ui_kit::{
     Button, ButtonSize, ButtonVariant, HStack, NumberInput, NumberInputSize, StackSpacing, Text,
     TextSize, VStack,
@@ -47,23 +49,9 @@ impl PlayerView {
         let plugin_sandbox_status_section: Option<AnyElement> = {
             #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
             {
-                use gpui_ui_kit::{
-                    AccessibilityExt, AccessibilityNode, AriaProps, AriaRole, AriaState,
-                };
                 let external = text.external;
                 let ui = state.app.plugin_state.external_plugin_ui.clone();
                 let plugins = state.app.plugin_state.scanned_external_plugins.clone();
-                cx.register_accessible(AccessibilityNode {
-                    element_id: "scan-external-plugins".into(),
-                    label: if ui.scan_in_progress {
-                        external.scanning
-                    } else {
-                        external.scan
-                    }
-                    .into(),
-                    props: AriaProps::with_role(AriaRole::Button)
-                        .maybe_state(ui.scan_in_progress, AriaState::Disabled),
-                });
                 let counts = ExternalPluginScanCounts::from_plugins(&plugins);
 
                 let runtime_summary = ui
@@ -110,12 +98,7 @@ impl PlayerView {
                 Some(
                     VStack::new()
                         .spacing(StackSpacing::Sm)
-                        .child(
-                            Text::new(external.title)
-                                .size(TextSize::Sm)
-                                .weight(gpui_ui_kit::TextWeight::Bold)
-                                .color(theme.text_primary),
-                        )
+                        .child(Text::section_header(external.title).color(theme.text_primary))
                         .when_some(runtime_summary, gpui_ui_kit::VStack::child)
                         .when_some(runtime_error, gpui_ui_kit::VStack::child)
                         .when_some(build_diagnostics, |stack, diagnostics| {
@@ -123,10 +106,7 @@ impl PlayerView {
                         })
                         .when_some(worker_statuses, gpui_ui_kit::VStack::child)
                         .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .gap(d.grid)
+                            toolbar_row(&d)
                                 .child(
                                     Button::new(
                                         "activate-external-plugins",
@@ -137,7 +117,7 @@ impl PlayerView {
                                         },
                                     )
                                     .variant(ButtonVariant::Primary)
-                                    .size(ButtonSize::Xs)
+                                    .size(ButtonSize::Sm)
                                     .disabled(ui.runtime_update_in_progress)
                                     .theme(theme.to_button_theme())
                                     .on_click_event(
@@ -156,24 +136,17 @@ impl PlayerView {
                                         },
                                     )
                                     .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Xs)
+                                    .size(ButtonSize::Sm)
                                     .disabled(ui.scan_in_progress)
                                     .theme(theme.to_button_theme())
-                                    .build()
-                                    .text_size(d.text_sm)
-                                    .px(d.pad_x)
-                                    .py(d.pad_y_half)
-                                    .focusable()
                                     .when_some(
                                         self.preference_focus_handle(
                                             PreferencesSetting::PluginDiscovery,
                                             cx,
                                         ),
-                                        |button, focus| {
-                                            button.track_focus(&focus).track_focus_element(&focus)
-                                        },
+                                        Button::focus_handle,
                                     )
-                                    .on_click(cx.listener(
+                                    .on_click_event(cx.listener(
                                         move |view, _: &ClickEvent, _window, cx| {
                                             if !view
                                                 .state
@@ -185,27 +158,6 @@ impl PlayerView {
                                             {
                                                 start_external_plugin_scan(view, external, cx);
                                                 cx.notify();
-                                            }
-                                        },
-                                    ))
-                                    .on_key_down(cx.listener(
-                                        move |view, event: &KeyDownEvent, _window, cx| {
-                                            if matches!(
-                                                event.keystroke.key.as_str(),
-                                                "enter" | "space"
-                                            ) {
-                                                if !view
-                                                    .state
-                                                    .read(cx)
-                                                    .app
-                                                    .plugin_state
-                                                    .external_plugin_ui
-                                                    .scan_in_progress
-                                                {
-                                                    start_external_plugin_scan(view, external, cx);
-                                                    cx.notify();
-                                                }
-                                                cx.stop_propagation();
                                             }
                                         },
                                     ))
@@ -242,13 +194,7 @@ impl PlayerView {
             .flex()
             .flex_col()
             .gap(d.section_lg)
-            .child(
-                div()
-                    .text_size(d.text_sm)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.text_primary)
-                    .child(text.miscellaneous),
-            )
+            .child(Text::section_header(text.miscellaneous).color(theme.text_primary))
             .child(
                 div()
                     .flex()

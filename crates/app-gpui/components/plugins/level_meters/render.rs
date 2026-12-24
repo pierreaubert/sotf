@@ -1301,7 +1301,6 @@ impl PlayerView {
                         .flex_1()
                         .when(center_meter_groups, gpui::Styled::justify_center)
                         .when(!center_meter_groups, gpui::Styled::justify_start)
-                        .gap_0()
                         .overflow_x_scroll()
                         .min_h(rems(18.75))
                         .children(meter_elements)

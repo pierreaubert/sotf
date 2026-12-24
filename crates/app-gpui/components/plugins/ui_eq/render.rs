@@ -974,11 +974,14 @@ fn render_eq_band_popup(
                 type_options[current_type.min(7)],
             )
             .custom_icon_left(
-                Icon::new(eq_filter_shape_icon(current_type))
-                    .small()
+                Icon::for_button(eq_filter_shape_icon(current_type), ButtonSize::Xs)
                     .color(theme.text_primary),
             )
-            .icon_right("⌄")
+            .custom_icon_right(
+                Icon::new(IconName::ChevronDown)
+                    .xs()
+                    .color(theme.text_secondary),
+            )
             .size(ButtonSize::Xs)
             .variant(ButtonVariant::Ghost)
             .theme(theme.to_button_theme())
@@ -1008,8 +1011,7 @@ fn render_eq_band_popup(
                 let entity = entity.clone();
                 let button = Button::new(("eq-filter-shape", index), label)
                     .custom_icon_left(
-                        Icon::new(eq_filter_shape_icon(index))
-                            .small()
+                        Icon::for_button(eq_filter_shape_icon(index), ButtonSize::Xs)
                             .color(theme.text_primary),
                     )
                     .size(ButtonSize::Xs)
@@ -1067,9 +1069,9 @@ fn render_eq_band_popup(
     let remove_entity = entity.clone();
     let remove = IconButton::with_child(
         "eq-remove-band",
-        Icon::new(IconName::X).small().color(theme.text_secondary),
+        Icon::for_icon_button(IconName::X, IconButtonSize::Xs).color(theme.text_secondary),
     )
-    .size(IconButtonSize::Sm)
+    .size(IconButtonSize::Xs)
     .variant(IconButtonVariant::Ghost)
     .theme(theme.to_icon_button_theme())
     .aria_label(text.band_actions.remove)
@@ -1087,15 +1089,17 @@ fn render_eq_band_popup(
     let remove = remove.dev_track("eq.band.remove");
     let details = IconButton::with_child(
         "eq-band-details",
-        Icon::new(if details_open {
-            IconName::ChevronLeft
-        } else {
-            IconName::ChevronRight
-        })
-        .small()
+        Icon::for_icon_button(
+            if details_open {
+                IconName::ChevronLeft
+            } else {
+                IconName::ChevronRight
+            },
+            IconButtonSize::Xs,
+        )
         .color(theme.text_secondary),
     )
-    .size(IconButtonSize::Sm)
+    .size(IconButtonSize::Xs)
     .variant(IconButtonVariant::Ghost)
     .theme(theme.to_icon_button_theme())
     .aria_label(text.algorithm)
@@ -2689,6 +2693,7 @@ pub fn render_eq_plugin(
             display_filters,
             selected_band_idx,
             !is_lp_mode || display_filters.len() < 10,
+            text.band_actions.add,
             None,
             Some(state.exact_entry_focus_handle.clone()),
             theme,

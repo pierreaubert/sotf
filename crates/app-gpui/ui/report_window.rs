@@ -838,6 +838,9 @@ fn capture_quality_source(
                         capture::QualityMetric::TimingMarkers => {
                             report::CaptureQualityMetric::Other("Timing markers".into())
                         }
+                        capture::QualityMetric::CtcSeparation => {
+                            report::CaptureQualityMetric::Other("CTC Separation (dB)".into())
+                        }
                     },
                     status: match finding.status {
                         capture::QualityStatus::Pass => report::CaptureQualityStatus::Pass,

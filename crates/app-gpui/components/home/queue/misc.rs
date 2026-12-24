@@ -1,4 +1,6 @@
-use crate::app::i18n::{ContextMenuTranslations, LevelMeterTranslations, PhoneTranslations};
+use crate::app::i18n::{
+    AlbumDetailTranslations, ContextMenuTranslations, LevelMeterTranslations, PhoneTranslations,
+};
 use crate::app::types::{MeterDisplayMode, Screen};
 use crate::components::design::Ds;
 use crate::components::icons::{Icon, IconName};
@@ -12,8 +14,8 @@ use gpui::{
 };
 use gpui_ui_kit::{
     Accordion, AccordionItem, AccordionMode, Button, ButtonSet, ButtonSetOption, ButtonSetSize,
-    ButtonSize, ButtonVariant, CollapseDirection, IconButton, IconButtonSize, IconButtonVariant,
-    PaneDivider, PaneDividerTheme, StackSpacing, Text, TextSize, VStack,
+    ButtonSize, ButtonVariant, CollapseDirection, EmptyState, IconButton, IconButtonSize,
+    IconButtonVariant, PaneDivider, PaneDividerTheme,
 };
 use sotf_audio_player::Track;
 use std::collections::BTreeMap;
@@ -542,7 +544,8 @@ impl PlayerView {
                     .child(
                         IconButton::with_child(
                             "queue-home-button",
-                            Icon::new(IconName::Home).color(theme.text_muted),
+                            Icon::for_icon_button(IconName::Home, IconButtonSize::Sm)
+                                .color(theme.text_muted),
                         )
                         .variant(IconButtonVariant::Ghost)
                         .size(IconButtonSize::Sm)
@@ -579,15 +582,8 @@ impl PlayerView {
                     .overflow_y_scroll()
                     .when(queue_len == 0, |el| {
                         el.flex().items_center().justify_center().child(
-                            VStack::new()
-                                .spacing(StackSpacing::Xs)
-                                .child(
-                                    Text::new(translations.queue_empty)
-                                        .size(TextSize::Md)
-                                        .color(theme.text_muted),
-                                )
-                                .child(Text::caption(translations.queue_select_album))
-                                .build(),
+                            EmptyState::new(translations.queue_empty)
+                                .description(translations.queue_select_album),
                         )
                     })
                     .when(queue_len > 0, |el| {
@@ -710,6 +706,7 @@ impl PlayerView {
         let theme = state.app.ui_state.theme.clone();
         let theme_for_closure = theme.clone();
         let translations = translations.clone();
+        let favorite_labels = AlbumDetailTranslations::for_language(state.app.ui_state.language);
         let remove_label =
             ContextMenuTranslations::for_language(state.app.ui_state.language).remove_from_queue;
         let queue_len = state.app.queue_state.len();
@@ -932,33 +929,41 @@ impl PlayerView {
                                         // Album favorite heart
                                         .when_some(album_id, |el, aid| {
                                             el.child(
-                                                div()
-                                                    .id("album-heart")
-                                                    .cursor_pointer()
-                                                    .ml(d.gap)
-                                                    .on_mouse_up(
-                                                        MouseButton::Left,
-                                                        cx.listener(move |view, _: &MouseUpEvent, _window, cx| {
-                                                            cx.stop_propagation();
-                                                            view.state.update(cx, |state, _cx| {
-                                                                state.app.toggle_album_favorite(aid);
-                                                            });
-                                                            cx.notify();
-                                                        }),
-                                                    )
-                                                    .child(
-                                                        Icon::new(if album_is_favorite {
-                                                            IconName::HeartFilled
-                                                        } else {
-                                                            IconName::Heart
-                                                        })
-                                                        .xs()
+                                                div().ml(d.gap).child(
+                                                    IconButton::with_child(
+                                                        "album-heart",
+                                                        Icon::for_icon_button(
+                                                            if album_is_favorite {
+                                                                IconName::HeartFilled
+                                                            } else {
+                                                                IconName::Heart
+                                                            },
+                                                            IconButtonSize::Xs,
+                                                        )
                                                         .color(if album_is_favorite {
                                                             theme.accent
                                                         } else {
                                                             theme.text_muted
                                                         }),
-                                                    ),
+                                                    )
+                                                    .size(IconButtonSize::Xs)
+                                                    .variant(IconButtonVariant::Ghost)
+                                                    .theme(theme.to_icon_button_theme())
+                                                    .aria_label(if album_is_favorite {
+                                                        favorite_labels[5]
+                                                    } else {
+                                                        favorite_labels[4]
+                                                    })
+                                                    .on_click_event(cx.listener(
+                                                        move |view, _: &ClickEvent, _window, cx| {
+                                                            cx.stop_propagation();
+                                                            view.state.update(cx, |state, _cx| {
+                                                                state.app.toggle_album_favorite(aid);
+                                                            });
+                                                            cx.notify();
+                                                        },
+                                                    )),
+                                                ),
                                             )
                                         }),
                                 ),
@@ -972,21 +977,25 @@ impl PlayerView {
                                 .child(
                                     dev_track!(
                                         IconButton::with_child(
-                                        ("queue-move-up", queue_idx),
-                                        Icon::new(IconName::ChevronUp).color(theme.text_muted),
-                                    )
-                                    .variant(IconButtonVariant::Ghost)
-                                    .size(IconButtonSize::Sm)
-                                    .theme(theme.to_icon_button_theme())
-                                    .aria_label(translations.queue_move_up)
-                                    .disabled(queue_idx == 0)
-                                    .on_click_event(move |_event, _window, cx| {
-                                        state_for_move_up.update(cx, |state, _| {
-                                            if queue_idx > 0 {
-                                                state.app.move_queue_item(queue_idx, queue_idx - 1);
-                                            }
-                                        });
-                                    }),
+                                            ("queue-move-up", queue_idx),
+                                            Icon::for_icon_button(
+                                                IconName::ChevronUp,
+                                                IconButtonSize::Sm,
+                                            )
+                                            .color(theme.text_muted),
+                                        )
+                                        .variant(IconButtonVariant::Ghost)
+                                        .size(IconButtonSize::Sm)
+                                        .theme(theme.to_icon_button_theme())
+                                        .aria_label(translations.queue_move_up)
+                                        .disabled(queue_idx == 0)
+                                        .on_click_event(move |_event, _window, cx| {
+                                            state_for_move_up.update(cx, |state, _| {
+                                                if queue_idx > 0 {
+                                                    state.app.move_queue_item(queue_idx, queue_idx - 1);
+                                                }
+                                            });
+                                        }),
                                         format!("queue.move_up.{queue_idx}")
                                     )
                                     .into_any_element(),
@@ -994,32 +1003,38 @@ impl PlayerView {
                                 .child(
                                     dev_track!(
                                         IconButton::with_child(
-                                        ("queue-move-down", queue_idx),
-                                        Icon::new(IconName::ChevronDown).color(theme.text_muted),
-                                    )
-                                    .variant(IconButtonVariant::Ghost)
-                                    .size(IconButtonSize::Sm)
-                                    .theme(theme.to_icon_button_theme())
-                                    .aria_label(translations.queue_move_down)
-                                    .disabled(queue_idx + 1 >= queue_len)
-                                    .on_click_event(move |_event, _window, cx| {
-                                        state_for_move_down.update(cx, |state, _| {
-                                            state.app.move_queue_item(queue_idx, queue_idx + 1);
-                                        });
-                                    }),
+                                            ("queue-move-down", queue_idx),
+                                            Icon::for_icon_button(
+                                                IconName::ChevronDown,
+                                                IconButtonSize::Sm,
+                                            )
+                                            .color(theme.text_muted),
+                                        )
+                                        .variant(IconButtonVariant::Ghost)
+                                        .size(IconButtonSize::Sm)
+                                        .theme(theme.to_icon_button_theme())
+                                        .aria_label(translations.queue_move_down)
+                                        .disabled(queue_idx + 1 >= queue_len)
+                                        .on_click_event(move |_event, _window, cx| {
+                                            state_for_move_down.update(cx, |state, _| {
+                                                state.app.move_queue_item(queue_idx, queue_idx + 1);
+                                            });
+                                        }),
                                         format!("queue.move_down.{queue_idx}")
                                     )
                                     .into_any_element(),
                                 )
                                 .child(
                                     dev_track!(
-                                        Button::new(
+                                        IconButton::with_child(
                                             ("queue-remove", queue_idx),
-                                            remove_label,
+                                            Icon::for_icon_button(IconName::X, IconButtonSize::Sm)
+                                                .color(theme.text_muted),
                                         )
-                                        .size(ButtonSize::Xs)
-                                        .variant(ButtonVariant::Ghost)
-                                        .theme(theme.to_button_theme())
+                                        .variant(IconButtonVariant::Ghost)
+                                        .size(IconButtonSize::Sm)
+                                        .theme(theme.to_icon_button_theme())
+                                        .aria_label(remove_label)
                                         .on_click_event(move |_event, _window, cx| {
                                             state_for_remove.update(cx, |state, cx| {
                                                 let effect = state.app.remove_from_queue(queue_idx);
@@ -1057,19 +1072,15 @@ impl PlayerView {
                 ))
                 .into_any_element()
         } else {
-            VStack::new()
-                .spacing(StackSpacing::Xs)
-                .child(
-                    Text::new(translations.queue_no_track_playing)
-                        .size(TextSize::Md)
-                        .color(theme.text_muted),
-                )
-                .child(Text::caption(translations.queue_select_album))
-                .build()
+            div()
                 .flex_1()
                 .flex()
                 .items_center()
                 .justify_center()
+                .child(
+                    EmptyState::new(translations.queue_no_track_playing)
+                        .description(translations.queue_select_album),
+                )
                 .into_any_element()
         }
     }
@@ -1099,6 +1110,7 @@ impl PlayerView {
         let state = self.state.read(cx);
         let layout = state.layout.read(cx);
         let max_track_chars = state.app.max_chars_track_title(layout);
+        let favorite_labels = AlbumDetailTranslations::for_language(state.app.ui_state.language);
 
         // Find common prefix to strip from track names
         // For albums like "Monteverdi: Vespro della Beata...", tracks often start with "Vespro della Beata..."
@@ -1268,40 +1280,43 @@ impl PlayerView {
                         })
                         // Favorite heart icon
                         .child(
-                            div()
-                                .id(SharedString::from(format!("heart-track-{idx}")))
-                                .cursor_pointer()
-                                .on_mouse_up(
-                                    MouseButton::Left,
-                                    cx.listener(move |view, _: &MouseUpEvent, _window, cx| {
-                                        // Stop propagation so the row's play handler doesn't fire
-                                        cx.stop_propagation();
-                                        let path = heart_track_path.clone();
-                                        view.state.update(cx, |state, _cx| {
-                                            state.app.toggle_track_favorite(&path);
-                                        });
-                                        cx.notify();
-                                    }),
-                                )
-                                .child(
-                                    Icon::new(if track_is_favorite {
+                            IconButton::with_child(
+                                SharedString::from(format!("heart-track-{idx}")),
+                                Icon::for_icon_button(
+                                    if track_is_favorite {
                                         IconName::HeartFilled
                                     } else {
                                         IconName::Heart
-                                    })
-                                    .xs()
-                                    .color(
-                                        if track_is_favorite && is_current {
-                                            theme_c.text_on_accent
-                                        } else if track_is_favorite {
-                                            theme_c.accent
-                                        } else if is_current {
-                                            theme_c.text_on_accent
-                                        } else {
-                                            theme_c.text_muted
-                                        },
-                                    ),
-                                ),
+                                    },
+                                    IconButtonSize::Xs,
+                                )
+                                .color(if is_current {
+                                    theme_c.text_on_accent
+                                } else if track_is_favorite {
+                                    theme_c.accent
+                                } else {
+                                    theme_c.text_muted
+                                }),
+                            )
+                            .size(IconButtonSize::Xs)
+                            .variant(IconButtonVariant::Ghost)
+                            .theme(theme.to_icon_button_theme())
+                            .aria_label(if track_is_favorite {
+                                favorite_labels[5]
+                            } else {
+                                favorite_labels[4]
+                            })
+                            .on_click_event(cx.listener(
+                                move |view, _: &ClickEvent, _window, cx| {
+                                    // Stop propagation so the row's play handler doesn't fire
+                                    cx.stop_propagation();
+                                    let path = heart_track_path.clone();
+                                    view.state.update(cx, |state, _cx| {
+                                        state.app.toggle_track_favorite(&path);
+                                    });
+                                    cx.notify();
+                                },
+                            )),
                         )
                         .child(
                             div()
@@ -1323,7 +1338,7 @@ impl PlayerView {
                 .id("track-list")
                 .flex()
                 .flex_col()
-                .gap_0p5()
+                .gap(d.half_grid)
                 .children(all_elements),
         )
     }

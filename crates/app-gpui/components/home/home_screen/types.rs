@@ -12,7 +12,7 @@ use crate::app::dev_api::DevTrackExt;
 use crate::app::i18n::PhoneTranslations;
 use crate::components::design::Ds;
 use crate::components::home::album_card::{AlbumCard, AlbumCardMode};
-use crate::components::icons::{Icon, IconName, IconSize};
+use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{
@@ -707,14 +707,11 @@ impl PlayerView {
                     .items_center()
                     .gap(d.gap)
                     .child(
-                        div()
-                            .min_w_0()
-                            .text_size(d.text_base)
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(theme.text_primary)
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .child(title),
+                        div().min_w_0().overflow_hidden().text_ellipsis().child(
+                            Text::section_header(title)
+                                .color(theme.text_primary)
+                                .truncate(true),
+                        ),
                     )
                     .when(can_expand, |el| {
                         let button_theme = theme.clone();
@@ -722,12 +719,14 @@ impl PlayerView {
                             dev_track!(
                                 IconButton::with_child(
                                     SharedString::from(format!("home-shelf-navigation-{shelf_id}")),
-                                    Icon::new(IconName::ChevronRight)
-                                        .size(IconSize::Sm)
-                                        .color(theme.text_primary),
+                                    Icon::for_icon_button(
+                                        IconName::ChevronRight,
+                                        IconButtonSize::Sm,
+                                    )
+                                    .color(theme.text_primary),
                                 )
                                 .variant(IconButtonVariant::Ghost)
-                                .size(IconButtonSize::Xs)
+                                .size(IconButtonSize::Sm)
                                 .theme(button_theme.to_icon_button_theme())
                                 .aria_label(text.see_all)
                                 .on_click_event(
@@ -832,14 +831,11 @@ impl PlayerView {
                     .items_center()
                     .gap(d.gap)
                     .child(
-                        div()
-                            .min_w_0()
-                            .text_size(d.text_base)
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(theme.text_primary)
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .child(shelf.title),
+                        div().min_w_0().overflow_hidden().text_ellipsis().child(
+                            Text::section_header(shelf.title)
+                                .color(theme.text_primary)
+                                .truncate(true),
+                        ),
                     )
                     .when(can_expand, |el| {
                         let icon_name = if is_expanded {
@@ -856,11 +852,10 @@ impl PlayerView {
                         el.child(
                             IconButton::with_child(
                                 SharedString::from(format!("remote-home-shelf-toggle-{shelf_id}")),
-                                Icon::new(icon_name)
-                                    .size(IconSize::Xs)
+                                Icon::for_icon_button(icon_name, IconButtonSize::Sm)
                                     .color(icon_theme.text_primary),
                             )
-                            .variant(IconButtonVariant::Filled)
+                            .variant(IconButtonVariant::Ghost)
                             .size(IconButtonSize::Sm)
                             .theme(icon_theme.to_icon_button_theme())
                             .aria_label(icon_label)
@@ -1089,6 +1084,7 @@ impl PlayerView {
                     .child(
                         div()
                             .flex()
+                            .items_center()
                             .gap(d.grid)
                             .mt(d.grid)
                             .child(

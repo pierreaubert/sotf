@@ -7,6 +7,7 @@ use crate::app::types::{
 };
 use crate::components::design::Ds;
 use crate::components::graphs::common::theme_to_chart_theme;
+use crate::components::icons::{Icon, IconName, IconSize};
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{SharedString, div, px, rems};
@@ -661,7 +662,11 @@ impl PlayerView {
                     HStack::new()
                         .spacing(StackSpacing::Xs)
                         .align(StackAlign::Center)
-                        .child(Text::new("⚠").size(TextSize::Xs).color(theme.warning))
+                        .child(
+                            Icon::new(IconName::AlertTriangle)
+                                .size(IconSize::Xs)
+                                .color(theme.warning),
+                        )
                         .child(
                             Text::new(translations.recording_no_output_dir)
                                 .size(TextSize::Xs)

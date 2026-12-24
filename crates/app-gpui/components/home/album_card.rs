@@ -310,7 +310,7 @@ impl AlbumCard {
                                     .into_any_element()
                                 } else {
                                     div()
-                                        .text_3xl()
+                                        .text_size(d.text_xxl)
                                         .text_color(theme.text_muted)
                                         .child("♪")
                                         .into_any_element()
@@ -412,7 +412,6 @@ impl AlbumCard {
         div()
             .id(("album-compact", index))
             .w_full()
-            .pl_8()
             .p(d.pad_y)
             .rounded(d.r_md)
             .when(self.is_selected, |el| {

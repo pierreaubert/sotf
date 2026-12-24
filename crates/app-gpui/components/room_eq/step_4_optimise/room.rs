@@ -15,7 +15,7 @@ use crate::components::graphs::common::theme_to_chart_theme;
 use crate::components::icons::{Icon, IconName, IconSize};
 use crate::ui::PlayerView;
 use gpui::prelude::*;
-use gpui::{MouseButton, SharedString, div, px};
+use gpui::{SharedString, div, px};
 use gpui_px::{StrokeDashArray, line};
 
 macro_rules! dev_track {
@@ -32,9 +32,9 @@ macro_rules! dev_track {
     }};
 }
 use gpui_ui_kit::{
-    Badge, BadgeVariant, Button, ButtonVariant, Card, Column, HStack, Progress, ProgressSize,
-    ProgressVariant, Spinner, SpinnerSize, StackAlign, StackSpacing, Table, TableTheme, Text,
-    TextSize, TextWeight, VStack,
+    Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, Column, HStack, Heading,
+    Progress, ProgressSize, ProgressVariant, Spinner, SpinnerSize, StackAlign, StackSpacing, Table,
+    TableTheme, Text, TextSize, TextWeight, VStack,
 };
 
 impl PlayerView {
@@ -182,11 +182,7 @@ impl PlayerView {
 
         VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.roomeq_run_optimization)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.roomeq_run_optimization))
             .child(
                 Text::new(translations.roomeq_run_optimization_desc)
                     .size(TextSize::Xs)
@@ -197,29 +193,41 @@ impl PlayerView {
                     .spacing(StackSpacing::Xs)
                     .child(Text::label(translations.roomeq_playback_target).color(theme.text_primary))
                     .child(dev_track!(
-                        div()
-                            .id("optimize-export-format-selector")
-                            .px(d.pad_x)
-                            .py(d.pad_y_half)
-                            .rounded(d.r_md)
-                            .border_1()
-                            .border_color(theme.accent)
-                            .cursor_pointer()
-                            .hover(|s| s.bg(theme.surface_hover))
-                            .on_mouse_down(MouseButton::Left, cx.listener(|view, _, _, cx| {
-                                view.state.update(cx, |state, _| {
-                                    let open = &mut state.app.measurement_state.room_eq_state.dropdowns.export_format_open;
-                                    *open = !*open;
-                                });
-                                cx.notify();
-                            }))
-                            .child(Text::label(format!("{format_name} (.{format_ext})")).color(theme.text_primary)),
+                        Button::new(
+                            "optimize-export-format-selector",
+                            format!("{format_name} (.{format_ext})"),
+                        )
+                        .size(ButtonSize::Sm)
+                        .variant(ButtonVariant::Secondary)
+                        .expanded(format_dropdown_open)
+                        .custom_icon_right(
+                            Icon::new(IconName::ChevronDown)
+                                .xs()
+                                .color(theme.text_muted),
+                        )
+                        .theme(theme.to_button_theme())
+                        .on_click_event(cx.listener(|view, _, _, cx| {
+                            view.state.update(cx, |state, _| {
+                                let open = &mut state
+                                    .app
+                                    .measurement_state
+                                    .room_eq_state
+                                    .dropdowns
+                                    .export_format_open;
+                                *open = !*open;
+                            });
+                            cx.notify();
+                        })),
                         "roomeq.optimize_target"
                     ))
                     .when(format_dropdown_open, |stack| {
                         stack.child(
                             div()
                                 .id("optimize-export-format-dropdown")
+                                .flex()
+                                .flex_col()
+                                .p(d.grid)
+                                .gap(d.half_grid)
                                 .max_h(px(250.0)) // intentional: matches the export dropdown height
                                 .overflow_y_scroll()
                                 .bg(theme.surface)
@@ -227,23 +235,30 @@ impl PlayerView {
                                 .border_1()
                                 .border_color(theme.border)
                                 .children(EXPORT_FORMATS.iter().enumerate().map(|(i, (name, ext))| {
-                                    dev_track!(div()
-                                        .id(SharedString::from(format!("optimize-export-fmt-{i}")))
-                                        .px(d.pad_x)
-                                        .py(d.pad_y_half)
-                                        .cursor_pointer()
-                                        .hover(|s| s.bg(theme.surface_hover))
-                                        .on_mouse_down(MouseButton::Left, cx.listener(move |view, _, _, cx| {
+                                    dev_track!(
+                                        Button::new(
+                                            SharedString::from(format!("optimize-export-fmt-{i}")),
+                                            format!("{name} (.{ext})"),
+                                        )
+                                        .size(ButtonSize::Sm)
+                                        .full_width(true)
+                                        .variant(if i == selected_format_idx {
+                                            ButtonVariant::Primary
+                                        } else {
+                                            ButtonVariant::Ghost
+                                        })
+                                        .theme(theme.to_button_theme())
+                                        .on_click_event(cx.listener(move |view, _, _, cx| {
                                             view.state.update(cx, |state, _| {
-                                                let room_eq = &mut state.app.measurement_state.room_eq_state;
+                                                let room_eq =
+                                                    &mut state.app.measurement_state.room_eq_state;
                                                 room_eq.export_format_index = i;
                                                 room_eq.dropdowns.export_format_open = false;
                                             });
                                             cx.notify();
-                                        }))
-                                        .child(Text::selectable(format!("{name} (.{ext})"), i == selected_format_idx)
-                                            .color(if i == selected_format_idx { theme.accent } else { theme.text_primary })),
-                                        format!("roomeq.optimize_target.{i}"))
+                                        })),
+                                        format!("roomeq.optimize_target.{i}")
+                                    )
                                 }))
                         )
                     })

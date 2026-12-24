@@ -16,8 +16,8 @@ use crate::app::types::recording::{BassAnchorCaptureStatus, RecordingState};
 use crate::ui::PlayerView;
 use gpui::{Context, IntoElement};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, HStack, StackSpacing, Text, TextSize, TextWeight,
-    VStack,
+    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, StackSpacing, Text, TextSize,
+    TextWeight, VStack,
 };
 
 const BASS_ANCHOR_SIGNAL_BOOST_DB: f32 = 10.0;
@@ -108,11 +108,7 @@ impl PlayerView {
 
         let mut column = VStack::new()
             .spacing(StackSpacing::Sm)
-            .child(
-                Text::new(translations.recording_bass_anchor)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.recording_bass_anchor))
             .child(Text::new(recording_text.bass_anchor_description).size(TextSize::Sm))
             .child(bass_anchor_number_row(
                 cx,

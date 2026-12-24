@@ -4,15 +4,13 @@ use crate::app::i18n::LibraryFolderTranslations;
 #[cfg(feature = "dev-api")]
 use crate::app::state::QaLibraryPickerResult;
 use crate::app::types::ReplayGainMode;
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
+use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
 use gpui::prelude::*;
-use gpui::{
-    App, ClickEvent, Div, ElementId, FontWeight, SharedString, Stateful, WeakEntity, div, rems,
-};
-use gpui_ui_kit::accessibility::{
-    AccessibilityExt, AccessibilityNode, AriaProps, AriaRole, AriaState, apply_native_accessibility,
-};
+use gpui::{App, ClickEvent, ElementId, FontWeight, SharedString, WeakEntity, div, rems};
+use gpui_ui_kit::accessibility::{AccessibilityExt, AccessibilityNode, AriaProps, AriaRole};
 use gpui_ui_kit::{
     Button, ButtonSize, ButtonVariant, Divider, HStack, NumberInput, NumberInputSize, StackSpacing,
     Text, TextSize, TextWeight, VStack,
@@ -34,18 +32,6 @@ fn register_library_button(
 
 fn format_analysis_progress(done: usize, total: usize, tracks_label: &str) -> String {
     format!("{done} / {total} {}", tracks_label.to_lowercase())
-}
-
-fn apply_library_button_accessibility(
-    button: Stateful<Div>,
-    label: impl Into<SharedString>,
-    disabled: bool,
-) -> Stateful<Div> {
-    apply_native_accessibility(
-        button,
-        label,
-        &AriaProps::with_role(AriaRole::Button).maybe_state(disabled, AriaState::Disabled),
-    )
 }
 
 impl PlayerView {
@@ -220,10 +206,8 @@ impl PlayerView {
                     .flex_col()
                     .gap(d.gap_md)
                     .child(
-                        div()
-                            .text_size(d.text_sm)
-                            .font_weight(FontWeight::BOLD)
-                            .child(translations.settings_replaygain),
+                        Text::section_header(translations.settings_replaygain)
+                            .color(theme.text_primary),
                     )
                     .child(
                         div()
@@ -246,12 +230,10 @@ impl PlayerView {
                                                 .min_w_0()
                                                 .flex_col()
                                                 .child(
-                                                    div()
-                                                        .text_size(d.text_sm)
-                                                        .font_weight(FontWeight::BOLD)
-                                                        .child(
-                                                            translations.settings_enable_replaygain,
-                                                        ),
+                                                    Text::label(
+                                                        translations.settings_enable_replaygain,
+                                                    )
+                                                    .color(theme.text_primary),
                                                 )
                                                 .child(
                                                     div()
@@ -333,10 +315,8 @@ impl PlayerView {
                                                 .min_w_0()
                                                 .flex_col()
                                                 .child(
-                                                    div()
-                                                        .text_size(d.text_sm)
-                                                        .font_weight(FontWeight::BOLD)
-                                                        .child(translations.settings_mode),
+                                                    Text::label(translations.settings_mode)
+                                                        .color(theme.text_primary),
                                                 )
                                                 .child(
                                                     div()
@@ -452,13 +432,10 @@ impl PlayerView {
                                                 .min_w_0()
                                                 .flex_col()
                                                 .child(
-                                                    div()
-                                                        .text_size(d.text_sm)
-                                                        .font_weight(FontWeight::BOLD)
-                                                        .child(
-                                                            translations
-                                                                .settings_compute_replaygain,
-                                                        ),
+                                                    Text::label(
+                                                        translations.settings_compute_replaygain,
+                                                    )
+                                                    .color(theme.text_primary),
                                                 )
                                                 .child(
                                                     div()
@@ -598,10 +575,8 @@ impl PlayerView {
                     .flex_col()
                     .gap(d.gap_md)
                     .child(
-                        div()
-                            .text_size(d.text_sm)
-                            .font_weight(FontWeight::BOLD)
-                            .child(translations.settings_audio_analysis),
+                        Text::section_header(translations.settings_audio_analysis)
+                            .color(theme.text_primary),
                     )
                     .child(
                         div()
@@ -623,10 +598,8 @@ impl PlayerView {
                                             .min_w_0()
                                             .flex_col()
                                             .child(
-                                                div()
-                                                    .text_size(d.text_sm)
-                                                    .font_weight(FontWeight::BOLD)
-                                                    .child(translations.settings_compute_bliss),
+                                                Text::label(translations.settings_compute_bliss)
+                                                    .color(theme.text_primary),
                                             )
                                             .child(
                                                 div()
@@ -678,10 +651,8 @@ impl PlayerView {
                                             .min_w_0()
                                             .flex_col()
                                             .child(
-                                                div()
-                                                    .text_size(d.text_sm)
-                                                    .font_weight(FontWeight::BOLD)
-                                                    .child(translations.settings_compute_waveform),
+                                                Text::label(translations.settings_compute_waveform)
+                                                    .color(theme.text_primary),
                                             )
                                             .child(
                                                 div()
@@ -800,10 +771,8 @@ impl PlayerView {
                     .justify_between()
                     .items_center()
                     .child(
-                        div()
-                            .text_size(d.text_sm)
-                            .font_weight(FontWeight::BOLD)
-                            .child(translations.settings_managed_directories),
+                        Text::section_header(translations.settings_managed_directories)
+                            .color(theme.text_primary),
                     )
                     .child({
                         let id = register_library_button(
@@ -827,20 +796,14 @@ impl PlayerView {
                     }),
             )
             .when_some(directory_error, |content, error| {
-                let id = register_library_button(
-                    cx,
-                    "settings-library-folder-retry-button",
-                    folder_text.retry,
-                );
-                let retry = Button::new(id, folder_text.retry)
+                let retry = Button::new("settings-library-folder-retry-button", folder_text.retry)
+                    .aria_label(folder_text.retry)
                     .variant(ButtonVariant::Secondary)
                     .size(ButtonSize::Sm)
                     .theme(theme.to_button_theme())
-                    .build()
-                    .on_click(cx.listener(|view, _: &ClickEvent, _window, cx| {
+                    .on_click_event(cx.listener(|view, _: &ClickEvent, _window, cx| {
                         view.choose_library_settings_directory(cx);
                     }));
-                let retry = apply_library_button_accessibility(retry, folder_text.retry, false);
                 #[cfg(feature = "dev-api")]
                 let retry = retry.dev_track("settings.library.retry-folder");
 
@@ -877,49 +840,41 @@ impl PlayerView {
                             theme.background_secondary
                         };
                         let action = if pending_remove_index == Some(idx) {
-                            let cancel_id = register_library_button(
-                                cx,
-                                format!("settings-library-remove-{idx}-cancel"),
+                            let cancel = Button::new(
+                                SharedString::from(format!("settings-library-remove-{idx}-cancel")),
                                 folder_text.cancel,
-                            );
-                            let cancel = Button::new(cancel_id, folder_text.cancel)
-                                .variant(ButtonVariant::Secondary)
-                                .size(ButtonSize::Xs)
-                                .theme(theme.to_button_theme())
-                                .build()
-                                .on_click(cx.listener(|view, _: &ClickEvent, _window, cx| {
+                            )
+                            .aria_label(folder_text.cancel)
+                            .variant(ButtonVariant::Secondary)
+                            .size(ButtonSize::Xs)
+                            .theme(theme.to_button_theme())
+                            .on_click_event(cx.listener(
+                                |view, _: &ClickEvent, _window, cx| {
                                     view.state.update(cx, |state, cx| {
                                         state.app.settings.library.pending_remove_index = None;
                                         cx.notify();
                                     });
-                                }));
-                            let cancel = apply_library_button_accessibility(
-                                cancel,
-                                folder_text.cancel,
-                                false,
-                            );
+                                },
+                            ));
                             #[cfg(feature = "dev-api")]
                             let cancel =
                                 cancel.dev_track(format!("settings.library.remove.{idx}.cancel"));
 
-                            let confirm_id = register_library_button(
-                                cx,
-                                format!("settings-library-remove-{idx}-confirm"),
+                            let confirm = Button::new(
+                                SharedString::from(format!(
+                                    "settings-library-remove-{idx}-confirm"
+                                )),
                                 folder_text.confirm_remove,
-                            );
-                            let confirm = Button::new(confirm_id, folder_text.confirm_remove)
-                                .variant(ButtonVariant::Destructive)
-                                .size(ButtonSize::Xs)
-                                .theme(theme.to_button_theme())
-                                .build()
-                                .on_click(cx.listener(move |view, _: &ClickEvent, _window, cx| {
+                            )
+                            .aria_label(folder_text.confirm_remove)
+                            .variant(ButtonVariant::Destructive)
+                            .size(ButtonSize::Xs)
+                            .theme(theme.to_button_theme())
+                            .on_click_event(cx.listener(
+                                move |view, _: &ClickEvent, _window, cx| {
                                     view.confirm_remove_library_settings_directory(idx, cx);
-                                }));
-                            let confirm = apply_library_button_accessibility(
-                                confirm,
-                                folder_text.confirm_remove,
-                                false,
-                            );
+                                },
+                            ));
                             #[cfg(feature = "dev-api")]
                             let confirm =
                                 confirm.dev_track(format!("settings.library.remove.{idx}.confirm"));
@@ -934,30 +889,25 @@ impl PlayerView {
                                     Text::label(folder_text.remove_question).color(theme.warning),
                                 )
                                 .child(Text::caption(folder_text.remove_warning))
-                                .child(div().flex().gap(d.gap_md).child(cancel).child(confirm))
+                                .child(toolbar_row(&d).child(cancel).child(confirm))
                                 .into_any_element()
                         } else {
-                            let remove_id = register_library_button(
-                                cx,
-                                format!("settings-library-remove-{idx}"),
+                            let remove = Button::new(
+                                SharedString::from(format!("settings-library-remove-{idx}")),
                                 translations.settings_remove,
-                            );
-                            let remove = Button::new(remove_id, translations.settings_remove)
-                                .variant(ButtonVariant::Ghost)
-                                .size(ButtonSize::Xs)
-                                .theme(theme.to_button_theme())
-                                .build()
-                                .on_click(cx.listener(move |view, _: &ClickEvent, _window, cx| {
+                            )
+                            .aria_label(translations.settings_remove)
+                            .variant(ButtonVariant::Ghost)
+                            .size(ButtonSize::Xs)
+                            .theme(theme.to_button_theme())
+                            .on_click_event(cx.listener(
+                                move |view, _: &ClickEvent, _window, cx| {
                                     view.state.update(cx, |state, cx| {
                                         state.app.settings.library.pending_remove_index = Some(idx);
                                         cx.notify();
                                     });
-                                }));
-                            let remove = apply_library_button_accessibility(
-                                remove,
-                                translations.settings_remove,
-                                false,
-                            );
+                                },
+                            ));
                             #[cfg(feature = "dev-api")]
                             let remove = remove.dev_track(format!("settings.library.remove.{idx}"));
                             remove.into_any_element()
@@ -1022,10 +972,8 @@ impl PlayerView {
                     .flex_col()
                     .gap(d.gap_md)
                     .child(
-                        div()
-                            .text_size(d.text_sm)
-                            .font_weight(FontWeight::BOLD)
-                            .child(translations.settings_library_actions),
+                        Text::section_header(translations.settings_library_actions)
+                            .color(theme.text_primary),
                     )
                     .child(
                         HStack::new()
@@ -1036,52 +984,39 @@ impl PlayerView {
                                 } else {
                                     translations.library_scan
                                 };
-                                let id = register_library_button(
-                                    cx,
-                                    "settings-library-scan-button",
-                                    label,
-                                );
-                                let button = Button::new(id, label)
+                                let button = Button::new("settings-library-scan-button", label)
+                                    .aria_label(label)
                                     .variant(ButtonVariant::Secondary)
                                     .size(ButtonSize::Sm)
                                     .disabled(scan_in_progress)
                                     .theme(theme.to_button_theme())
-                                    .build()
-                                    .on_click(cx.listener(|view, _: &ClickEvent, _window, cx| {
-                                        view.start_library_scan(cx);
-                                    }));
-                                let button = apply_library_button_accessibility(
-                                    button,
-                                    label,
-                                    scan_in_progress,
-                                );
+                                    .on_click_event(cx.listener(
+                                        |view, _: &ClickEvent, _window, cx| {
+                                            view.start_library_scan(cx);
+                                        },
+                                    ));
                                 #[cfg(feature = "dev-api")]
                                 let button = button.dev_track("settings.library.scan");
                                 button
                             })
                             .child({
-                                let id = register_library_button(
-                                    cx,
+                                let button = Button::new(
                                     "settings-library-rescan-button",
                                     translations.settings_rescan_all,
-                                );
-                                let button = Button::new(id, translations.settings_rescan_all)
-                                    .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Sm)
-                                    .disabled(scan_in_progress)
-                                    .theme(theme.to_button_theme())
-                                    .build()
-                                    .on_click(cx.listener(|view, _: &ClickEvent, _window, cx| {
+                                )
+                                .aria_label(translations.settings_rescan_all)
+                                .variant(ButtonVariant::Secondary)
+                                .size(ButtonSize::Sm)
+                                .disabled(scan_in_progress)
+                                .theme(theme.to_button_theme())
+                                .on_click_event(cx.listener(
+                                    |view, _: &ClickEvent, _window, cx| {
                                         view.state.update(cx, |state, _cx| {
                                             let _ = state.app.rescan_library();
                                         });
                                         cx.notify();
-                                    }));
-                                let button = apply_library_button_accessibility(
-                                    button,
-                                    translations.settings_rescan_all,
-                                    scan_in_progress,
-                                );
+                                    },
+                                ));
                                 #[cfg(feature = "dev-api")]
                                 let button = button.dev_track("settings.library.rescan");
                                 button
@@ -1089,21 +1024,15 @@ impl PlayerView {
                     ),
             )
             .when_some(scan_error, |content, error| {
-                let id = register_library_button(
-                    cx,
-                    "settings-library-scan-retry-button",
-                    folder_text.retry_scan,
-                );
-                let retry = Button::new(id, folder_text.retry_scan)
-                    .variant(ButtonVariant::Secondary)
-                    .size(ButtonSize::Sm)
-                    .theme(theme.to_button_theme())
-                    .build()
-                    .on_click(cx.listener(|view, _: &ClickEvent, _window, cx| {
-                        view.start_library_scan(cx);
-                    }));
                 let retry =
-                    apply_library_button_accessibility(retry, folder_text.retry_scan, false);
+                    Button::new("settings-library-scan-retry-button", folder_text.retry_scan)
+                        .aria_label(folder_text.retry_scan)
+                        .variant(ButtonVariant::Secondary)
+                        .size(ButtonSize::Sm)
+                        .theme(theme.to_button_theme())
+                        .on_click_event(cx.listener(|view, _: &ClickEvent, _window, cx| {
+                            view.start_library_scan(cx);
+                        }));
                 #[cfg(feature = "dev-api")]
                 let retry = retry.dev_track("settings.library.retry-scan");
                 let alert = div()
@@ -1125,7 +1054,16 @@ impl PlayerView {
             .child(self.render_scanner_threads_section(cx))
             .child({
                 let button = Button::new("library-analysis-disclosure", analysis_title)
-                    .icon_left(if analysis_expanded { "▾" } else { "▸" })
+                    .custom_icon_left(
+                        Icon::new(if analysis_expanded {
+                            IconName::ChevronDown
+                        } else {
+                            IconName::ChevronRight
+                        })
+                        .xs()
+                        .color(theme.text_secondary),
+                    )
+                    .size(ButtonSize::Sm)
                     .selected(analysis_expanded)
                     .variant(ButtonVariant::Ghost)
                     .theme(theme.to_button_theme())
@@ -1179,12 +1117,7 @@ impl PlayerView {
             .flex()
             .flex_col()
             .gap(d.gap_md)
-            .child(
-                div()
-                    .text_size(d.text_sm)
-                    .font_weight(FontWeight::BOLD)
-                    .child(text.scanner_threads),
-            )
+            .child(Text::section_header(text.scanner_threads).color(theme.text_primary))
             .child(
                 div()
                     .flex()

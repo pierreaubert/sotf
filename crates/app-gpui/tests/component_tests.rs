@@ -19,5 +19,9 @@ mod misc;
 mod tests;
 
 #[cfg(test)]
+#[path = "component_tests/ui_geometry_tests.rs"]
+mod ui_geometry_tests;
+
+#[cfg(test)]
 #[path = "component_tests/workspace.rs"]
 mod workspace;

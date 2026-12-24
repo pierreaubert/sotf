@@ -189,6 +189,7 @@ impl PlayerView {
                 div()
                     .flex()
                     .flex_wrap()
+                    .items_center()
                     .gap(d.gap)
                     .child(Text::caption(format!("1 · {}", labels.setup)).color(theme.text_muted))
                     .child(
@@ -239,12 +240,10 @@ impl PlayerView {
                 .child(Text::body(explanation))
                 .child(Text::caption(format!("{}: {completed}", text.trial.trials)))
                 .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(d.gap)
+                    toolbar_row(&d)
                         .child(dev_track!(
                             Button::new("comparison-keep-listening", keep)
+                                .size(ButtonSize::Sm)
                                 .variant(ButtonVariant::Primary)
                                 .theme(theme.to_button_theme())
                                 .on_click_event(cx.listener(|view, _, window, cx| {
@@ -263,6 +262,7 @@ impl PlayerView {
                         ))
                         .child(dev_track!(
                             Button::new("comparison-confirm-end", finish)
+                                .size(ButtonSize::Sm)
                                 .variant(ButtonVariant::Secondary)
                                 .theme(theme.to_button_theme())
                                 .on_click_event(cx.listener(|view, _, window, cx| {
@@ -337,6 +337,7 @@ impl PlayerView {
                         div()
                             .flex()
                             .flex_wrap()
+                            .items_center()
                             .gap(d.gap)
                             .child(Text::label(format!("{}", trial.index + 1)))
                             .child(Text::body(format!("{answer} · {result}")))
@@ -393,10 +394,7 @@ impl PlayerView {
                 ));
             }
             body = body.child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(d.gap)
+                toolbar_row(&d)
                     .child(self.listening_test_file_button(
                         "comparison-save-results",
                         text.setup.save_session,
@@ -425,10 +423,7 @@ impl PlayerView {
                         .child(self.render_listening_trial_metadata(cx));
                 }
                 body = body.child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(d.gap)
+                    toolbar_row(&d)
                         .child(
                             Button::new("comparison-pause", text.pause_resume(paused))
                                 .size(ButtonSize::Sm)
@@ -460,10 +455,7 @@ impl PlayerView {
                 );
             } else {
                 body = body.child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(d.gap)
+                    toolbar_row(&d)
                         .when(completed < planned, |row| {
                             row.child(self.listening_trial_button(
                                 "comparison-next",

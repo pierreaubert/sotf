@@ -2,11 +2,14 @@
 
 use crate::app::i18n::MultiCaptureTranslations;
 use crate::app::state::measurement::{CaptureAction, CapturePath};
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::ui::PlayerView;
 use gpui::div;
 use gpui::prelude::*;
-use gpui_ui_kit::{Button, ButtonVariant, Heading, Input, StackSpacing, Text, VStack};
+use gpui_ui_kit::{
+    Button, ButtonSize, ButtonVariant, Heading, Input, InputSize, StackSpacing, Text, VStack,
+};
 use sotf_audio_player::ui_models::capture::CaptureStage;
 use sotf_audio_player::ui_models::room_eq::RoomEqViewEvent;
 
@@ -40,6 +43,7 @@ impl PlayerView {
             Button::new("open-multi-capture", text.launcher)
                 .aria_label(text.launcher_aria)
                 .variant(ButtonVariant::Secondary)
+                .size(ButtonSize::Sm)
                 .disabled(busy)
                 .on_click(move |window, cx| {
                     let _ = view.update(cx, |this, cx| {
@@ -104,6 +108,7 @@ impl PlayerView {
                         Input::new(id)
                             .aria_label(label)
                             .value(value)
+                            .size(InputSize::Sm)
                             .disabled(busy)
                             .on_text_change(move |value, _, cx| {
                                 let _ = view.update(cx, |this, cx| {
@@ -164,6 +169,7 @@ impl PlayerView {
                 track!(
                     Button::new(id, label)
                         .aria_label(label)
+                        .size(ButtonSize::Sm)
                         .disabled(!enabled)
                         .variant(if matches!(action, CaptureAction::Record) {
                             ButtonVariant::Primary
@@ -244,6 +250,7 @@ impl PlayerView {
                             .child(Heading::h4(text.title))
                             .child(track!(
                                 Button::new("capture-back", text.back)
+                                    .size(ButtonSize::Sm)
                                     .disabled(busy)
                                     .aria_label(text.back_aria)
                                     .on_click(move |window, cx| {
@@ -261,7 +268,7 @@ impl PlayerView {
                     .child(Text::caption(text.overview))
                     .children(inputs)
                     .child(Text::caption(text.setup_hint))
-                    .child(div().flex().flex_wrap().gap(d.gap).children(buttons))
+                    .child(toolbar_row(&d).children(buttons))
                     .child(Text::section_header(stage))
                     .child(Text::body(status.to_owned()))
                     .child(Text::caption(text.validation_hint))

@@ -15,8 +15,10 @@ use crate::eq_layout::narrow_graph_width;
 use crate::theme::Theme;
 use crate::ui::PlayerView;
 use gpui::prelude::*;
-use gpui::{AnyElement, Entity, FocusHandle, FontWeight, MouseButton, div, px, rems};
-use gpui_ui_kit::{Button, ButtonSize, ButtonVariant};
+use gpui::{AnyElement, Entity, FocusHandle, div, px, rems};
+use gpui_ui_kit::{
+    Button, ButtonSize, ButtonVariant, IconButton, IconButtonSize, IconButtonVariant,
+};
 use sotf_audio_player::EQFilter;
 
 use super::render::{EqBandIndexing, render_eq_property_strip, render_eq_visualization_sized};
@@ -91,6 +93,7 @@ pub(crate) fn render_eq_bottom_strip(
         display_filters,
         selected_band_idx,
         !is_lp_mode || display_filters.len() < 10,
+        text.band_actions.add,
         None,
         None,
         theme,
@@ -169,6 +172,7 @@ pub(crate) fn render_eq_inspector(
             display_filters,
             selected_band_idx,
             !is_lp_mode || display_filters.len() < 10,
+            text.band_actions.add,
             None,
             None,
             theme,
@@ -209,6 +213,10 @@ pub(crate) fn render_eq_inspector(
     root
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "GPUI rendering and callback interfaces accept the complete UI context"
+)]
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Element builders accept owned snapshots and clone handles into deferred callbacks"
@@ -220,6 +228,7 @@ pub(crate) fn render_narrow_band_strip(
     display_filters: &[EQFilter],
     selected_band_idx: usize,
     can_add: bool,
+    add_label: &'static str,
     leading: Option<AnyElement>,
     popup_focus: Option<FocusHandle>,
     theme: &Theme,
@@ -262,7 +271,7 @@ pub(crate) fn render_narrow_band_strip(
     }
 
     strip.child(render_add_band_button(
-        d, entity, plugin_idx, can_add, theme,
+        entity, plugin_idx, can_add, add_label, theme,
     ))
 }
 
@@ -316,61 +325,33 @@ fn compact_freq(freq: f64) -> String {
 }
 
 fn render_add_band_button(
-    d: &Ds,
     entity: Entity<AppState>,
     plugin_idx: usize,
     can_add: bool,
+    add_label: &'static str,
     theme: &Theme,
 ) -> impl IntoElement {
-    let key_entity = entity.clone();
-    let focus_color = theme.border_focused;
-    let button = div()
-        .id("eq-add-band")
-        .px(d.pad_x)
-        .py_1p5()
-        .text_size(d.text_sm)
-        .font_weight(FontWeight::BOLD)
-        .rounded(d.r_sm)
-        .cursor_pointer()
-        .when(!can_add, |button| button.opacity(0.5))
-        .bg(theme.success)
-        .text_color(theme.text_on_accent)
-        .hover(|s| s.opacity(0.8))
-        .focusable()
-        .focus_visible(move |s| s.border_1().border_color(focus_color))
-        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-            if !can_add {
-                return;
+    let mut add_theme = theme.to_icon_button_theme();
+    add_theme.filled_bg = theme.success;
+    add_theme.filled_hover_bg = theme.success;
+    let button = IconButton::with_child(
+        "eq-add-band",
+        Icon::for_icon_button(IconName::Plus, IconButtonSize::Sm).color(theme.text_on_accent),
+    )
+    .size(IconButtonSize::Sm)
+    .variant(IconButtonVariant::Filled)
+    .disabled(!can_add)
+    .theme(add_theme)
+    .aria_label(add_label)
+    .on_click_event(move |_event, _window, cx| {
+        entity.update(cx, |state, cx| {
+            state.app.plugin_state.editing_plugin_index = Some(plugin_idx);
+            if let Err(e) = state.app.add_eq_band() {
+                log::warn!("Failed to add EQ band: {e}");
             }
-            entity.update(cx, |state, cx| {
-                state.app.plugin_state.editing_plugin_index = Some(plugin_idx);
-                if let Err(e) = state.app.add_eq_band() {
-                    log::warn!("Failed to add EQ band: {e}");
-                }
-                cx.notify();
-            });
-        })
-        .on_key_down(move |event, _window, cx| {
-            if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                if !can_add {
-                    cx.stop_propagation();
-                    return;
-                }
-                key_entity.update(cx, |state, cx| {
-                    state.app.plugin_state.editing_plugin_index = Some(plugin_idx);
-                    if let Err(error) = state.app.add_eq_band() {
-                        log::warn!("Failed to add EQ band: {error}");
-                    }
-                    cx.notify();
-                });
-                cx.stop_propagation();
-            }
-        })
-        .child(
-            Icon::new(IconName::Plus)
-                .small()
-                .color(theme.text_on_accent),
-        );
+            cx.notify();
+        });
+    });
     #[cfg(feature = "dev-api")]
     let button = button.dev_track("eq.band.add-rail");
     button

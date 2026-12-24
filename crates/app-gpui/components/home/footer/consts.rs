@@ -536,30 +536,22 @@ impl PlayerView {
             .child(self.render_compact_volume(volume, muted, theme.clone(), cx))
             .when(show_expand, |el| {
                 el.child(
-                    div()
-                        .id("footer-expand")
-                        .flex_none()
-                        .w(rems(1.75))
-                        .h(rems(1.75))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(d.r_md)
-                        .cursor_pointer()
-                        .hover({
-                            let theme = theme.clone();
-                            move |style| style.bg(theme.surface_hover)
-                        })
-                        .child(
-                            Icon::new(IconName::ChevronUp)
-                                .size(IconSize::Sm)
+                    div().flex_none().child(
+                        IconButton::with_child(
+                            "footer-expand",
+                            Icon::for_icon_button(IconName::ChevronUp, IconButtonSize::Sm)
                                 .color(theme.text_muted),
                         )
-                        .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
-                            state_for_expand.update(cx, |state, _cx| {
+                        .size(IconButtonSize::Sm)
+                        .variant(IconButtonVariant::Ghost)
+                        .theme(theme.to_icon_button_theme())
+                        .on_click(move |_window, cx| {
+                            state_for_expand.update(cx, |state, cx| {
                                 state.app.ui_state.footer_collapsed = false;
+                                cx.notify();
                             });
                         }),
+                    ),
                 )
             })
             .into_any_element()
@@ -937,13 +929,15 @@ impl PlayerView {
                                         .child(
                                             IconButton::with_child(
                                                 "transport-shuffle",
-                                                Icon::new(IconName::Shuffle)
-                                                    .size(IconSize::Sm)
-                                                    .color(if shuffle_enabled {
-                                                        theme_clone.accent
-                                                    } else {
-                                                        theme_clone.text_primary
-                                                    }),
+                                                Icon::for_icon_button(
+                                                    IconName::Shuffle,
+                                                    IconButtonSize::Sm,
+                                                )
+                                                .color(if shuffle_enabled {
+                                                    theme_clone.accent
+                                                } else {
+                                                    theme_clone.text_primary
+                                                }),
                                             )
                                             .variant(IconButtonVariant::Ghost)
                                             .size(IconButtonSize::Sm)
@@ -987,9 +981,11 @@ impl PlayerView {
                                     .child(
                                         IconButton::with_child(
                                             "transport-prev",
-                                            Icon::new(IconName::SkipBack)
-                                                .size(IconSize::Sm)
-                                                .color(theme_clone.text_primary),
+                                            Icon::for_icon_button(
+                                                IconName::SkipBack,
+                                                IconButtonSize::Sm,
+                                            )
+                                            .color(theme_clone.text_primary),
                                         )
                                         .variant(IconButtonVariant::Ghost)
                                         .size(IconButtonSize::Sm)
@@ -1030,9 +1026,11 @@ impl PlayerView {
                                         .child(
                                             IconButton::with_child(
                                                 "transport-seek-back",
-                                                Icon::new(IconName::Rewind)
-                                                    .size(IconSize::Sm)
-                                                    .color(theme_clone.text_primary),
+                                                Icon::for_icon_button(
+                                                    IconName::Rewind,
+                                                    IconButtonSize::Sm,
+                                                )
+                                                .color(theme_clone.text_primary),
                                             )
                                             .variant(IconButtonVariant::Ghost)
                                             .size(IconButtonSize::Sm)
@@ -1082,14 +1080,17 @@ impl PlayerView {
                                 };
                                 let tt = theme_clone.clone();
                                 let play_label = if is_playing { text.pause } else { text.play };
+                                let mut play_theme = theme_clone.to_icon_button_theme();
+                                play_theme.filled_bg = theme_clone.accent;
+                                play_theme.filled_hover_bg = theme_clone.accent_hover;
+                                play_theme.text = theme_clone.text_on_accent;
                                 let wrapper = div()
                                     .id("transport-play-wrapper")
                                     .tooltip(move |_window, cx| footer_tooltip(play_label, &tt, cx))
                                     .child(
                                         IconButton::with_child(
                                             "transport-play",
-                                            Icon::new(play_icon)
-                                                .size(IconSize::Sm)
+                                            Icon::for_icon_button(play_icon, IconButtonSize::Md)
                                                 .color(theme_clone.text_on_accent),
                                         )
                                         .variant(IconButtonVariant::Filled)
@@ -1097,7 +1098,7 @@ impl PlayerView {
                                         .rounded_full()
                                         .selected(is_playing)
                                         .aria_label(play_label)
-                                        .theme(theme_clone.to_icon_button_theme())
+                                        .theme(play_theme)
                                         .on_click_event(
                                             cx.listener(|view, _event: &ClickEvent, window, cx| {
                                                 view.toggle_playback(
@@ -1137,9 +1138,11 @@ impl PlayerView {
                                         .child(
                                             IconButton::with_child(
                                                 "transport-seek-fwd",
-                                                Icon::new(IconName::FastForward)
-                                                    .size(IconSize::Sm)
-                                                    .color(theme_clone.text_primary),
+                                                Icon::for_icon_button(
+                                                    IconName::FastForward,
+                                                    IconButtonSize::Sm,
+                                                )
+                                                .color(theme_clone.text_primary),
                                             )
                                             .variant(IconButtonVariant::Ghost)
                                             .size(IconButtonSize::Sm)
@@ -1191,9 +1194,11 @@ impl PlayerView {
                                     .child(
                                         IconButton::with_child(
                                             "transport-next",
-                                            Icon::new(IconName::SkipForward)
-                                                .size(IconSize::Sm)
-                                                .color(theme_clone.text_primary),
+                                            Icon::for_icon_button(
+                                                IconName::SkipForward,
+                                                IconButtonSize::Sm,
+                                            )
+                                            .color(theme_clone.text_primary),
                                         )
                                         .variant(IconButtonVariant::Ghost)
                                         .size(IconButtonSize::Sm)
@@ -1244,13 +1249,12 @@ impl PlayerView {
                             .child(
                                 IconButton::with_child(
                                     "transport-repeat",
-                                    Icon::new(IconName::Repeat).size(IconSize::Sm).color(
-                                        if repeat_enabled {
+                                    Icon::for_icon_button(IconName::Repeat, IconButtonSize::Sm)
+                                        .color(if repeat_enabled {
                                             theme_clone.accent
                                         } else {
                                             theme_clone.text_primary
-                                        },
-                                    ),
+                                        }),
                                 )
                                 .variant(IconButtonVariant::Ghost)
                                 .size(IconButtonSize::Sm)
@@ -1440,8 +1444,7 @@ impl PlayerView {
                     .child(
                         IconButton::with_child(
                             "compact-transport-prev",
-                            Icon::new(IconName::SkipBack)
-                                .size(IconSize::Sm)
+                            Icon::for_icon_button(IconName::SkipBack, IconButtonSize::Sm)
                                 .color(theme_clone.text_primary),
                         )
                         .variant(IconButtonVariant::Ghost)
@@ -1464,14 +1467,17 @@ impl PlayerView {
                 use crate::app::dev_api::DevTrackExt;
                 let theme_clone = theme.clone();
                 let tt = theme.clone();
+                let mut play_theme = theme_clone.to_icon_button_theme();
+                play_theme.filled_bg = theme_clone.accent;
+                play_theme.filled_hover_bg = theme_clone.accent_hover;
+                play_theme.text = theme_clone.text_on_accent;
                 let wrapper = div()
                     .id("compact-transport-play-wrapper")
                     .tooltip(move |_window, cx| footer_tooltip(play_label, &tt, cx))
                     .child(
                         IconButton::with_child(
                             "compact-transport-play",
-                            Icon::new(play_icon)
-                                .size(IconSize::Sm)
+                            Icon::for_icon_button(play_icon, IconButtonSize::Sm)
                                 .color(theme_clone.text_on_accent),
                         )
                         .variant(IconButtonVariant::Filled)
@@ -1479,7 +1485,7 @@ impl PlayerView {
                         .rounded_full()
                         .selected(is_playing)
                         .aria_label(play_label)
-                        .theme(theme_clone.to_icon_button_theme())
+                        .theme(play_theme)
                         .on_click_event(cx.listener(
                             |view, _event: &ClickEvent, window, cx| {
                                 view.toggle_playback(&crate::app::actions::PlayPause, window, cx);
@@ -1507,8 +1513,7 @@ impl PlayerView {
                     .child(
                         IconButton::with_child(
                             "compact-transport-next",
-                            Icon::new(IconName::SkipForward)
-                                .size(IconSize::Sm)
+                            Icon::for_icon_button(IconName::SkipForward, IconButtonSize::Sm)
                                 .color(theme_clone.text_primary),
                         )
                         .variant(IconButtonVariant::Ghost)
@@ -1668,12 +1673,14 @@ impl PlayerView {
             .child(
                 IconButton::with_child(
                     "compact-transport-mute",
-                    Icon::new(if muted {
-                        IconName::VolumeX
-                    } else {
-                        IconName::Volume2
-                    })
-                    .size(IconSize::Sm)
+                    Icon::for_icon_button(
+                        if muted {
+                            IconName::VolumeX
+                        } else {
+                            IconName::Volume2
+                        },
+                        IconButtonSize::Sm,
+                    )
                     .color(if muted {
                         mute_theme.text_muted
                     } else {
@@ -1731,12 +1738,14 @@ impl PlayerView {
             .child(
                 IconButton::with_child(
                     "transport-mute",
-                    Icon::new(if muted {
-                        IconName::VolumeX
-                    } else {
-                        IconName::Volume2
-                    })
-                    .size(IconSize::Sm)
+                    Icon::for_icon_button(
+                        if muted {
+                            IconName::VolumeX
+                        } else {
+                            IconName::Volume2
+                        },
+                        IconButtonSize::Sm,
+                    )
                     .color(if muted {
                         mute_theme.text_muted
                     } else {
@@ -1764,29 +1773,20 @@ impl PlayerView {
             )
         };
         let state_for_collapse = self.state.clone();
-        let collapse_button = div()
-            .id("footer-collapse")
-            .w(rems(1.75))
-            .h(rems(1.75))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(d.r_md)
-            .cursor_pointer()
-            .hover({
-                let theme = theme_clone.clone();
-                move |style| style.bg(theme.surface_hover)
-            })
-            .child(
-                Icon::new(IconName::ChevronDown)
-                    .size(IconSize::Sm)
-                    .color(theme_clone.text_muted),
-            )
-            .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
-                state_for_collapse.update(cx, |state, _cx| {
-                    state.app.ui_state.footer_collapsed = true;
-                });
+        let collapse_button = IconButton::with_child(
+            "footer-collapse",
+            Icon::for_icon_button(IconName::ChevronDown, IconButtonSize::Sm)
+                .color(theme_clone.text_muted),
+        )
+        .size(IconButtonSize::Sm)
+        .variant(IconButtonVariant::Ghost)
+        .theme(theme_clone.to_icon_button_theme())
+        .on_click(move |_window, cx| {
+            state_for_collapse.update(cx, |state, cx| {
+                state.app.ui_state.footer_collapsed = true;
+                cx.notify();
             });
+        });
 
         div()
             .flex()
@@ -1794,7 +1794,7 @@ impl PlayerView {
             .gap(d.gap_md)
             .justify_end()
             .child(mute_button)
-            .child(self.render_volume_button(volume, muted, theme_clone.clone(), cx))
+            .child(self.render_volume_button(volume, muted, theme_clone, cx))
             .child(collapse_button)
     }
 

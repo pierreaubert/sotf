@@ -13,8 +13,8 @@ use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{AnyElement, Entity, SharedString, div};
 use gpui_ui_kit::{
-    Accordion, AccordionItem, Card, HStack, Select, SelectSize, StackSpacing, TabItem, TabVariant,
-    Tabs, Text, TextSize, TextWeight, Toggle, VStack,
+    Accordion, AccordionItem, Card, HStack, Heading, Select, SelectSize, StackSpacing, TabItem,
+    TabVariant, Tabs, Text, TextSize, TextWeight, Toggle, VStack,
 };
 
 impl PlayerView {
@@ -205,11 +205,7 @@ impl PlayerView {
                 };
                 button
             })
-            .child(
-                Text::new(translations.roomeq_review_results)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.roomeq_review_results))
             .child(
                 Text::new(translations.roomeq_review_desc)
                     .size(TextSize::Xs)

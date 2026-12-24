@@ -824,7 +824,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "autoeq-core"
-version = "0.5.17"
+version = "0.6.0"
 dependencies = [
  "libm",
  "log",
@@ -862,7 +862,7 @@ dependencies = [
 
 [[package]]
 name = "autoeq-optim"
-version = "0.5.70"
+version = "0.6.0"
 dependencies = [
  "autoeq-core",
  "autoeq-measurements",
@@ -887,7 +887,7 @@ dependencies = [
 
 [[package]]
 name = "autoeq-report-gpui"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "autoeq-report-wasm",
  "console_error_panic_hook",
@@ -904,7 +904,7 @@ dependencies = [
 
 [[package]]
 name = "autoeq-report-native"
-version = "0.5.86"
+version = "0.6.0"
 dependencies = [
  "autoeq-core",
  "autoeq-report-wasm",
@@ -921,7 +921,7 @@ dependencies = [
 
 [[package]]
 name = "autoeq-report-wasm"
-version = "0.5.4"
+version = "0.6.0"
 dependencies = [
  "autoeq-core",
  "base64 0.23.1",
@@ -3892,7 +3892,6 @@ dependencies = [
 [[package]]
 name = "gpui-android"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "accesskit",
  "android-activity",
@@ -3920,7 +3919,6 @@ dependencies = [
 [[package]]
 name = "gpui-audio-kit"
 version = "0.12.1"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "gpui-d3rs",
  "gpui-design",
@@ -3932,7 +3930,6 @@ dependencies = [
 [[package]]
 name = "gpui-builder"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "gpui-pretext",
  "serde",
@@ -3941,7 +3938,6 @@ dependencies = [
 [[package]]
 name = "gpui-d3rs"
 version = "0.12.1"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "bytemuck",
  "delaunator",
@@ -3975,8 +3971,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-design"
-version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
+version = "0.12.1"
 dependencies = [
  "serde",
  "sotf-gpui-toolkit-gpui",
@@ -3985,7 +3980,6 @@ dependencies = [
 [[package]]
 name = "gpui-design-tools"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "anyhow",
  "clap",
@@ -3998,7 +3992,6 @@ dependencies = [
 [[package]]
 name = "gpui-foreign-parent"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "log",
  "web-time",
@@ -4007,7 +4000,6 @@ dependencies = [
 [[package]]
 name = "gpui-ios"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -4034,7 +4026,6 @@ dependencies = [
 [[package]]
 name = "gpui-keybinding"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4044,12 +4035,10 @@ dependencies = [
 [[package]]
 name = "gpui-layout-expr"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 
 [[package]]
 name = "gpui-miniapp"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "console_error_panic_hook",
  "gpui-android",
@@ -4069,7 +4058,6 @@ dependencies = [
 [[package]]
 name = "gpui-pretext"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "hashbrown 0.17.2",
  "unicode-bidi",
@@ -4079,7 +4067,6 @@ dependencies = [
 [[package]]
 name = "gpui-px"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "glam 0.34.3",
  "gpui-builder",
@@ -4096,8 +4083,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-themes"
-version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
+version = "0.12.1"
 dependencies = [
  "gpui-design",
  "gpui-miniapp",
@@ -4109,8 +4095,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-ui-kit"
-version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
+version = "0.12.1"
 dependencies = [
  "gpui-builder",
  "gpui-d3rs",
@@ -4136,7 +4121,6 @@ dependencies = [
 [[package]]
 name = "gpui-ui-kit-macros"
 version = "0.12.0"
-source = "git+https://github.com/pierreaubert/gpui-toolkit?rev=5bddab408e47087591381fab143a5758681028f1#5bddab408e47087591381fab143a5758681028f1"
 dependencies = [
  "gpui-layout-expr",
  "proc-macro2",
@@ -5737,7 +5721,7 @@ dependencies = [
 
 [[package]]
 name = "math-dsp"
-version = "0.6.40"
+version = "0.7.0"
 dependencies = [
  "clap",
  "hound",
@@ -5758,9 +5742,9 @@ dependencies = [
 
 [[package]]
 name = "math-iir-fir"
-version = "0.6.32"
+version = "0.7.0"
 dependencies = [
- "base64 0.23.1",
+ "base64 0.22.1",
  "byteorder",
  "hound",
  "ndarray",
@@ -5792,10 +5776,13 @@ dependencies = [
 
 [[package]]
 name = "math-rir"
-version = "0.6.18"
+version = "0.7.0"
 dependencies = [
  "math-iir-fir",
+ "nalgebra",
+ "num-complex",
  "rayon",
+ "rustfft",
 ]
 
 [[package]]
@@ -6460,7 +6447,7 @@ version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "680998035259dcfcafe653688bf2aa6d3e2dc05e98be6ab46afb089dc84f1df8"
 dependencies = [
- "proc-macro-crate 3.5.0",
+ "proc-macro-crate 1.3.1",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -8114,7 +8101,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ad9c5423459fa2f729b8d9235fab810aa29628b171467744fc86d21460ad70d"
 dependencies = [
  "anyhow",
- "itertools 0.15.0",
+ "itertools 0.12.1",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -8968,7 +8955,7 @@ checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
 
 [[package]]
 name = "roomeq-engine"
-version = "0.5.89"
+version = "0.6.0"
 dependencies = [
  "autoeq-core",
  "autoeq-measurements",
@@ -9002,7 +8989,7 @@ dependencies = [
 
 [[package]]
 name = "roomeq-model"
-version = "0.5.21"
+version = "0.6.0"
 dependencies = [
  "autoeq-core",
  "log",
@@ -9018,7 +9005,7 @@ dependencies = [
 
 [[package]]
 name = "roomeq-workflow"
-version = "0.5.41"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "autoeq-core",
@@ -9925,7 +9912,7 @@ dependencies = [
 
 [[package]]
 name = "sofa-reader"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "bincode",
@@ -9940,7 +9927,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-android"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "android-activity",
  "android_logger",
@@ -9956,7 +9943,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-capture"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "alsa-sys",
  "audioadapter-buffers",
@@ -10075,7 +10062,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-dev-api"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "hex",
  "serde",
@@ -10117,7 +10104,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-docs-gen"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "sotf-host",
  "sotf-plugins",
@@ -10204,7 +10191,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-gpui"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "autoeq-core",
@@ -10736,7 +10723,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-ios"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "crossbeam",
@@ -11000,7 +10987,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-player"
-version = "0.5.127"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "autoeq-core",
@@ -11704,7 +11691,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-report-host"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "autoeq-report-native",
@@ -11905,7 +11892,7 @@ dependencies = [
 
 [[package]]
 name = "sotf-tvos"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "gpui-design",

@@ -1,4 +1,5 @@
 use crate::app::{AppState, Screen, ToastMessage};
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
@@ -178,7 +179,7 @@ impl PlayerView {
         );
         let detail_state = self.state.clone();
         let detail_view = cx.entity().clone();
-        let mut actions = div().flex().flex_wrap().gap(d.gap);
+        let mut actions = toolbar_row(&d);
         for (suffix, label, action, icon) in [
             ("play", text[1], AlbumAction::Play, IconName::Play),
             ("next", text[2], AlbumAction::Next, IconName::SkipForward),
@@ -190,7 +191,7 @@ impl PlayerView {
             actions = actions.child(tracked!(
                 IconButton::with_child(
                     format!("album-detail-{suffix}"),
-                    Icon::new(icon).small().color(theme.text_primary),
+                    Icon::for_icon_button(icon, IconButtonSize::Sm).color(theme.text_primary),
                 )
                 .size(IconButtonSize::Sm)
                 .variant(if matches!(action, AlbumAction::Play) {
@@ -216,12 +217,14 @@ impl PlayerView {
             actions = actions.child(tracked!(
                 IconButton::with_child(
                     "album-detail-favorite",
-                    Icon::new(if album.is_favorite {
-                        IconName::HeartFilled
-                    } else {
-                        IconName::Heart
-                    })
-                    .small()
+                    Icon::for_icon_button(
+                        if album.is_favorite {
+                            IconName::HeartFilled
+                        } else {
+                            IconName::Heart
+                        },
+                        IconButtonSize::Sm,
+                    )
                     .color(theme.text_primary),
                 )
                 .size(IconButtonSize::Sm)
@@ -297,7 +300,8 @@ impl PlayerView {
                         let track_view = detail_view.clone();
                         IconButton::with_child(
                             format!("album-track-{index}-add"),
-                            Icon::new(IconName::Plus).small().color(theme.text_primary),
+                            Icon::for_icon_button(IconName::Plus, IconButtonSize::Sm)
+                                .color(theme.text_primary),
                         )
                         .size(IconButtonSize::Sm)
                         .variant(IconButtonVariant::Ghost)

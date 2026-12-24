@@ -538,8 +538,7 @@ fn release_gpui_recipe_excludes_dev_api_feature() {
 fn eq_renderer_caches_static_frequency_grid() {
     let eq_render = app_source("components/plugins/ui_eq/render.rs");
     assert!(
-        eq_render.contains("eq_frequency_points")
-            && eq_render.contains("eq_frequency_points()"),
+        eq_render.contains("eq_frequency_points") && eq_render.contains("eq_frequency_points()"),
         "EQ renderer should reuse the log-spaced frequency grid"
     );
     assert!(

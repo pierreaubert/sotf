@@ -72,13 +72,7 @@ impl PlayerView {
             .flex()
             .flex_col()
             .gap(d.section_lg)
-            .child(
-                div()
-                    .text_size(d.text_sm)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.text_primary)
-                    .child(text.streaming),
-            )
+            .child(Text::section_header(text.streaming).color(theme.text_primary))
             .child(
                 div()
                     .text_size(d.text_xs)

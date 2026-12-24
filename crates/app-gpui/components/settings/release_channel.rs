@@ -5,14 +5,12 @@ use crate::app::i18n::{
     DialogTranslations, FeatureAvailabilityTranslations, SettingsSurfaceTranslations,
 };
 use crate::app::types::{PreferencesSetting, Screen};
+use crate::components::action_row::{choice_row, equal_choice_slot};
 use crate::components::design::Ds;
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{AnyElement, Div, ElementId, KeyDownEvent, SharedString, Stateful, Window, div, rems};
-use gpui_ui_kit::{
-    AccessibilityExt, AccessibilityNode, AriaProps, AriaRole, AriaState, Button, ButtonSize,
-    ButtonVariant, Text,
-};
+use gpui_ui_kit::{Button, ButtonSize, ButtonVariant, Text};
 use sotf_audio_player::{PluginType, ReleaseChannel};
 
 struct FeatureRow {
@@ -46,10 +44,6 @@ impl PlayerView {
         cx.notify();
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Keep the declarative layout and its interaction handlers together"
-    )]
     pub(crate) fn render_release_channel_settings_content(
         &self,
         cx: &mut Context<Self>,
@@ -91,15 +85,11 @@ impl PlayerView {
                     settings_choice_focus_handle(&id, cx)
                 };
                 let accessible_label = format!("{label} {}", copy.channel);
-                cx.register_accessible(AccessibilityNode {
-                    element_id: id.clone(),
-                    label: accessible_label.clone().into(),
-                    props: AriaProps::with_role(AriaRole::Button)
-                        .maybe_state(selected, AriaState::Pressed(true)),
-                });
                 let button = Button::new(id, label)
                     .aria_label(accessible_label)
                     .selected(selected)
+                    .full_width(true)
+                    .focus_handle(focus.clone())
                     .variant(if selected {
                         ButtonVariant::Primary
                     } else {
@@ -107,37 +97,22 @@ impl PlayerView {
                     })
                     .size(ButtonSize::Sm)
                     .theme(theme.to_button_theme())
-                    .build()
-                    .text_size(d.text_sm)
-                    .px(d.pad_x)
-                    .py(d.pad_y_half)
-                    .track_focus(&focus)
-                    .track_focus_element(&focus)
-                    .on_click(cx.listener(move |view, _, window, cx| {
+                    .on_click_event(cx.listener(move |view, _, window, cx| {
                         view.select_feature_availability(channel, window, cx);
-                    }))
-                    .on_key_down(cx.listener(move |view, event: &KeyDownEvent, window, cx| {
-                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                            view.select_feature_availability(channel, window, cx);
-                            cx.stop_propagation();
-                        }
                     }));
                 #[cfg(feature = "dev-api")]
                 let button = button.dev_track_with_state(
                     format!("settings.release-channel.{}", channel.name()),
                     DevElementState::default().selected(selected),
                 );
-                (button.into_any_element(), focus)
+                (equal_choice_slot(button), focus)
             })
             .collect::<Vec<_>>();
         let handles = controls
             .iter()
             .map(|(_, focus)| focus.clone())
             .collect::<Vec<_>>();
-        let controls = div()
-            .flex()
-            .flex_wrap()
-            .gap(d.gap)
+        let controls = choice_row(&d)
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "tab"
                     && focus_settings_choice_relative(
@@ -157,14 +132,15 @@ impl PlayerView {
             .gap(d.section_lg)
             .w_full()
             .min_w_0()
-            .child(Text::section_header(
-                translations.settings_release_channel_title,
-            ))
+            .child(
+                Text::section_header(translations.settings_release_channel_title)
+                    .color(theme.text_primary),
+            )
             .child(Text::body(
                 translations.settings_release_channel_description,
             ))
             .child(self.preference_control(PreferencesSetting::FeatureAvailability, controls, cx))
-            .child(Text::section_header(copy.preview))
+            .child(Text::section_header(copy.preview).color(theme.text_primary))
             .child(Text::body(copy.summary(current)))
             .child(self.render_feature_table(language, copy, text, &theme, d, compact))
     }
@@ -229,7 +205,7 @@ impl PlayerView {
             );
         }
         for (label, rows) in [(copy.screens, features), (copy.plugins, plugins)] {
-            table = table.child(Text::section_header(label));
+            table = table.child(Text::section_header(label).color(theme.text_primary));
             for row in rows {
                 let mut cells = div()
                     .flex()

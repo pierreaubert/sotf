@@ -118,6 +118,7 @@ impl PlayerView {
                             div()
                                 .flex()
                                 .flex_wrap()
+                                .items_center()
                                 .justify_center()
                                 .gap(d.gap)
                                 .mb(d.gap)
@@ -421,6 +422,7 @@ impl PlayerView {
                         el.child(
                             div()
                                 .flex()
+                                .items_center()
                                 .gap(d.grid)
                                 .mt(d.grid)
                                 .child(
@@ -714,6 +716,7 @@ impl PlayerView {
                 div()
                     .flex()
                     .flex_wrap()
+                    .items_center()
                     .justify_center()
                     .gap(d.grid)
                     .children(decade_counts.into_iter().map(|(start, end, count)| {
@@ -764,6 +767,7 @@ impl PlayerView {
                     div()
                         .flex()
                         .flex_wrap()
+                        .items_center()
                         .justify_center()
                         .gap(d.grid)
                         .mt(d.grid)
@@ -867,6 +871,7 @@ impl PlayerView {
         div()
             .flex()
             .flex_wrap()
+            .items_center()
             .justify_center()
             .gap(d.grid)
             .p(d.pad_y)
@@ -1013,6 +1018,7 @@ impl PlayerView {
                 div()
                     .flex()
                     .flex_wrap()
+                    .items_center()
                     .justify_center()
                     .gap(d.grid)
                     .children(letters.into_iter().map(|letter| {
@@ -1056,6 +1062,7 @@ impl PlayerView {
                     div()
                         .flex()
                         .flex_wrap()
+                        .items_center()
                         .justify_center()
                         .gap(d.grid)
                         .pt(d.pad_y_half)
@@ -1206,6 +1213,7 @@ impl PlayerView {
                 div()
                     .flex()
                     .flex_wrap()
+                    .items_center()
                     .justify_center()
                     .gap(d.grid)
                     .children(letters.into_iter().map(|letter| {
@@ -1249,6 +1257,7 @@ impl PlayerView {
                     div()
                         .flex()
                         .flex_wrap()
+                        .items_center()
                         .justify_center()
                         .gap(d.grid)
                         .pt(d.pad_y_half)
@@ -1482,6 +1491,7 @@ impl PlayerView {
                 div()
                     .flex()
                     .flex_wrap()
+                    .items_center()
                     .gap(d.gap_md)
                     .max_w(rems(62.5))
                     .justify_center()
@@ -1489,14 +1499,10 @@ impl PlayerView {
                         Button::new(SharedString::from(id), SharedString::from(label))
                             .variant(ButtonVariant::Secondary)
                             .size(ButtonSize::Sm)
+                            .width(rems(size / 16.0))
                             .theme(theme.to_button_theme())
-                            .build()
-                            // intentional: .w() is a Stateful Div method, not on Button itself —
-                            // keep .build() so the segmented-button width still applies.
-                            .w(px(size))
-                            .on_mouse_up(
-                                MouseButton::Left,
-                                cx.listener(move |view, _: &MouseUpEvent, _window, cx| {
+                            .on_click_event(cx.listener(
+                                move |view, _: &ClickEvent, _window, cx| {
                                     let action = action.clone();
                                     view.state.update(cx, |state, _cx| {
                                         match action {
@@ -1507,8 +1513,8 @@ impl PlayerView {
                                         state.app.library_state.selected_index = 0;
                                     });
                                     cx.notify();
-                                }),
-                            )
+                                },
+                            ))
                     })),
             )
             .into_any_element()

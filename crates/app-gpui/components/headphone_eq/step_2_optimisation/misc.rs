@@ -11,7 +11,7 @@ use crate::ui::PlayerView;
 use gpui::div;
 use gpui::prelude::*;
 use gpui_ui_kit::{
-    Badge, BadgeVariant, Button, ButtonSize, ButtonTheme, ButtonVariant, Card, Progress,
+    Badge, BadgeVariant, Button, ButtonSize, ButtonTheme, ButtonVariant, Card, Heading, Progress,
     ProgressSize, ProgressVariant, Spinner, SpinnerSize, StackSpacing, Text, TextSize, TextWeight,
     VStack,
 };
@@ -767,12 +767,7 @@ impl PlayerView {
 
         VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.configure_optimization)
-                    .color(theme.text_primary)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.configure_optimization))
             .child(
                 Text::new(translations.configure_optimization_description)
                     .size(TextSize::Xs)

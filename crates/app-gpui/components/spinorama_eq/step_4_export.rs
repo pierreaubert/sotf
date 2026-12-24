@@ -2,8 +2,8 @@ use crate::ui::PlayerView;
 use gpui::SharedString;
 use gpui::prelude::*;
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonTheme, ButtonVariant, Card, HStack, StackSpacing, Text, TextSize,
-    TextWeight, VStack,
+    Button, ButtonSize, ButtonTheme, ButtonVariant, Card, HStack, Heading, StackSpacing, Text,
+    TextSize, TextWeight, VStack,
 };
 
 macro_rules! dev_track {
@@ -54,12 +54,7 @@ impl PlayerView {
 
         VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.spinorama_apply_export)
-                    .color(theme.text_primary)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.spinorama_apply_export))
             .child(
                 Text::new(translations.spinorama_apply_desc)
                     .size(TextSize::Xs)
@@ -123,7 +118,7 @@ impl PlayerView {
                                                         } else {
                                                             ButtonVariant::Secondary
                                                         })
-                                                        .size(ButtonSize::Xs)
+                                                        .size(ButtonSize::Sm)
                                                         .theme(button_theme.clone())
                                                         .on_click_event(cx.listener(
                                                             move |view, _, _, cx| {

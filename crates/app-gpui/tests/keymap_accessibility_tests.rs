@@ -2,13 +2,15 @@
 fn keymap_preset_controls_publish_individual_keyboard_accessibility_contracts() {
     let keybindings = include_str!("../components/settings/keybindings.rs");
 
+    // Keymap presets render through `gpui_ui_kit::Button` (`RenderOnce`) with
+    // `.selected(selected)` and an explicit `.focus_handle(...)`, which
+    // natively registers `AriaState::Pressed(true)`, focus tracking, and
+    // Enter/Space keyboard activation.
     assert!(!keybindings.contains("ButtonSet::new(\"keymap-preset\")"));
-    assert!(keybindings.contains("cx.register_accessible(AccessibilityNode"));
-    assert!(keybindings.contains("AriaState::Pressed(true)"));
+    assert!(!keybindings.contains(".build()"));
     assert!(keybindings.contains(".selected(selected)"));
-    assert!(keybindings.contains(".track_focus_element(&focus_handle)"));
+    assert!(keybindings.contains(".focus_handle(focus_handle.clone())"));
     assert!(keybindings.contains("focus_keymap_preset_relative"));
-    assert!(keybindings.contains("\"enter\" | \"space\""));
     assert!(keybindings.contains("dev_track_with_state"));
     assert!(keybindings.contains("settings.keymap-preset.{}"));
 }
@@ -17,13 +19,15 @@ fn keymap_preset_controls_publish_individual_keyboard_accessibility_contracts() 
 fn language_controls_publish_individual_keyboard_accessibility_contracts() {
     let appearance = include_str!("../components/settings/appearance/theme.rs");
 
+    // Language choices render through `gpui_ui_kit::Button` (`RenderOnce`) with
+    // `.selected(selected)` and an explicit `.focus_handle(...)`, which
+    // natively registers `AriaState::Pressed(true)`, focus tracking, and
+    // Enter/Space keyboard activation.
     assert!(!appearance.contains("ButtonSet::new(\"language-select\")"));
-    assert!(appearance.contains("cx.register_accessible(AccessibilityNode"));
-    assert!(appearance.contains("AriaState::Pressed(true)"));
+    assert!(!appearance.contains(".build()"));
     assert!(appearance.contains(".selected(selected)"));
-    assert!(appearance.contains(".track_focus_element(&focus_handle)"));
+    assert!(appearance.contains(".focus_handle(focus_handle.clone())"));
     assert!(appearance.contains("focus_settings_choice_relative"));
-    assert!(appearance.contains("\"enter\" | \"space\""));
     assert!(appearance.contains("dev_track_with_state"));
     assert!(appearance.contains("settings.language.{}"));
 }

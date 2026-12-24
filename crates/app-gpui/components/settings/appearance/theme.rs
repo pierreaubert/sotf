@@ -11,7 +11,9 @@ use super::types::ScheduleBoundary;
 use crate::app::dev_api::{DevElementState, DevTrackExt};
 use crate::app::types::DensityMode;
 use crate::app::types::PreferencesSetting;
+use crate::components::action_row::{choice_row, equal_choice_slot, toolbar_row};
 use crate::components::design::Ds;
+use crate::components::icons::{Icon, IconName};
 use crate::components::settings::search::{
     focus_settings_choice_relative, settings_choice_focus_handle,
 };
@@ -28,12 +30,9 @@ use gpui::{
 };
 use gpui_design::{DesignLanguage, DesignSystem, DesignSystemState};
 use gpui_themes::{AccessibilityPalette, ThemeAppearance, ThemeModePreference, ThemeSchedule};
-use gpui_ui_kit::accessibility::{
-    AccessibilityExt, AccessibilityNode, AriaProps, AriaRole, AriaState,
-};
 use gpui_ui_kit::{
     Button, ButtonSet, ButtonSetOption, ButtonSetSize, ButtonSize, ButtonVariant, Input, InputSize,
-    NumberInput, NumberInputSize, Select, SelectOption, SelectSize, Toggle, ToggleSize,
+    NumberInput, NumberInputSize, Select, SelectOption, SelectSize, Text, Toggle, ToggleSize,
     ToggleStyle,
 };
 
@@ -145,7 +144,7 @@ impl PlayerView {
                     .flex()
                     .flex_col()
                     .gap(d.gap)
-                    .child(render_settings_heading(d, theme.clone(), "Interface"))
+                    .child(render_settings_heading(&theme, "Interface"))
                     .child({
                         let state_entity = self.state.clone();
                         let toggle_view = cx.entity().downgrade();
@@ -221,7 +220,7 @@ impl PlayerView {
                     .flex()
                     .flex_col()
                     .gap(d.gap)
-                    .child(render_settings_heading(d, theme.clone(), "Density"))
+                    .child(render_settings_heading(&theme, "Density"))
                     .child({
                         let state_entity = self.state.clone();
                         ButtonSet::new("density-mode-select")
@@ -263,7 +262,7 @@ impl PlayerView {
                     .flex()
                     .flex_col()
                     .gap(d.gap)
-                    .child(render_settings_heading(d, theme.clone(), "Typography"))
+                    .child(render_settings_heading(&theme, "Typography"))
                     .child(
                         div()
                             .flex()
@@ -277,13 +276,7 @@ impl PlayerView {
                                     .gap(d.grid)
                                     .flex_1()
                                     .min_w(rems(14.0))
-                                    .child(
-                                        div()
-                                            .text_size(d.text_sm)
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(theme.text_primary)
-                                            .child(text.text_size),
-                                    )
+                                    .child(Text::label(text.text_size).color(theme.text_primary))
                                     .child(
                                         div()
                                             .text_size(d.text_xs)
@@ -425,11 +418,7 @@ impl PlayerView {
                             .flex_col()
                             .gap(d.grid)
                             .child(
-                                div()
-                                    .text_size(d.text_base)
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(theme.text_primary)
-                                    .child(text.live_preview),
+                                Text::section_header(text.live_preview).color(theme.text_primary),
                             )
                             .child(
                                 div()
@@ -444,11 +433,7 @@ impl PlayerView {
                     .flex()
                     .flex_col()
                     .gap(d.gap)
-                    .child(render_settings_heading(
-                        d,
-                        theme.clone(),
-                        translations.settings_mode,
-                    ))
+                    .child(render_settings_heading(&theme, translations.settings_mode))
                     .child({
                         let current = theme_mode_value(&theme_mode_preference);
                         let controls = [
@@ -468,52 +453,30 @@ impl PlayerView {
                             } else {
                                 settings_choice_focus_handle(&id, cx)
                             };
-                            cx.register_accessible(AccessibilityNode {
-                                element_id: id.clone(),
-                                label: label.into(),
-                                props: AriaProps::with_role(AriaRole::Button)
-                                    .maybe_state(selected, AriaState::Pressed(true)),
-                            });
                             let button = Button::new(id, label)
                                 .size(ButtonSize::Sm)
                                 .selected(selected)
+                                .full_width(true)
+                                .focus_handle(focus.clone())
                                 .variant(if selected {
                                     ButtonVariant::Primary
                                 } else {
                                     ButtonVariant::Secondary
                                 })
                                 .theme(theme.to_button_theme())
-                                .build()
-                                .text_size(d.text_sm)
-                                .px(d.pad_x)
-                                .py(d.pad_y_half)
-                                .track_focus(&focus)
-                                .track_focus_element(&focus)
-                                .on_click(cx.listener(move |view, _, window, cx| {
+                                .on_click_event(cx.listener(move |view, _, window, cx| {
                                     view.select_theme_mode(value, schedule, window, cx);
-                                }))
-                                .on_key_down(cx.listener(
-                                    move |view, event: &KeyDownEvent, window, cx| {
-                                        if matches!(event.keystroke.key.as_str(), "space" | "enter")
-                                        {
-                                            view.select_theme_mode(value, schedule, window, cx);
-                                            cx.stop_propagation();
-                                        }
-                                    },
-                                ));
+                                }));
                             let button =
                                 dev_track!(button, format!("settings.appearance.mode.{value}"));
-                            (button.into_any_element(), focus)
+                            (equal_choice_slot(button), focus)
                         })
                         .collect::<Vec<_>>();
                         let handles = controls
                             .iter()
                             .map(|(_, focus)| focus.clone())
                             .collect::<Vec<_>>();
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(d.grid)
+                        choice_row(&d)
                             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                                 if event.keystroke.key == "tab"
                                     && focus_settings_choice_relative(
@@ -564,9 +527,9 @@ impl PlayerView {
                     .flex()
                     .flex_col()
                     .gap(d.gap)
-                    .child(render_settings_heading(d, theme.clone(), "Accent"))
+                    .child(render_settings_heading(&theme, "Accent"))
                     .child({
-                        let mut swatches = div().flex().flex_wrap().gap(d.gap);
+                        let mut swatches = toolbar_row(&d);
                         for preference in ThemeAccentPreference::all() {
                             swatches = swatches.child(render_accent_swatch(
                                 d,
@@ -585,23 +548,20 @@ impl PlayerView {
                     .flex()
                     .flex_col()
                     .gap(d.gap)
-                    .child(render_settings_heading(d, theme.clone(), "Accessibility"))
+                    .child(render_settings_heading(&theme, "Accessibility"))
                     .child({
-                        div()
-                            .id("theme-accessibility-select")
-                            .flex()
-                            .flex_wrap()
-                            .gap(d.grid)
-                            .children(AccessibilityPalette::all().iter().map(|palette| {
+                        choice_row(&d).id("theme-accessibility-select").children(
+                            AccessibilityPalette::all().iter().map(|palette| {
                                 let value = SharedString::from(accessibility_value(*palette));
                                 let selected = *palette == accessibility_palette;
-                                dev_track!(
+                                equal_choice_slot(dev_track!(
                                     Button::new(
                                         format!("theme-accessibility-{value}"),
                                         palette.name(),
                                     )
                                     .size(ButtonSize::Sm)
                                     .selected(selected)
+                                    .full_width(true)
                                     .variant(if selected {
                                         ButtonVariant::Primary
                                     } else {
@@ -630,8 +590,9 @@ impl PlayerView {
                                         "settings.appearance.palette.{}",
                                         accessibility_value(*palette)
                                     )
-                                )
-                            }))
+                                ))
+                            }),
+                        )
                     })
                     .child(
                         div()
@@ -676,11 +637,7 @@ impl PlayerView {
                     .flex()
                     .flex_col()
                     .gap(d.gap_md)
-                    .child(render_settings_heading(
-                        d,
-                        theme.clone(),
-                        "Community themes",
-                    ))
+                    .child(render_settings_heading(&theme, "Community themes"))
                     .child({
                         let mut container = div().flex().flex_wrap().gap(d.section);
 
@@ -730,16 +687,13 @@ impl PlayerView {
                                     }),
                             )
                             .child(
-                                div()
-                                    .flex()
-                                    .gap(d.grid)
+                                toolbar_row(&d)
                                     .child(
                                         Button::new("community-theme-import-apply", text.import)
                                             .variant(ButtonVariant::Primary)
-                                            .size(ButtonSize::Xs)
+                                            .size(ButtonSize::Sm)
                                             .theme(theme.to_button_theme())
-                                            .build()
-                                            .on_click(cx.listener(
+                                            .on_click_event(cx.listener(
                                                 move |view, _: &ClickEvent, _window, cx| {
                                                     view.state.update(cx, |state, _cx| match state
                                                         .app
@@ -768,10 +722,9 @@ impl PlayerView {
                                     .child(
                                         Button::new("community-theme-import-clear", text.clear)
                                             .variant(ButtonVariant::Secondary)
-                                            .size(ButtonSize::Xs)
+                                            .size(ButtonSize::Sm)
                                             .theme(theme.to_button_theme())
-                                            .build()
-                                            .on_click(cx.listener(
+                                            .on_click_event(cx.listener(
                                                 move |view, _: &ClickEvent, _window, cx| {
                                                     view.state.update(cx, |state, _cx| {
                                                         state
@@ -790,11 +743,7 @@ impl PlayerView {
                     .flex()
                     .flex_col()
                     .gap(d.gap_md)
-                    .child(render_settings_heading(
-                        d,
-                        theme.clone(),
-                        translations.settings_theme,
-                    ))
+                    .child(render_settings_heading(&theme, translations.settings_theme))
                     .child({
                         let mut container = div().flex().flex_wrap().gap(d.section);
 
@@ -818,10 +767,6 @@ impl PlayerView {
     }
 
     /// Render language settings content
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Keep the complete theme token mapping together"
-    )]
     pub(crate) fn render_language_settings_content(
         &self,
         cx: &mut Context<Self>,
@@ -848,15 +793,7 @@ impl PlayerView {
                 } else {
                     settings_choice_focus_handle(&element_id, cx)
                 };
-                cx.register_accessible(AccessibilityNode {
-                    element_id: element_id.clone(),
-                    label: label.into(),
-                    props: AriaProps::with_role(AriaRole::Button)
-                        .maybe_state(selected, AriaState::Pressed(true)),
-                });
-
                 let state_for_click = self.state.clone();
-                let state_for_key = self.state.clone();
                 let button = Button::new(element_id, label)
                     .variant(if selected {
                         ButtonVariant::Primary
@@ -865,11 +802,10 @@ impl PlayerView {
                     })
                     .size(ButtonSize::Sm)
                     .selected(selected)
+                    .full_width(true)
+                    .focus_handle(focus_handle.clone())
                     .theme(theme.to_button_theme())
-                    .build()
-                    .track_focus(&focus_handle)
-                    .track_focus_element(&focus_handle)
-                    .on_click(move |_: &ClickEvent, _window, cx| {
+                    .on_click_event(move |_: &ClickEvent, _window, cx| {
                         state_for_click.update(cx, |state, cx| {
                             state.app.set_language(candidate);
                             let layout = state.layout.read(cx);
@@ -878,19 +814,6 @@ impl PlayerView {
                             }
                             cx.notify();
                         });
-                    })
-                    .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                            state_for_key.update(cx, |state, cx| {
-                                state.app.set_language(candidate);
-                                let layout = state.layout.read(cx);
-                                if let Err(error) = state.app.save_config(layout) {
-                                    log::error!("Failed to save config: {error}");
-                                }
-                                cx.notify();
-                            });
-                            cx.stop_propagation();
-                        }
                     });
 
                 #[cfg(feature = "dev-api")]
@@ -904,7 +827,7 @@ impl PlayerView {
                 } else {
                     button.into_any_element()
                 };
-                (button, focus_handle)
+                (equal_choice_slot(button), focus_handle)
             })
             .collect::<Vec<_>>();
         let language_focus_handles = language_controls
@@ -921,17 +844,12 @@ impl PlayerView {
                 .flex()
                 .flex_col()
                 .gap(d.gap)
+                .child(render_settings_heading(
+                    &theme,
+                    translations.settings_language,
+                ))
                 .child(
-                    div()
-                        .text_size(d.text_sm)
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(translations.settings_language),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(d.gap_md)
+                    choice_row(&d)
                         .on_key_down(move |event: &KeyDownEvent, window, cx| {
                             if event.keystroke.key.as_str() == "tab"
                                 && focus_settings_choice_relative(
@@ -1095,21 +1013,21 @@ impl PlayerView {
                         div()
                             .flex()
                             .gap(d.grid)
-                            .child(self.render_color_swatch(
+                            .child(self.render_icon_swatch(
                                 &d,
-                                "✓",
+                                IconName::Check,
                                 preview_theme.success,
                                 preview_theme.text_on_accent,
                             ))
-                            .child(self.render_color_swatch(
+                            .child(self.render_icon_swatch(
                                 &d,
-                                "⚠",
+                                IconName::AlertTriangle,
                                 preview_theme.warning,
                                 preview_theme.text_on_accent,
                             ))
-                            .child(self.render_color_swatch(
+                            .child(self.render_icon_swatch(
                                 &d,
-                                "✗",
+                                IconName::X,
                                 preview_theme.error,
                                 preview_theme.text_on_accent,
                             )),
@@ -1130,17 +1048,13 @@ impl PlayerView {
                                     .child(text.buttons),
                             )
                             .child(
-                                div()
-                                    .flex()
-                                    .flex_wrap()
-                                    .gap(d.grid)
+                                toolbar_row(&d)
                                     .child(
                                         Button::new("preview-primary", text.primary_abbreviation)
                                             .aria_label(text.primary_preview)
                                             .variant(ButtonVariant::Primary)
                                             .size(ButtonSize::Xs)
-                                            .theme(preview_theme.to_button_theme())
-                                            .build(),
+                                            .theme(preview_theme.to_button_theme()),
                                     )
                                     .child(
                                         Button::new(
@@ -1150,8 +1064,7 @@ impl PlayerView {
                                         .aria_label(text.secondary_preview)
                                         .variant(ButtonVariant::Secondary)
                                         .size(ButtonSize::Xs)
-                                        .theme(preview_theme.to_button_theme())
-                                        .build(),
+                                        .theme(preview_theme.to_button_theme()),
                                     )
                                     .child(
                                         Button::new(
@@ -1161,24 +1074,21 @@ impl PlayerView {
                                         .aria_label(text.destructive_preview)
                                         .variant(ButtonVariant::Destructive)
                                         .size(ButtonSize::Xs)
-                                        .theme(preview_theme.to_button_theme())
-                                        .build(),
+                                        .theme(preview_theme.to_button_theme()),
                                     )
                                     .child(
                                         Button::new("preview-ghost", text.ghost_abbreviation)
                                             .aria_label(text.ghost_preview)
                                             .variant(ButtonVariant::Ghost)
                                             .size(ButtonSize::Xs)
-                                            .theme(preview_theme.to_button_theme())
-                                            .build(),
+                                            .theme(preview_theme.to_button_theme()),
                                     )
                                     .child(
                                         Button::new("preview-outline", text.outline_abbreviation)
                                             .aria_label(text.outline_preview)
                                             .variant(ButtonVariant::Outline)
                                             .size(ButtonSize::Xs)
-                                            .theme(preview_theme.to_button_theme())
-                                            .build(),
+                                            .theme(preview_theme.to_button_theme()),
                                     ),
                             )
                             .child(
@@ -1209,14 +1119,20 @@ impl PlayerView {
                         .flex()
                         .items_center()
                         .justify_center()
+                        .gap(d.grid)
                         .h(rems(1.875))
                         .bg(current_theme.accent)
+                        .child(
+                            Icon::new(IconName::Check)
+                                .xs()
+                                .color(current_theme.text_on_accent),
+                        )
                         .child(
                             div()
                                 .text_size(d.text_xs)
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(current_theme.text_on_accent)
-                                .child(format!("✓ {active_label}")),
+                                .child(active_label),
                         ),
                 )
             });
@@ -1339,9 +1255,7 @@ impl PlayerView {
                             .child(tags),
                     )
                     .child(
-                        div()
-                            .flex()
-                            .gap(d.grid)
+                        toolbar_row(&d)
                             .child(
                                 Button::new(
                                     SharedString::from(format!(
@@ -1361,8 +1275,7 @@ impl PlayerView {
                                 })
                                 .size(ButtonSize::Xs)
                                 .theme(preview_theme.to_button_theme())
-                                .build()
-                                .on_click(cx.listener(
+                                .on_click_event(cx.listener(
                                     move |view, _: &ClickEvent, _window, cx| {
                                         view.state.update(cx, |state, _cx| {
                                             state.app.set_community_theme(theme_id);
@@ -1382,8 +1295,7 @@ impl PlayerView {
                                 .variant(ButtonVariant::Secondary)
                                 .size(ButtonSize::Xs)
                                 .theme(preview_theme.to_button_theme())
-                                .build()
-                                .on_click(cx.listener(
+                                .on_click_event(cx.listener(
                                     move |view, _: &ClickEvent, _window, cx| {
                                         let json = theme_id.to_community_json().unwrap_or_default();
                                         cx.write_to_clipboard(gpui::ClipboardItem::new_string(
@@ -1402,6 +1314,31 @@ impl PlayerView {
                             ),
                     ),
             )
+    }
+
+    /// Render a small color swatch with an icon
+    #[expect(
+        clippy::unused_self,
+        reason = "The method keeps the GPUI view receiver used by context listeners and sibling actions"
+    )]
+    pub(super) fn render_icon_swatch(
+        &self,
+        d: &Ds,
+        icon: IconName,
+        bg_color: gpui::Rgba,
+        icon_color: gpui::Rgba,
+    ) -> impl IntoElement {
+        div()
+            .flex_1()
+            .flex()
+            .items_center()
+            .justify_center()
+            .h(rems(2.0))
+            .rounded(d.r_sm)
+            .bg(bg_color)
+            .border_1()
+            .border_color(crate::theme::Theme::with_opacity(icon_color, 0.2))
+            .child(Icon::new(icon).xs().color(icon_color))
     }
 
     /// Render a small color swatch with label

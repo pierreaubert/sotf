@@ -102,6 +102,16 @@ pub struct Ds {
     pub section_xl: Rems,
     /// Card padding (~16px). Scales with font zoom.
     pub card: Rems,
+    /// Control height tier: extra small (derived from `DesignSystem::control_heights.xs`).
+    pub control_xs: Rems,
+    /// Control height tier: small (derived from `DesignSystem::control_heights.sm`).
+    pub control_sm: Rems,
+    /// Control height tier: medium (derived from `DesignSystem::control_heights.md`).
+    pub control_md: Rems,
+    /// Control height tier: large (derived from `DesignSystem::control_heights.lg`).
+    pub control_lg: Rems,
+    /// Control height tier: extra large (derived from `DesignSystem::control_heights.xl`).
+    pub control_xl: Rems,
     /// Corner radius: small. Fixed in pixels — does not scale.
     pub r_sm: Pixels,
     /// Corner radius: medium. Fixed in pixels — does not scale.
@@ -129,6 +139,7 @@ impl Ds {
     pub fn from_cx(cx: &gpui::App) -> Self {
         let ds = cx.design();
         let to_rems = |px_value: f32| rems(px_value / BASE_REM_PX);
+        let density = ds.spacing.density_scale();
         Self {
             half_grid: to_rems(ds.spacing.grid_unit * 0.5),
             grid: to_rems(ds.spacing.grid_unit),
@@ -141,6 +152,11 @@ impl Ds {
             section_lg: to_rems(ds.spacing.section_gap * 1.5),
             section_xl: to_rems(ds.spacing.section_gap * 2.0),
             card: to_rems(ds.spacing.card_padding),
+            control_xs: to_rems(ds.control_heights.xs * density),
+            control_sm: to_rems(ds.control_heights.sm * density),
+            control_md: to_rems(ds.control_heights.md * density),
+            control_lg: to_rems(ds.control_heights.lg * density),
+            control_xl: to_rems(ds.control_heights.xl * density),
             r_sm: px(ds.corners.sm),
             r_md: px(ds.corners.md),
             r_lg: px(ds.corners.lg),
@@ -162,6 +178,11 @@ impl Ds {
             section_lg: rems(0.0),
             section_xl: rems(0.0),
             card: rems(0.0),
+            control_xs: rems(0.0),
+            control_sm: rems(0.0),
+            control_md: rems(0.0),
+            control_lg: rems(0.0),
+            control_xl: rems(0.0),
             r_sm: px(0.0),
             r_md: px(0.0),
             r_lg: px(0.0),

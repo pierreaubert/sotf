@@ -8,10 +8,10 @@ use crate::components::autoeq::{
 use crate::components::design::Ds;
 use crate::ui::PlayerView;
 use gpui::prelude::*;
-use gpui::{AnyElement, MouseButton, SharedString, div, px};
+use gpui::{AnyElement, MouseButton, SharedString, div, px, rems};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, HStack, StackSpacing, Text, TextSize, TextWeight,
-    VStack,
+    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, StackSpacing, Text, TextSize,
+    TextWeight, VStack,
 };
 
 impl PlayerView {
@@ -1845,25 +1845,19 @@ impl PlayerView {
                         ButtonVariant::Secondary
                     })
                     .size(ButtonSize::Xs)
+                    .width(rems(4.6875))
                     .theme(theme.to_button_theme())
-                    .build()
-                    // intentional: .w() is a Stateful Div method, not on Button itself —
-                    // keep .build() so the segmented-button mode-selector width applies.
-                    .w(px(75.0))
-                    .on_mouse_up(
-                        MouseButton::Left,
-                        cx.listener(move |view, _, _, cx| {
-                            view.state.update(cx, |state, _| {
-                                state
-                                    .app
-                                    .measurement_state
-                                    .room_eq_state
-                                    .optimizer_config
-                                    .mode = mode_val;
-                            });
-                            cx.notify();
-                        }),
-                    )
+                    .on_click_event(cx.listener(move |view, _, _, cx| {
+                        view.state.update(cx, |state, _| {
+                            state
+                                .app
+                                .measurement_state
+                                .room_eq_state
+                                .optimizer_config
+                                .mode = mode_val;
+                        });
+                        cx.notify();
+                    }))
                     .into_any_element()
                 }))
         };
@@ -1903,22 +1897,17 @@ impl PlayerView {
                         ButtonVariant::Secondary
                     })
                     .size(ButtonSize::Xs)
+                    .width(rems(5.625))
                     .theme(theme.to_button_theme())
-                    .build()
-                    // intentional: uniform fixed width across speed-preset buttons
-                    .w(px(90.0))
-                    .on_mouse_up(
-                        MouseButton::Left,
-                        cx.listener(move |view, _, _, cx| {
-                            view.state.update(cx, |state, _| {
-                                apply_speed_preset(
-                                    preset_val,
-                                    &mut state.app.measurement_state.room_eq_state.optimizer_config,
-                                );
-                            });
-                            cx.notify();
-                        }),
-                    )
+                    .on_click_event(cx.listener(move |view, _, _, cx| {
+                        view.state.update(cx, |state, _| {
+                            apply_speed_preset(
+                                preset_val,
+                                &mut state.app.measurement_state.room_eq_state.optimizer_config,
+                            );
+                        });
+                        cx.notify();
+                    }))
                     .into_any_element()
                 }))
         };
@@ -1929,11 +1918,7 @@ impl PlayerView {
         // dividers and force all params visible.
         let mut content = VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.roomeq_full_configuration)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.roomeq_full_configuration))
             .child(speed_selector)
             // Early export warning (sotf#192): say before the run,
             // not at export time after it, that routed
@@ -2026,19 +2011,6 @@ impl PlayerView {
             WEIGHT_CHOICES[next]
         };
 
-        let toggle_btn = |id: &'static str, label: String, active: bool| -> AnyElement {
-            Button::new(SharedString::from(id), label)
-                .variant(if active {
-                    ButtonVariant::Primary
-                } else {
-                    ButtonVariant::Secondary
-                })
-                .size(ButtonSize::Xs)
-                .theme(theme.to_button_theme())
-                .build()
-                .into_any_element()
-        };
-
         let header = HStack::new()
             .spacing(StackSpacing::Md)
             .child(
@@ -2101,15 +2073,15 @@ impl PlayerView {
             )
             .child({
                 let state_entity = self.state.clone();
-                let mut btn = toggle_btn(
-                    "epa-tm-enable",
-                    if enabled { "On" } else { "Off" }.to_string(),
-                    enabled,
-                );
-                btn = div()
-                    .id("epa-tm-enable-wrap")
-                    .cursor_pointer()
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                Button::new("epa-tm-enable", if enabled { "On" } else { "Off" })
+                    .variant(if enabled {
+                        ButtonVariant::Primary
+                    } else {
+                        ButtonVariant::Secondary
+                    })
+                    .size(ButtonSize::Xs)
+                    .theme(theme.to_button_theme())
+                    .on_click_event(move |_, _, cx| {
                         state_entity.update(cx, |state, cx| {
                             let c = &mut state
                                 .app
@@ -2121,9 +2093,6 @@ impl PlayerView {
                             cx.notify();
                         });
                     })
-                    .child(btn)
-                    .into_any_element();
-                btn
             })
             .child(render_weight_stepper(
                 "epa-tm-weight",
@@ -2136,10 +2105,11 @@ impl PlayerView {
             ))
             .child({
                 let state_entity = self.state.clone();
-                div()
-                    .id("epa-tm-profile")
-                    .cursor_pointer()
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                Button::new("epa-tm-profile", format!("Profile: {}", profile.as_str()))
+                    .variant(ButtonVariant::Secondary)
+                    .size(ButtonSize::Xs)
+                    .theme(theme.to_button_theme())
+                    .on_click_event(move |_, _, cx| {
                         state_entity.update(cx, |state, cx| {
                             let c = &mut state
                                 .app
@@ -2153,17 +2123,6 @@ impl PlayerView {
                             cx.notify();
                         });
                     })
-                    .child(
-                        Button::new(
-                            SharedString::from("epa-tm-profile-btn"),
-                            format!("Profile: {}", profile.as_str()),
-                        )
-                        .variant(ButtonVariant::Secondary)
-                        .size(ButtonSize::Xs)
-                        .theme(theme.to_button_theme())
-                        .build(),
-                    )
-                    .into_any_element()
             });
 
         let row_ir = HStack::new()
@@ -2175,10 +2134,15 @@ impl PlayerView {
             )
             .child({
                 let state_entity = self.state.clone();
-                div()
-                    .id("epa-tm-ir-enable-wrap")
-                    .cursor_pointer()
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                Button::new("epa-tm-ir-enable", if ir_enabled { "On" } else { "Off" })
+                    .variant(if ir_enabled {
+                        ButtonVariant::Primary
+                    } else {
+                        ButtonVariant::Secondary
+                    })
+                    .size(ButtonSize::Xs)
+                    .theme(theme.to_button_theme())
+                    .on_click_event(move |_, _, cx| {
                         state_entity.update(cx, |state, cx| {
                             let c = &mut state
                                 .app
@@ -2190,12 +2154,6 @@ impl PlayerView {
                             cx.notify();
                         });
                     })
-                    .child(toggle_btn(
-                        "epa-tm-ir-enable",
-                        if ir_enabled { "On" } else { "Off" }.to_string(),
-                        ir_enabled,
-                    ))
-                    .into_any_element()
             })
             .child(render_weight_stepper(
                 "epa-tm-ir-weight",
@@ -2209,10 +2167,11 @@ impl PlayerView {
 
         let reset_btn = {
             let state_entity = self.state.clone();
-            div()
-                .id("epa-tm-reset")
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+            Button::new("epa-tm-reset", workflow_text.reset_to_defaults)
+                .variant(ButtonVariant::Secondary)
+                .size(ButtonSize::Xs)
+                .theme(theme.to_button_theme())
+                .on_click_event(move |_, _, cx| {
                     state_entity.update(cx, |state, cx| {
                         state
                             .app
@@ -2223,17 +2182,6 @@ impl PlayerView {
                         cx.notify();
                     });
                 })
-                .child(
-                    Button::new(
-                        SharedString::from("epa-tm-reset-btn"),
-                        workflow_text.reset_to_defaults,
-                    )
-                    .variant(ButtonVariant::Secondary)
-                    .size(ButtonSize::Xs)
-                    .theme(theme.to_button_theme())
-                    .build(),
-                )
-                .into_any_element()
         };
 
         let _ = d;
@@ -2881,10 +2829,11 @@ fn render_weight_stepper(
         let read = read.clone();
         let write = write.clone();
         let theme = theme.clone();
-        gpui::div()
-            .id(SharedString::from(format!("{id_prefix}-{suffix}")))
-            .cursor_pointer()
-            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+        Button::new(SharedString::from(format!("{id_prefix}-{suffix}")), label)
+            .variant(ButtonVariant::Secondary)
+            .size(ButtonSize::Xs)
+            .theme(theme.to_button_theme())
+            .on_click_event(move |_, _, cx| {
                 state_entity.update(cx, |state, cx| {
                     let c = &mut state
                         .app
@@ -2897,16 +2846,6 @@ fn render_weight_stepper(
                     cx.notify();
                 });
             })
-            .child(
-                Button::new(
-                    SharedString::from(format!("{id_prefix}-{suffix}-btn")),
-                    label,
-                )
-                .variant(ButtonVariant::Secondary)
-                .size(ButtonSize::Xs)
-                .theme(theme.to_button_theme())
-                .build(),
-            )
     };
 
     HStack::new()

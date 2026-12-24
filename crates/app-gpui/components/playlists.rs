@@ -3,12 +3,13 @@
 use crate::app::i18n::PlaylistTranslations;
 use crate::app::state::app::PlaylistDialog;
 use crate::components::design::Ds;
+use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{SharedString, WeakEntity, div};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, Input, InputSize, StackSpacing, Text,
-    TextSize, TextWeight, VStack,
+    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, IconButton, IconButtonSize,
+    IconButtonVariant, Input, InputSize, StackSpacing, Text, TextSize, TextWeight, VStack,
 };
 
 macro_rules! dev_track {
@@ -289,6 +290,7 @@ impl PlayerView {
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .child(Text::new(name.clone()).weight(TextWeight::Bold))
                                 .child(
                                     Text::new(text.tracks(count))
@@ -302,7 +304,7 @@ impl PlayerView {
                                 text.open,
                             )
                             .variant(ButtonVariant::Secondary)
-                            .size(ButtonSize::Xs)
+                            .size(ButtonSize::Sm)
                             .theme(theme.to_button_theme())
                             .on_click(move |_, cx| {
                                 open_view.update(cx, |this, cx| this.open_playlist(index, cx));
@@ -315,7 +317,7 @@ impl PlayerView {
                                 text.rename,
                             )
                             .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Xs)
+                            .size(ButtonSize::Sm)
                             .theme(theme.to_button_theme())
                             .on_click(move |_, cx| {
                                 rename_view.update(cx, |this, cx| {
@@ -532,27 +534,33 @@ impl PlayerView {
                             format!("playlist.track.{index}")
                         ))
                         .child(dev_track!(
-                            Button::new(format!("playlist-track-queue-{index}"), text.queue)
-                                .variant(ButtonVariant::Ghost)
-                                .size(ButtonSize::Xs)
-                                .theme(theme.to_button_theme())
-                                .disabled(resolved.is_none())
-                                .on_click(move |_, cx| {
-                                    queue_track_view.update(cx, |this, cx| {
-                                        this.activate_playlist_track(&queue_path, false, cx);
-                                    });
-                                }),
+                            IconButton::with_child(
+                                format!("playlist-track-queue-{index}"),
+                                Icon::for_icon_button(IconName::Plus, IconButtonSize::Sm)
+                                    .color(theme.text_primary),
+                            )
+                            .aria_label(format!("{}: {track_label}", text.queue))
+                            .variant(IconButtonVariant::Ghost)
+                            .size(IconButtonSize::Sm)
+                            .theme(theme.to_icon_button_theme())
+                            .disabled(resolved.is_none())
+                            .on_click(move |_, cx| {
+                                queue_track_view.update(cx, |this, cx| {
+                                    this.activate_playlist_track(&queue_path, false, cx);
+                                });
+                            }),
                             format!("playlist.track_queue.{index}")
                         ))
                         .child(dev_track!(
-                            Button::new(
+                            IconButton::with_child(
                                 SharedString::from(format!("playlist-track-up-{index}")),
-                                text.up,
+                                Icon::for_icon_button(IconName::ChevronUp, IconButtonSize::Sm)
+                                    .color(theme.text_primary),
                             )
                             .aria_label(format!("{}: {track_label}", text.up))
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Xs)
-                            .theme(theme.to_button_theme())
+                            .variant(IconButtonVariant::Ghost)
+                            .size(IconButtonSize::Sm)
+                            .theme(theme.to_icon_button_theme())
                             .disabled(index == 0)
                             .on_click(move |_, cx| {
                                 up_view.update(cx, |this, cx| {
@@ -562,14 +570,15 @@ impl PlayerView {
                             format!("playlist.track_up.{index}")
                         ))
                         .child(dev_track!(
-                            Button::new(
+                            IconButton::with_child(
                                 SharedString::from(format!("playlist-track-down-{index}")),
-                                text.down,
+                                Icon::for_icon_button(IconName::ChevronDown, IconButtonSize::Sm)
+                                    .color(theme.text_primary),
                             )
                             .aria_label(format!("{}: {track_label}", text.down))
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Xs)
-                            .theme(theme.to_button_theme())
+                            .variant(IconButtonVariant::Ghost)
+                            .size(IconButtonSize::Sm)
+                            .theme(theme.to_icon_button_theme())
                             .disabled(index + 1 >= track_count)
                             .on_click(move |_, cx| {
                                 down_view.update(cx, |this, cx| {
@@ -579,14 +588,15 @@ impl PlayerView {
                             format!("playlist.track_down.{index}")
                         ))
                         .child(dev_track!(
-                            Button::new(
+                            IconButton::with_child(
                                 SharedString::from(format!("playlist-track-remove-{index}")),
-                                text.remove,
+                                Icon::for_icon_button(IconName::X, IconButtonSize::Sm)
+                                    .color(theme.text_primary),
                             )
                             .aria_label(format!("{}: {track_label}", text.remove))
-                            .variant(ButtonVariant::Ghost)
-                            .size(ButtonSize::Xs)
-                            .theme(theme.to_button_theme())
+                            .variant(IconButtonVariant::Ghost)
+                            .size(IconButtonSize::Sm)
+                            .theme(theme.to_icon_button_theme())
                             .on_click(move |_, cx| {
                                 remove_view
                                     .update(cx, |this, cx| this.remove_playlist_track(index, cx));

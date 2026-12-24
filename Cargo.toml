@@ -24,7 +24,7 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.7.23"
+version = "0.8.0"
 authors = ["Pierre F. Aubert pierre@spinorama.org"]
 edition = "2024"
 license = "GPL-3.0-or-later"
@@ -111,10 +111,10 @@ rustfft = "6.4"
 realfft = "3.5"
 
 # Shared numerical and acoustic crates from sibling workspaces.
-math-iir-fir = { version = "0.6", path = "../math-audio/crates/math-iir-fir" }
+math-iir-fir = { version = "0.7", path = "../math-audio/crates/math-iir-fir" }
 math-optimisation = { version = "0.6", path = "../math-audio/crates/math-optimisation" }
-math-dsp = { version = "0.6", path = "../math-audio/crates/math-dsp" }
-math-rir = { version = "0.6", path = "../math-audio/crates/math-rir" }
+math-dsp = { version = "0.7", path = "../math-audio/crates/math-dsp" }
+math-rir = { version = "0.7", path = "../math-audio/crates/math-rir" }
 autoeq-core = { path = "../autoeq/crates/autoeq-core" }
 autoeq-optim = { path = "../autoeq/crates/autoeq-optim" }
 autoeq-workflow = { path = "../autoeq/crates/autoeq-workflow" }
@@ -379,6 +379,19 @@ strip = "symbols"
 
 [patch.crates-io]
 block = { path = "../vendor/block-0.1.6" }
+
+[patch."https://github.com/pierreaubert/gpui-toolkit"]
+gpui-android = { path = "../../gpui-toolkit/crates/gpui-android" }
+gpui-audio-kit = { path = "../../gpui-toolkit/crates/gpui-audio-kit" }
+gpui-builder = { path = "../../gpui-toolkit/crates/gpui-builder" }
+gpui-d3rs = { path = "../../gpui-toolkit/crates/gpui-d3rs" }
+gpui-design = { path = "../../gpui-toolkit/crates/gpui-design" }
+gpui-design-tools = { path = "../../gpui-toolkit/crates/gpui-design-tools" }
+gpui-ios = { path = "../../gpui-toolkit/crates/gpui-ios" }
+gpui-keybinding = { path = "../../gpui-toolkit/crates/gpui-keybinding" }
+gpui-px = { path = "../../gpui-toolkit/crates/gpui-px" }
+gpui-themes = { path = "../../gpui-toolkit/crates/gpui-themes" }
+gpui-ui-kit = { path = "../../gpui-toolkit/crates/gpui-ui-kit" }
 
 [patch."https://github.com/pierreaubert/sotf-3rdparties"]
 sotf-gpui-toolkit-gpui = { path = "../sotf-3rdparties/gpui/crates/gpui" }

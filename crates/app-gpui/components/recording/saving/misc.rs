@@ -5,8 +5,8 @@ use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{MouseButton, SharedString, div, px};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, Input, NumberInput, StackAlign,
-    StackSpacing, Text, TextSize, VStack,
+    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, Input, InputSize, NumberInput,
+    NumberInputSize, StackAlign, StackSpacing, Text, TextSize, VStack,
 };
 
 /// Filter the available-speakers list to the top matches for a query.
@@ -220,6 +220,7 @@ impl PlayerView {
         let view = cx.entity().clone();
         let input = Input::new("save_name_input")
             .value(save_name)
+            .size(InputSize::Sm)
             .placeholder(translations.recording_enter_name_placeholder)
             .on_text_change(move |value, _window, cx| {
                 view.update(cx, |this, cx| {
@@ -303,7 +304,7 @@ impl PlayerView {
                         .child(
                             Button::new("browse_save_dir", translations.recording_browse)
                                 .variant(ButtonVariant::Secondary)
-                                .size(ButtonSize::Xs)
+                                .size(ButtonSize::Sm)
                                 .theme(theme.to_button_theme())
                                 .on_click({
                                     let view = view.clone();
@@ -320,7 +321,7 @@ impl PlayerView {
                             stack.child(
                                 Button::new("clear_save_dir", translations.recording_clear)
                                     .variant(ButtonVariant::Secondary)
-                                    .size(ButtonSize::Xs)
+                                    .size(ButtonSize::Sm)
                                     .theme(theme.to_button_theme())
                                     .on_click({
                                         move |_, cx| {
@@ -466,7 +467,7 @@ impl PlayerView {
             crate::app::i18n::RoomEqWorkflowTranslations::for_language(state.app.ui_state.language);
         let save_button = Button::new("save_recordings", translations.recording_save_all)
             .variant(ButtonVariant::Primary)
-            .size(ButtonSize::Md)
+            .size(ButtonSize::Sm)
             .disabled(!can_save)
             .theme(theme.to_button_theme())
             .on_click(move |_, cx| {
@@ -485,7 +486,7 @@ impl PlayerView {
             workflow_text.run_from_recording,
         )
         .variant(ButtonVariant::Secondary)
-        .size(ButtonSize::Md)
+        .size(ButtonSize::Sm)
         .disabled(!can_run_room_eq)
         .theme(theme.to_button_theme())
         .on_click(move |_, cx| {
@@ -655,6 +656,7 @@ impl PlayerView {
         let view = cx.entity().clone();
         let input = Input::new("setup_description_input")
             .value(description)
+            .size(InputSize::Sm)
             .placeholder(translations.recording_setup_placeholder)
             .on_text_change(move |value, _, cx| {
                 view.update(cx, |this, cx| {
@@ -774,6 +776,7 @@ impl PlayerView {
                                                 "channel_speaker_input_{row}"
                                             )))
                                             .value(current.clone())
+                                            .size(InputSize::Sm)
                                             .placeholder(
                                                 translations.recording_speakers_placeholder,
                                             )
@@ -879,6 +882,7 @@ fn dimension_field(
         .min(0.0)
         .step(0.1)
         .decimals(2)
+        .size(NumberInputSize::Sm)
         .width(100.0)
         .on_change(move |value, _, cx| {
             view.update(cx, |this, cx| {

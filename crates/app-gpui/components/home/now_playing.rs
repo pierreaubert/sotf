@@ -1,6 +1,7 @@
 #[cfg(feature = "dev-api")]
 use crate::app::dev_api::DevTrackExt;
 use crate::app::types::Screen;
+use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
@@ -113,7 +114,7 @@ impl PlayerView {
             .overflow_y_scroll()
             .p(d.card)
             .child(identity);
-        let mut actions = div().flex().flex_wrap().gap(d.gap).py(d.card);
+        let mut actions = toolbar_row(&d).py(d.card);
         if !system_input
             && stream_seekable.is_none()
             && let Some(index) = state.app.playback.current_queue_index
@@ -205,12 +206,14 @@ impl PlayerView {
                     .child(tracked!(
                         IconButton::with_child(
                             "now-track-information",
-                            Icon::new(if details_open {
-                                IconName::ChevronDown
-                            } else {
-                                IconName::ChevronRight
-                            })
-                            .small()
+                            Icon::for_icon_button(
+                                if details_open {
+                                    IconName::ChevronDown
+                                } else {
+                                    IconName::ChevronRight
+                                },
+                                IconButtonSize::Sm,
+                            )
                             .color(theme.text_primary),
                         )
                         .size(IconButtonSize::Sm)
@@ -328,12 +331,14 @@ impl PlayerView {
                     .child(tracked!(
                         IconButton::with_child(
                             "now-signal-path",
-                            Icon::new(if signal_path_open {
-                                IconName::ChevronDown
-                            } else {
-                                IconName::ChevronRight
-                            })
-                            .small()
+                            Icon::for_icon_button(
+                                if signal_path_open {
+                                    IconName::ChevronDown
+                                } else {
+                                    IconName::ChevronRight
+                                },
+                                IconButtonSize::Sm,
+                            )
                             .color(theme.text_primary),
                         )
                         .size(IconButtonSize::Sm)
@@ -412,7 +417,11 @@ impl PlayerView {
             } else {
                 for (index, plugin) in path.plugin_chain.iter().enumerate() {
                     if index > 0 {
-                        processing = processing.child(Text::caption("↓").color(theme.text_muted));
+                        processing = processing.child(
+                            Icon::new(IconName::ChevronDown)
+                                .xs()
+                                .color(theme.text_muted),
+                        );
                     }
                     let name = sotf_audio_player::PluginType::from_wire_name(&plugin.plugin_type)
                         .map_or(plugin.plugin_type.as_str(), |kind| kind.name());

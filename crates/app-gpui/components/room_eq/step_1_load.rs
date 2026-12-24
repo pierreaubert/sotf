@@ -3,8 +3,8 @@ use crate::ui::PlayerView;
 use gpui::div;
 use gpui::prelude::*;
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonVariant, Card, HStack, StackAlign, StackSpacing, Text, TextSize,
-    TextWeight, VStack,
+    Button, ButtonSize, ButtonVariant, Card, HStack, Heading, StackAlign, StackSpacing, Text,
+    TextSize, TextWeight, VStack,
 };
 
 macro_rules! dev_track {
@@ -59,11 +59,7 @@ impl PlayerView {
 
         VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.roomeq_load_measurement_data)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.roomeq_load_measurement_data))
             .child(
                 Text::new(workflow_text.load_measurement_description)
                     .size(TextSize::Xs)
@@ -84,9 +80,7 @@ impl PlayerView {
                                         .spacing(StackSpacing::Xs)
                                         .align(StackAlign::Center)
                                         .child(
-                                            Text::new(translations.roomeq_error)
-                                                .weight(TextWeight::Bold)
-                                                .size(TextSize::Xs)
+                                            Text::eyebrow(translations.roomeq_error)
                                                 .color(theme.error),
                                         )
                                         .child(

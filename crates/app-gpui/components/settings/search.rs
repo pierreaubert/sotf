@@ -6,8 +6,7 @@ use gpui::rems;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, FocusHandle, KeyDownEvent, SharedString, Window, div,
-    point, px,
+    AnyElement, App, ClickEvent, ElementId, FocusHandle, SharedString, Window, div, point, px,
 };
 use gpui_ui_kit::{Button, Input, NumberInput, Toggle};
 
@@ -71,30 +70,15 @@ impl PlayerView {
         action: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let d = Ds::from_cx(cx);
-        let action = std::rc::Rc::new(action);
-        let keyboard_action = std::rc::Rc::clone(&action);
         let control = button
             .disabled(disabled)
-            .build()
-            .text_size(d.text_sm)
-            .px(d.pad_x)
-            .py(d.pad_y_half)
             .when_some(
                 self.preference_focus_handle(setting, cx),
-                |button, focus| button.track_focus(&focus).track_focus_element(&focus),
+                Button::focus_handle,
             )
-            .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
+            .on_click_event(cx.listener(move |view, _: &ClickEvent, window, cx| {
                 if !disabled {
                     action(view, window, cx);
-                }
-            }))
-            .on_key_down(cx.listener(move |view, event: &KeyDownEvent, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                    if !disabled {
-                        keyboard_action(view, window, cx);
-                    }
-                    cx.stop_propagation();
                 }
             }));
         self.preference_control(setting, control, cx)

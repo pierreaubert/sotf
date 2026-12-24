@@ -536,6 +536,7 @@ fn render_continuous_widget(
 
     let element: AnyElement = match kind {
         ContinuousKind::Knob => render_controller_slider(
+            d,
             entity,
             plugin_index,
             binding.param_index,
@@ -548,6 +549,7 @@ fn render_continuous_widget(
             widget_scale,
         ),
         ContinuousKind::Fader => render_compact_fader(
+            d,
             entity,
             plugin_index,
             value,
@@ -578,6 +580,7 @@ fn render_continuous_widget(
     reason = "UI controls and graph coordinates use approximate floating-point parameter values"
 )]
 fn render_controller_slider(
+    d: &Ds,
     entity: Entity<AppState>,
     plugin_idx: usize,
     idx: usize,
@@ -654,7 +657,7 @@ fn render_controller_slider(
         .flex()
         .flex_col()
         .items_center()
-        .gap_1()
+        .gap(d.grid)
         .child(slider)
         .child(exact)
         .into_any_element()
@@ -716,6 +719,7 @@ fn render_controller_number(
     reason = "UI controls and graph coordinates use approximate floating-point parameter values"
 )]
 fn render_compact_fader(
+    d: &Ds,
     entity: Entity<AppState>,
     plugin_idx: usize,
     value: f64,
@@ -793,7 +797,7 @@ fn render_compact_fader(
         .flex()
         .flex_col()
         .items_center()
-        .gap_1()
+        .gap(d.grid)
         .child(slider)
         .child(exact)
 }
@@ -852,6 +856,7 @@ fn render_button_widget(
             let (min, max) = continuous_range(spec)?;
             return Some((
                 render_controller_slider(
+                    d,
                     entity,
                     plugin_index,
                     index,

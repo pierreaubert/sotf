@@ -6,7 +6,8 @@ use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{div, px};
 use gpui_ui_kit::{
-    Accordion, AccordionItem, Card, HStack, StackSpacing, Text, TextSize, TextWeight, VStack,
+    Accordion, AccordionItem, Card, HStack, Heading, StackSpacing, Text, TextSize, TextWeight,
+    VStack,
 };
 
 impl PlayerView {
@@ -53,12 +54,7 @@ impl PlayerView {
 
         VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.spinorama_review_results)
-                    .color(theme.text_primary)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.spinorama_review_results))
             .child(
                 Text::new(translations.spinorama_review_desc)
                     .size(TextSize::Xs)

@@ -4,12 +4,13 @@ use crate::components::graphs::speaker_graphs::{
     render_spinorama_cea2034_graph, render_spinorama_horizontal_graph, render_spinorama_pir_graph,
     render_spinorama_vertical_graph,
 };
+use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{MouseButton, SharedString, div, px};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonTheme, ButtonVariant, Card, HStack, Input, InputSize, Spinner,
-    SpinnerSize, StackAlign, StackSpacing, Text, TextSize, TextWeight, VStack,
+    Button, ButtonSize, ButtonTheme, ButtonVariant, Card, HStack, Heading, Input, InputSize,
+    Spinner, SpinnerSize, StackAlign, StackSpacing, Text, TextSize, TextWeight, VStack,
 };
 
 macro_rules! dev_track {
@@ -98,12 +99,7 @@ impl PlayerView {
 
         VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.spinorama_select_speaker)
-                    .color(theme.text_primary)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.spinorama_select_speaker))
             // Inline error banner — same render shape as step_2's error
             // rendering. Surfaces the spinorama fetch errors that previously
             // populated `error_message` but had no rendering site on this
@@ -161,7 +157,6 @@ impl PlayerView {
                                 .placeholder(graph_text.search_speakers)
                                     .value(SharedString::from(search_query.clone()))
                                     .size(InputSize::Sm)
-                                    .icon_left("🔍")
                                     .bg_color(theme.surface)
                                     .text_color(theme.text_primary)
                                     .placeholder_color(theme.text_muted)
@@ -196,12 +191,16 @@ impl PlayerView {
                                 HStack::new()
                                     .spacing(StackSpacing::Xs)
                                     .child(dev_track!(
-                                        Button::new(
-                        "refresh-speakers",
-                                            format!("⟳ {}", discovery_text.refresh),
-                                        )
+                                        Button::new("refresh-speakers", discovery_text.refresh)
+                                            .custom_icon_left(
+                                                Icon::for_button(
+                                                    IconName::RotateCw,
+                                                    ButtonSize::Sm,
+                                                )
+                                                .color(theme.text_secondary),
+                                            )
                                             .variant(ButtonVariant::Secondary)
-                                            .size(ButtonSize::Xs)
+                                            .size(ButtonSize::Sm)
                                             .theme(button_theme.clone())
                                             .on_click_event(cx.listener(|view, _, _, cx| {
                                                 // A fresh catalog request supersedes an in-flight

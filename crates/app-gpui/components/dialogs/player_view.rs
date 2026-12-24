@@ -5,20 +5,21 @@ use crate::app::i18n::{
     MetadataEditorTranslations, RuntimeMessageTranslations,
 };
 use crate::app::keybindings::{KeybindingCategory, get_documented_keybindings};
+use crate::components::action_row::{dialog_actions_row, equal_action_slot};
 use crate::components::design::Ds;
-use crate::components::icons::{Icon, IconName};
+use crate::components::icons::{Icon, IconName, IconSize};
 use crate::components::plugins::editing::PluginEditingManager;
 use crate::theme::Theme;
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, ClickEvent, FontWeight, MouseButton, MouseUpEvent, ObjectFit, Pixels, Rems, Result,
-    SharedString, WeakEntity, Window, div, img, px, rems,
+    AnyElement, ClickEvent, FontWeight, MouseButton, ObjectFit, Pixels, Rems, Result, SharedString,
+    WeakEntity, Window, div, img, px, rems,
 };
 use gpui_ui_kit::{
     Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, CommandItem, CommandPalette, Dialog,
-    DialogSize, HStack, Heading, Input, InputSize, StackAlign, StackJustify, StackSize,
-    StackSpacing, Text, TextSize, TextWeight, ToastVariant, VStack,
+    DialogSize, HStack, Heading, IconButton, IconButtonSize, IconButtonVariant, Input, InputSize,
+    StackAlign, StackJustify, StackSize, StackSpacing, Text, TextSize, ToastVariant, VStack,
 };
 use sotf_audio_player::QueuePlaybackEffect;
 
@@ -191,41 +192,41 @@ impl PlayerView {
                             .spacing(StackSpacing::Xs)
                             .width(StackSize::Full)
                             .child(self.render_external_link(
-                            "📦",
-                            text.about.github_repository,
-                            text.about.source_code_and_docs,
+                                IconName::Package,
+                                text.about.github_repository,
+                                text.about.source_code_and_docs,
                                 "https://github.com/pierreaubert/sotf",
                                 &theme,
                                 d,
                             ))
                             .child(self.render_external_link(
-                            "🐛",
-                            text.about.report_issues,
-                            text.about.bug_tracker,
+                                IconName::Bug,
+                                text.about.report_issues,
+                                text.about.bug_tracker,
                                 "https://github.com/pierreaubert/sotf/discussions/116",
                                 &theme,
                                 d,
                             ))
                             .child(self.render_external_link(
-                            "💬",
-                            text.about.feature_requests,
-                            text.about.github_discussions,
+                                IconName::Rocket,
+                                text.about.feature_requests,
+                                text.about.github_discussions,
                                 "https://github.com/pierreaubert/sotf/discussions/117",
                                 &theme,
                                 d,
                             ))
                             .child(self.render_external_link(
-                            "🔊",
-                            text.about.community_forum,
-                            text.about.audio_science_review,
+                                IconName::Volume2,
+                                text.about.community_forum,
+                                text.about.audio_science_review,
                                 "https://www.audiosciencereview.com/forum/index.php?threads/autoeq-for-speaker-and-headphone.66460/",
                                 &theme,
                                 d,
                             ))
                             .child(self.render_external_link(
-                            "⚖️",
-                            text.about.license_gpl,
-                            text.about.open_source_license,
+                                IconName::ExternalLink,
+                                text.about.license_gpl,
+                                text.about.open_source_license,
                                 "https://github.com/pierreaubert/sotf/blob/main/LICENCE.md",
                                 &theme,
                                 d,
@@ -238,9 +239,9 @@ impl PlayerView {
                     .justify(StackJustify::SpaceBetween)
                     .child(Text::caption(text.about.press_escape_to_close))
                     .child(
-                        gpui_ui_kit::Button::new("about-close", text.about.close)
-                            .variant(gpui_ui_kit::ButtonVariant::Primary)
-                            .size(gpui_ui_kit::ButtonSize::Xs)
+                        Button::new("about-close", text.about.close)
+                            .variant(ButtonVariant::Primary)
+                            .size(ButtonSize::Sm)
                             .theme(theme.to_button_theme())
                             .on_click_event(cx.listener(|view, _event: &ClickEvent, _window, cx| {
                                 // Defer state update to avoid re-entrant update issues
@@ -261,7 +262,7 @@ impl PlayerView {
     )]
     pub(super) fn render_external_link(
         &self,
-        icon: &str,
+        icon: IconName,
         title: &str,
         subtitle: &str,
         url: &str,
@@ -285,7 +286,7 @@ impl PlayerView {
             .bg(theme.surface_hover)
             .cursor_pointer()
             .hover(move |s| s.bg(theme.accent_muted))
-            .child(Text::new(icon.to_string()).size(TextSize::Md))
+            .child(Icon::new(icon).size(IconSize::Md).color(theme.accent))
             .child(
                 VStack::new()
                     .spacing(StackSpacing::Xs)
@@ -320,7 +321,7 @@ impl PlayerView {
                             .spacing(StackSpacing::Sm)
                             .align(StackAlign::Start)
                             .child(self.render_external_link(
-                                "🚀",
+                                IconName::Rocket,
                                 text.about.request_new_features,
                                 text.about.share_feature_ideas,
                                 "https://github.com/pierreaubert/sotf/discussions/117",
@@ -328,7 +329,7 @@ impl PlayerView {
                                 d,
                             ))
                             .child(self.render_external_link(
-                                "🐛",
+                                IconName::Bug,
                                 text.about.report_bugs,
                                 text.help_fix_issues,
                                 "https://github.com/pierreaubert/sotf/discussions/116",
@@ -336,7 +337,7 @@ impl PlayerView {
                                 d,
                             ))
                             .child(self.render_external_link(
-                                "📦",
+                                IconName::Package,
                                 text.about.github_repository,
                                 text.view_source_and_docs,
                                 "https://github.com/pierreaubert/sotf",
@@ -349,16 +350,36 @@ impl PlayerView {
     }
 
     /// Render modal for empty library prompt shown on startup
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Keep the declarative layout and its interaction handlers together"
-    )]
     pub(crate) fn render_empty_library_prompt(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let d = Ds::from_cx(cx);
         let state = self.state.read(cx);
         let theme = state.app.ui_state.theme.clone();
         let text = DialogTranslations::for_language(state.app.ui_state.language);
         let file_text = FileDialogTranslations::for_language(state.app.ui_state.language);
+        let button_theme = theme.to_button_theme();
+        let make_action =
+            |id: &'static str,
+             label: &'static str,
+             variant: ButtonVariant,
+             settings_tab: Option<crate::app::SettingsTab>| {
+                let state = self.state.clone();
+                equal_action_slot(
+                    Button::new(id, label)
+                        .variant(variant)
+                        .size(ButtonSize::Sm)
+                        .full_width(true)
+                        .theme(button_theme.clone())
+                        .on_click(move |_window, cx| {
+                            state.update(cx, |state, _| {
+                                state.app.ui_state.input_mode = crate::app::InputMode::Normal;
+                                if let Some(tab) = settings_tab {
+                                    state.app.ui_state.current_screen = Screen::Settings;
+                                    state.app.ui_state.active_settings_tab = tab;
+                                }
+                            });
+                        }),
+                )
+            };
 
         Dialog::new("empty-library-prompt")
             .title(text.empty_library_welcome)
@@ -392,93 +413,25 @@ impl PlayerView {
                             ),
                     )
                     .child(
-                        HStack::new()
-                            .spacing(StackSpacing::Sm)
-                            .justify(StackJustify::Center)
-                            .child(
-                                div()
-                                    .id("empty-library-no")
-                                    .px(d.card)
-                                    .py(d.pad_y)
-                                    .rounded(d.r_md)
-                                    .bg(theme.surface_hover)
-                                    .cursor_pointer()
-                                    .hover(|s| s.bg(theme.border))
-                                    .child(
-                                        Text::new(text.not_now)
-                                            .size(TextSize::Sm)
-                                            .color(theme.text_secondary),
-                                    )
-                                    .on_click({
-                                        let state = self.state.clone();
-                                        move |_, _window, cx| {
-                                            state.update(cx, |state, _| {
-                                                state.app.ui_state.input_mode =
-                                                    crate::app::InputMode::Normal;
-                                            });
-                                        }
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .id("empty-library-yes")
-                                    .px(d.card)
-                                    .py(d.pad_y)
-                                    .rounded(d.r_md)
-                                    .bg(theme.accent)
-                                    .cursor_pointer()
-                                    .hover(|s| s.bg(theme.accent_muted))
-                                    // intentional: button caption inside accent-bg div, not a header
-                                    .child(
-                                        Text::new(text.add_music_folders)
-                                            .size(TextSize::Sm)
-                                            .weight(TextWeight::Semibold)
-                                            .color(theme.text_on_accent),
-                                    )
-                                    .on_click({
-                                        let state = self.state.clone();
-                                        move |_, _window, cx| {
-                                            state.update(cx, |state, _| {
-                                                // Navigate to Settings > Library tab
-                                                state.app.ui_state.input_mode =
-                                                    crate::app::InputMode::Normal;
-                                                state.app.ui_state.current_screen =
-                                                    Screen::Settings;
-                                                state.app.ui_state.active_settings_tab =
-                                                    crate::app::SettingsTab::Library;
-                                            });
-                                        }
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .id("empty-library-remote")
-                                    .px(d.card)
-                                    .py(d.pad_y)
-                                    .rounded(d.r_md)
-                                    .bg(theme.surface_hover)
-                                    .cursor_pointer()
-                                    .hover(|s| s.bg(theme.border))
-                                    .child(
-                                        Text::new(text.add_remote_source)
-                                            .size(TextSize::Sm)
-                                            .color(theme.text_secondary),
-                                    )
-                                    .on_click({
-                                        let state = self.state.clone();
-                                        move |_, _window, cx| {
-                                            state.update(cx, |state, _| {
-                                                // Navigate to Settings > Federation Sources tab
-                                                state.app.ui_state.input_mode =
-                                                    crate::app::InputMode::Normal;
-                                                state.app.ui_state.current_screen =
-                                                    Screen::Settings;
-                                                state.app.ui_state.active_settings_tab =
-                                                    crate::app::SettingsTab::Federation;
-                                            });
-                                        }
-                                    }),
-                            ),
+                        dialog_actions_row(&d)
+                            .child(make_action(
+                                "empty-library-no",
+                                text.not_now,
+                                ButtonVariant::Secondary,
+                                None,
+                            ))
+                            .child(make_action(
+                                "empty-library-yes",
+                                text.add_music_folders,
+                                ButtonVariant::Primary,
+                                Some(crate::app::SettingsTab::Library),
+                            ))
+                            .child(make_action(
+                                "empty-library-remote",
+                                text.add_remote_source,
+                                ButtonVariant::Secondary,
+                                Some(crate::app::SettingsTab::Federation),
+                            )),
                     ),
             )
             .footer(Text::caption(file_text.press_escape_to_skip))
@@ -551,6 +504,7 @@ impl PlayerView {
         let d = Ds::from_cx(cx);
         let state = self.state.read(cx);
         let theme = state.app.ui_state.theme.clone();
+        let dialog_text = DialogTranslations::for_language(state.app.ui_state.language);
         let runtime_text = RuntimeMessageTranslations::for_language(state.app.ui_state.language);
 
         let toast_data = state.app.ui_state.toast_message.as_ref().map(|t| {
@@ -574,7 +528,6 @@ impl PlayerView {
                 (window.viewport_size().width - d.card.to_pixels(window.rem_size()) * 2.0)
                     .max(Pixels::ZERO),
             );
-            let dismiss_width = rems(1.5);
             let (bg_color, border_color, text_color) = match variant {
                 ToastVariant::Success => (
                     theme.feedback.toast_success_bg,
@@ -619,28 +572,23 @@ impl PlayerView {
                                 .color(text_color)
                                 .build_with_cx(cx)
                                 .w_full()
-                                .pr(dismiss_width + d.gap)
+                                .pr(d.control_xs + d.gap)
                                 .flex_shrink_0()
                                 .min_w_0()
                                 .whitespace_normal(),
                         )
                         .when_some(action_label, |el, label| {
+                            let mut action_theme = theme.to_button_theme();
+                            action_theme.surface = Theme::with_opacity(text_color, 0.15);
+                            action_theme.text_secondary = text_color;
+                            action_theme.border = text_color;
                             el.child(
-                                div()
-                                    .id("toast-action")
-                                    .cursor_pointer()
-                                    .px(d.pad_y)
-                                    .py(d.pad_y_half)
-                                    .rounded(d.r_md)
-                                    .text_size(d.text_xs)
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(text_color)
-                                    .border_1()
-                                    .border_color(text_color)
-                                    .hover(move |s| s.bg(Theme::with_opacity(text_color, 0.15)))
-                                    .on_mouse_up(
-                                        MouseButton::Left,
-                                        cx.listener(|view, _: &MouseUpEvent, _window, cx| {
+                                Button::new("toast-action", label)
+                                    .variant(ButtonVariant::Outline)
+                                    .size(ButtonSize::Xs)
+                                    .theme(action_theme)
+                                    .on_click_event(cx.listener(
+                                        |view, _: &ClickEvent, _window, cx| {
                                             let action_id = view
                                                 .state
                                                 .read(cx)
@@ -657,41 +605,34 @@ impl PlayerView {
                                                 });
                                                 cx.notify();
                                             }
-                                        }),
-                                    )
-                                    .child(label),
+                                        },
+                                    )),
                             )
                         })
-                        .child(
-                            div()
-                                .id("toast-dismiss")
-                                .absolute()
-                                .top(d.pad_x)
-                                .right(d.pad_x)
-                                .cursor_pointer()
-                                .flex_shrink_0()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .w(dismiss_width)
-                                .h(dismiss_width)
-                                .rounded(d.r_md)
-                                .hover(move |s| s.bg(Theme::with_opacity(text_color, 0.15)))
-                                .on_mouse_up(
-                                    MouseButton::Left,
-                                    cx.listener(|view, _: &MouseUpEvent, _window, cx| {
+                        .child({
+                            let mut dismiss_theme = theme.to_icon_button_theme();
+                            dismiss_theme.ghost_hover_bg = Theme::with_opacity(text_color, 0.15);
+                            dismiss_theme.text = text_color;
+                            div().absolute().top(d.pad_x).right(d.pad_x).child(
+                                IconButton::with_child(
+                                    "toast-dismiss",
+                                    Icon::for_icon_button(IconName::X, IconButtonSize::Xs)
+                                        .color(text_color),
+                                )
+                                .variant(IconButtonVariant::Ghost)
+                                .size(IconButtonSize::Xs)
+                                .aria_label(dialog_text.about.close)
+                                .theme(dismiss_theme)
+                                .on_click_event(cx.listener(
+                                    |view, _: &ClickEvent, _window, cx| {
                                         view.state.update(cx, |state, _cx| {
                                             state.app.ui_state.toast_message = None;
                                         });
                                         cx.notify();
-                                    }),
-                                )
-                                .child(
-                                    Icon::new(IconName::X)
-                                        .color(text_color)
-                                        .size(crate::components::icons::IconSize::Sm),
-                                ),
-                        ),
+                                    },
+                                )),
+                            )
+                        }),
                 )
         } else {
             div()
@@ -1714,9 +1655,9 @@ impl PlayerView {
                     .justify(StackJustify::SpaceBetween)
                     .child(Text::caption(text.press_escape_or_question_to_close))
                     .child(
-                        gpui_ui_kit::Button::new("shortcuts-close", text.about.close)
-                            .variant(gpui_ui_kit::ButtonVariant::Primary)
-                            .size(gpui_ui_kit::ButtonSize::Xs)
+                        Button::new("shortcuts-close", text.about.close)
+                            .variant(ButtonVariant::Primary)
+                            .size(ButtonSize::Sm)
                             .theme(theme.to_button_theme())
                             .on_click_event(cx.listener(
                                 |view, _event: &ClickEvent, _window, cx| {

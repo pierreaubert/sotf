@@ -5,8 +5,8 @@ use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{MouseButton, SharedString, div, px};
 use gpui_ui_kit::{
-    Button, ButtonSize, ButtonTheme, ButtonVariant, Card, HStack, Input, InputSize, StackSpacing,
-    Text, TextSize, TextWeight, VStack,
+    Button, ButtonSize, ButtonTheme, ButtonVariant, Card, HStack, Heading, Input, InputSize,
+    StackSpacing, Text, TextSize, TextWeight, VStack,
 };
 
 #[cfg(feature = "dev-api")]
@@ -72,12 +72,7 @@ impl PlayerView {
 
         VStack::new()
             .spacing(StackSpacing::Md)
-            .child(
-                Text::new(translations.select_measurement)
-                    .color(theme.text_primary)
-                    .weight(TextWeight::Bold)
-                    .size(TextSize::Md),
-            )
+            .child(Heading::h4(translations.select_measurement))
             .child(
                 Text::new(translations.select_measurement_description)
                     .size(TextSize::Xs)
@@ -275,7 +270,7 @@ impl PlayerView {
                                                         discovery_text.refresh,
                                                     )
                                                         .variant(ButtonVariant::Secondary)
-                                                        .size(ButtonSize::Xs)
+                                                        .size(ButtonSize::Sm)
                                                         .disabled(is_loading)
                                                         .theme(button_theme.clone())
                                                     .on_click_event(cx.listener(|view, _, _, cx| {
@@ -398,7 +393,7 @@ impl PlayerView {
                                         row.child(dev_track!(
                                     Button::new("retry-headphone-download", workflow_text.retry)
                                                 .variant(ButtonVariant::Secondary)
-                                                .size(ButtonSize::Xs)
+                                                .size(ButtonSize::Sm)
                                                 .theme(button_theme.clone())
                                                 .on_click_event(cx.listener(
                                                     move |view, _, _, cx| {

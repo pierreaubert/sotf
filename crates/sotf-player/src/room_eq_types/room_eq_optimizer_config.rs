@@ -473,6 +473,7 @@ impl RoomEqOptimizerConfig {
                 .map(|pr| BackendPreRingingConfig {
                     threshold_db: pr.threshold_db,
                     max_time_s: pr.max_time_s,
+                    ..Default::default()
                 }),
             ..Default::default()
         });
@@ -485,6 +486,7 @@ impl RoomEqOptimizerConfig {
                 phase_smoothing_octaves: self.mixed_phase.phase_smoothing_octaves,
                 assessment: roomeq_model::PhaseAssessmentConfig::default(),
                 max_correction_latency_ms: None,
+                pre_ringing_method: None,
             });
 
         let mixed_config = (self.mode == RoomEqOptimizationMode::Mixed).then(|| MixedModeConfig {

@@ -359,9 +359,11 @@ pub fn render_plugin_shell(
                 .id(("shell-content-hint", plugin_idx))
                 .w_full()
                 .min_w_0()
-                .p(d.card)
                 .when(matches!(plugin_type, PluginType::EQ), |body| {
-                    body.px_0().py(d.grid)
+                    body.py(d.grid)
+                })
+                .when(!matches!(plugin_type, PluginType::EQ), |body| {
+                    body.p(d.card)
                 })
                 .child(content),
         );

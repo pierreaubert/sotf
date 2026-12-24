@@ -1,6 +1,6 @@
 use super::hint_id::HintId;
 use crate::components::design::Ds;
-use crate::components::icons::{Icon, IconName, IconSize};
+use crate::components::icons::{Icon, IconName};
 use gpui::prelude::*;
 use gpui::{App, ClickEvent, FontWeight, Window, div};
 use gpui_ui_kit::{IconButton, IconButtonSize, IconButtonVariant};
@@ -74,23 +74,16 @@ pub fn render_hint_banner(
                 ),
         )
         .child(
-            div()
-                .id("hint-dismiss")
-                .cursor_pointer()
-                .on_click(on_close)
-                .child(
-                    IconButton::with_child(
-                        "hint-dismiss-btn",
-                        Icon::new(IconName::X)
-                            .size(IconSize::Sm)
-                            .color(theme.text_secondary),
-                    )
-                    .variant(IconButtonVariant::Ghost)
-                    .size(IconButtonSize::Sm)
-                    .rounded_full()
-                    .aria_label(dismiss_label)
-                    .theme(theme.to_icon_button_theme()),
-                ),
+            IconButton::with_child(
+                "hint-dismiss",
+                Icon::for_icon_button(IconName::X, IconButtonSize::Xs).color(theme.text_secondary),
+            )
+            .variant(IconButtonVariant::Ghost)
+            .size(IconButtonSize::Xs)
+            .rounded_full()
+            .aria_label(dismiss_label)
+            .theme(theme.to_icon_button_theme())
+            .on_click_event(on_close),
         )
 }
 

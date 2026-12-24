@@ -9,6 +9,7 @@
 // intentional-file: per-channel delay table with fixed column widths
 
 use crate::app::types::room_eq::DelayDetectionStatus;
+use crate::components::icons::{Icon, IconName};
 use crate::ui::PlayerView;
 use gpui::prelude::*;
 use gpui::{MouseButton, SharedString, div, px};
@@ -218,7 +219,9 @@ impl PlayerView {
                                     ),
                             )
                             .when(low, |el| {
-                                el.child(Text::new("⚠").size(TextSize::Xs).color(theme.warning))
+                                el.child(
+                                    Icon::new(IconName::AlertTriangle).xs().color(theme.warning),
+                                )
                             }),
                     );
 

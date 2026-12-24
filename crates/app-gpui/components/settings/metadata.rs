@@ -4,12 +4,9 @@ use crate::app::i18n::SettingsSurfaceTranslations;
 use crate::app::types::PreferencesSetting;
 use crate::components::design::Ds;
 use crate::ui::PlayerView;
+use gpui::div;
 use gpui::prelude::*;
-use gpui::{FontWeight, KeyDownEvent, div};
-use gpui_ui_kit::{
-    AccessibilityExt, AccessibilityNode, AriaProps, AriaRole, AriaState, Button, ButtonSize,
-    ButtonVariant, Spinner,
-};
+use gpui_ui_kit::{Button, ButtonSize, ButtonVariant, Spinner, Text};
 
 macro_rules! dev_track {
     ($element:expr, $selector:expr) => {{
@@ -128,22 +125,11 @@ impl PlayerView {
             text.enable_metadata_search
         };
 
-        cx.register_accessible(AccessibilityNode {
-            element_id: "metadata-search-toggle".into(),
-            label: toggle_label.into(),
-            props: AriaProps::with_role(AriaRole::Button).maybe_state(loading, AriaState::Disabled),
-        });
         div()
             .flex()
             .flex_col()
             .gap(d.section_lg)
-            .child(
-                div()
-                    .text_size(d.text_sm)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.text_primary)
-                    .child(text.metadata_services),
-            )
+            .child(Text::section_header(text.metadata_services).color(theme.text_primary))
             .child(
                 div()
                     .text_size(d.text_xs)
@@ -159,12 +145,7 @@ impl PlayerView {
                     .border_1()
                     .border_color(theme.border)
                     .rounded(d.r_md)
-                    .child(
-                        div()
-                            .text_size(d.text_sm)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(text.musicbrainz),
-                    )
+                    .child(Text::section_header(text.musicbrainz).color(theme.text_primary))
                     .child(
                         div()
                             .text_size(d.text_xs)
@@ -210,31 +191,16 @@ impl PlayerView {
                             .size(ButtonSize::Sm)
                             .theme(theme.to_button_theme())
                             .disabled(loading)
-                            .build()
-                            .text_size(d.text_sm)
-                            .px(d.pad_x)
-                            .py(d.pad_y_half)
-                            .focusable()
                             .when_some(
                                 self.preference_focus_handle(
                                     PreferencesSetting::MetadataSearch,
                                     cx
                                 ),
-                                |button, focus| {
-                                    button.track_focus(&focus).track_focus_element(&focus)
-                                }
+                                Button::focus_handle,
                             )
-                            .on_click(cx.listener(move |view, _, _window, cx| {
+                            .on_click_event(cx.listener(move |view, _, _window, cx| {
                                 view.update_metadata_preferences(Some(!enabled), cx);
                             }))
-                            .on_key_down(cx.listener(
-                                move |view, event: &KeyDownEvent, _window, cx| {
-                                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                                        view.update_metadata_preferences(Some(!enabled), cx);
-                                        cx.stop_propagation();
-                                    }
-                                }
-                            ))
                             .map(|button| self.preference_control(
                                 PreferencesSetting::MetadataSearch,
                                 button,
