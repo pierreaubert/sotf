@@ -821,6 +821,7 @@ pub(crate) fn render_app_plugin_shell(
             .bordered(false)
             .rounded(false)
             .theme(theme.to_accordion_theme())
+            .aria_label(text.label("Advanced"))
             .on_change(move |id, open, _, cx| {
                 entity.update(cx, |state, cx| {
                     let sections = state

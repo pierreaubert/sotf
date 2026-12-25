@@ -425,7 +425,7 @@ impl PlayerView {
         let key_activate = activate;
         let mouse_focus = focus_handle.clone();
         let fg = if selected {
-            theme.accent
+            theme.text_on_accent
         } else {
             theme.text_muted
         };
@@ -441,7 +441,7 @@ impl PlayerView {
             .gap(d.half_grid)
             .flex_1()
             .min_w(rems(3.5))
-            .min_h(rems(3.5))
+            .min_h(rems(3.25))
             .rounded(d.r_md)
             .text_color(fg)
             .cursor_pointer()
@@ -449,7 +449,7 @@ impl PlayerView {
                 let theme = theme.clone();
                 move |style| style.border_2().border_color(theme.accent)
             })
-            .when(selected, |el| el.bg(theme.surface_selected))
+            .when(selected, |el| el.bg(theme.accent))
             .when(!selected, |el| {
                 let theme = theme.clone();
                 el.hover(move |s| s.bg(theme.surface_hover))
@@ -662,17 +662,37 @@ impl PlayerView {
         };
 
         if is_empty {
+            let entity = self.state.clone();
             return div()
                 .size_full()
                 .flex()
                 .flex_col()
-                .items_center()
-                .justify_center()
                 .p(d.card)
                 .bg(theme.background)
-                .text_color(theme.text_muted)
                 .child(self.render_phone_home_header(cx))
-                .child(text.home_empty)
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .gap(d.section)
+                        .text_color(theme.text_muted)
+                        .child(text.home_empty)
+                        .child(
+                            gpui_ui_kit::Button::new("phone-home-empty-library", text.choose_music)
+                                .size(gpui_ui_kit::ButtonSize::Md)
+                                .variant(gpui_ui_kit::ButtonVariant::Primary)
+                                .theme(theme.to_button_theme())
+                                .on_click_event(move |_, _, cx| {
+                                    entity.update(cx, |state, cx| {
+                                        state.app.set_screen(Screen::Library, "PhoneHomeEmpty");
+                                        cx.notify();
+                                    });
+                                }),
+                        ),
+                )
                 .into_any_element();
         }
 
@@ -1191,7 +1211,7 @@ impl PlayerView {
             .track_focus_element(&focus_handle)
             .flex_none()
             .min_h(rems(2.75))
-            .px(d.pad_x)
+            .px(d.gap)
             .flex()
             .items_center()
             .rounded_full()
@@ -3265,14 +3285,14 @@ impl PlayerView {
             .justify_center()
             .rounded_full()
             .bg(if enabled {
-                theme.surface_selected
+                theme.accent
             } else {
                 theme.background_secondary
             })
             .text_size(d.text_xs)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(if enabled {
-                theme.accent
+                theme.text_on_accent
             } else {
                 theme.text_muted
             })
@@ -3858,20 +3878,6 @@ impl PlayerView {
         };
         let value_text = value_text.into();
         let step = ((max - min) / 32.0).max(0.1);
-        let decimals = if value_text.contains("Hz") {
-            0
-        } else if value_text.contains("dB") {
-            1
-        } else {
-            2
-        };
-        let unit = if value_text.contains("Hz") {
-            "Hz"
-        } else if value_text.contains("dB") {
-            "dB"
-        } else {
-            ""
-        };
 
         let text = self.phone_translations(cx);
         let decrease_label = text.decrease(label);
@@ -3900,7 +3906,7 @@ impl PlayerView {
             .id(decrease_id)
             .track_focus(&decrease_focus)
             .track_focus_element(&decrease_focus)
-            .size(rems(2.75))
+            .size(d.control_lg)
             .flex()
             .items_center()
             .justify_center()
@@ -3912,7 +3918,7 @@ impl PlayerView {
                 move |style| style.border_2().border_color(theme.accent)
             })
             .child(
-                Icon::for_icon_button(IconName::Minus, gpui_ui_kit::IconButtonSize::Lg)
+                Icon::for_icon_button(IconName::Minus, gpui_ui_kit::IconButtonSize::Md)
                     .color(theme.text_primary),
             )
             .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
@@ -3961,7 +3967,7 @@ impl PlayerView {
             .id(increase_id)
             .track_focus(&increase_focus)
             .track_focus_element(&increase_focus)
-            .size(rems(2.75))
+            .size(d.control_lg)
             .flex()
             .items_center()
             .justify_center()
@@ -3973,7 +3979,7 @@ impl PlayerView {
                 move |style| style.border_2().border_color(theme.accent)
             })
             .child(
-                Icon::for_icon_button(IconName::Plus, gpui_ui_kit::IconButtonSize::Lg)
+                Icon::for_icon_button(IconName::Plus, gpui_ui_kit::IconButtonSize::Md)
                     .color(theme.text_primary),
             )
             .on_mouse_up(MouseButton::Left, move |_event, _window, cx| {
@@ -3996,7 +4002,6 @@ impl PlayerView {
             format!("phone.plugin-param.{plugin_idx}.{param_idx}.increase")
         );
 
-        let state_for_value = self.state.clone();
         div()
             .flex()
             .flex_col()
@@ -4015,27 +4020,15 @@ impl PlayerView {
                             .child(label),
                     )
                     .child(
-                        NumberInput::new(SharedString::from(format!(
-                            "phone-param-{plugin_idx}-{param_idx}"
-                        )))
-                        .value(value)
-                        .min(min)
-                        .max(max)
-                        .step(step)
-                        .decimals(decimals)
-                        .unit(unit)
-                        .size(NumberInputSize::Sm)
-                        .width(104.0)
-                        .label(label)
-                        .on_change(move |next, _window, cx| {
-                            state_for_value.update(cx, |state, _cx| {
-                                state.app.set_plugin_param(
-                                    plugin_idx,
-                                    param_idx,
-                                    next.clamp(min, max),
-                                );
-                            });
-                        }),
+                        div()
+                            .px(d.pad_x)
+                            .py(d.pad_y_half)
+                            .rounded(d.r_sm)
+                            .bg(theme.background_secondary)
+                            .text_size(d.text_sm)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.text_primary)
+                            .child(value_text),
                     ),
             )
             .child(
@@ -5233,27 +5226,28 @@ impl PlayerView {
         let mouse_activate = std::rc::Rc::clone(&activate);
         let key_activate = activate;
 
+        let fg = if selected {
+            theme.text_on_accent
+        } else {
+            theme.text_primary
+        };
         let element = div()
             .id(element_id)
             .track_focus(&focus_handle)
             .track_focus_element(&focus_handle)
             .flex_none()
             .min_h(rems(2.25))
-            .px(d.grid)
+            .px(d.pad_x)
             .flex()
             .items_center()
             .gap(d.grid)
             .rounded(d.r_md)
             .bg(if selected {
-                theme.surface_selected
+                theme.accent
             } else {
                 theme.background_secondary
             })
-            .text_color(if selected {
-                theme.accent
-            } else {
-                theme.text_primary
-            })
+            .text_color(fg)
             .text_size(d.text_xs)
             .font_weight(FontWeight::SEMIBOLD)
             .cursor_pointer()
@@ -5265,7 +5259,7 @@ impl PlayerView {
                 let theme = theme.clone();
                 move |style| style.bg(theme.surface_hover)
             })
-            .child(Icon::new(icon).size(IconSize::Sm))
+            .child(Icon::new(icon).size(IconSize::Sm).color(fg))
             .child(
                 div()
                     .min_w_0()

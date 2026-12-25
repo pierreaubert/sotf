@@ -1064,8 +1064,8 @@ impl PlayerView {
                         .color(theme.text_secondary),
                     )
                     .size(ButtonSize::Sm)
-                    .selected(analysis_expanded)
-                    .variant(ButtonVariant::Ghost)
+                    .expanded(analysis_expanded)
+                    .variant(ButtonVariant::Secondary)
                     .theme(theme.to_button_theme())
                     .on_click_event(cx.listener(|view, _, _, cx| {
                         view.state.update(cx, |state, _| {
@@ -1080,7 +1080,7 @@ impl PlayerView {
                     }));
                 #[cfg(feature = "dev-api")]
                 let button = button.dev_track("settings.library.analysis-disclosure");
-                button
+                div().flex().items_center().child(button)
             })
             .children(analysis)
     }
@@ -1157,7 +1157,7 @@ impl PlayerView {
                             )
                             .child(
                                 NumberInput::new("scanner-threads-input")
-                                    .label(text.thread_count)
+                                    .aria_label(text.thread_count)
                                     .value(current_value)
                                     .range(1.0, f64::from(max_allowed))
                                     .step(1.0)

@@ -113,7 +113,7 @@ impl PlayerView {
         if count == 0 {
             return root
                 .child(Text::body(labels[8]))
-                .child(tracked!(
+                .child(div().flex().items_center().child(tracked!(
                     Button::new("flat-queue-browse", labels[7])
                         .size(ButtonSize::Sm)
                         .theme(theme.to_button_theme())
@@ -126,7 +126,7 @@ impl PlayerView {
                             view.focus_handle.focus(window, cx);
                         })),
                     "queue.browse_library"
-                ))
+                )))
                 .into_any_element();
         }
         let entity = cx.entity().downgrade();

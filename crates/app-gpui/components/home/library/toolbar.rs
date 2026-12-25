@@ -253,19 +253,33 @@ impl PlayerView {
         let mut toolbar = div()
             .flex()
             .flex_col()
-            .gap(d.gap)
-            .mb(d.gap)
+            .gap(d.grid)
+            .mb(d.grid)
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
+                    .justify_between()
                     .gap(d.gap)
-                    .child(Text::section_header(text[0]))
-                    .child(Text::caption(format!("{count} {count_label}"))),
-            )
-            .child(views)
-            .child(utilities);
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(d.section)
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_baseline()
+                                    .gap(d.gap)
+                                    .child(Text::section_header(text[0]))
+                                    .child(Text::caption(format!("{count} {count_label}"))),
+                            )
+                            .child(views),
+                    )
+                    .child(utilities),
+            );
         if app.ui_state.filter_menu_open {
             let mut advanced = toolbar_row(&d);
             for (id, order, label) in [

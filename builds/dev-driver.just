@@ -47,6 +47,38 @@ dev-driver-tui: dev-driver-build-tui
 dev-driver-all: dev-driver-smoke dev-driver-full dev-driver-roomeq dev-driver-tui
     @echo "All sotf-dev-driver suites passed."
 
+# Build the off-screen Metal visual review binary (macOS).
+[group('dev-driver')]
+visual-review-build:
+	cargo build -p sotf-gpui --features visual-qa --bin plugin_visual_review
+
+# Capture seeded desktop visual review screenshots across core screens.
+[group('dev-driver')]
+visual-review-desktop out='target/qa-gpui/visual-review/desktop': visual-review-build
+	#!/usr/bin/env bash
+	set -euo pipefail
+	for surface in home library now-playing queue studio rack room-eq headphone-eq preferences spectrum; do
+	  for vp in 1280x800 1600x1000 2560x1440; do
+	    target/debug/plugin_visual_review --output "{{out}}/$vp/$surface" --surface "$surface" --plugin EQ --platform desktop --design macos --seeded --viewport "$vp"
+	  done
+	done
+
+# Capture seeded mobile visual review screenshots for iOS (Apple HIG), Android (Material 3), and iPad.
+[group('dev-driver')]
+visual-review-mobile out='target/qa-gpui/visual-review/mobile': visual-review-build
+	#!/usr/bin/env bash
+	set -euo pipefail
+	for surface in home library now-playing queue studio rack room-eq headphone-eq preferences spectrum; do
+	  target/debug/plugin_visual_review --output "{{out}}/ios-390x844/$surface" --surface "$surface" --plugin EQ --platform phone --design apple-hig --seeded --viewport 390x844
+	  target/debug/plugin_visual_review --output "{{out}}/android-360x800/$surface" --surface "$surface" --plugin EQ --platform phone --design material3 --seeded --viewport 360x800
+	  target/debug/plugin_visual_review --output "{{out}}/ipad-820x1180/$surface" --surface "$surface" --plugin EQ --platform tablet --design apple-hig --seeded --viewport 820x1180
+	done
+
+# Capture both desktop and mobile seeded visual review suites.
+[group('dev-driver')]
+visual-review-all: visual-review-desktop visual-review-mobile
+	@echo "Desktop and mobile visual review captures completed."
+
 # Build and run the state-aware desktop all-app fuzzer.
 [group('dev-driver')]
 dev-driver-fuzz target='desktop-gpui' seed='1' steps='1000':

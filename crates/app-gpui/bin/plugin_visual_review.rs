@@ -20,11 +20,13 @@ mod macos {
     use gpui::{AppContext as _, VisualTestAppContext, px, size};
     use gpui_ui_kit::accessibility::{AccessibilityExt as _, AccessibilityTree};
     use serde_json::json;
-    use sotf_audio_player::{Player, PluginSettings, PluginType, ReleaseChannel};
+    use sotf_audio_player::{Album, Player, PluginSettings, PluginType, ReleaseChannel, Track};
     use sotf_audio_player_gpui::app::player_handle::PlayerHandle;
     use sotf_audio_player_gpui::app::state::plugin::PluginState;
     use sotf_audio_player_gpui::app::state::ui::LayoutState;
-    use sotf_audio_player_gpui::app::{App, AppState, InputMode, Screen, SettingsTab};
+    use sotf_audio_player_gpui::app::{
+        App, AppState, InputMode, PlatformStyle, Screen, SettingsTab,
+    };
     use sotf_audio_player_gpui::components::plugins::editing::PluginEditingManager as _;
     use sotf_audio_player_gpui::ui::PlayerView;
     use sotf_plugins::{
@@ -42,6 +44,54 @@ mod macos {
         (1600, 1000),
         (2560, 1440),
     ];
+
+    const PHONE_VIEWPORTS: [(u32, u32); 2] = [(390, 844), (844, 390)];
+    const TABLET_VIEWPORTS: [(u32, u32); 1] = [(820, 1180)];
+
+    #[derive(Clone, Copy, Debug, Default, ValueEnum)]
+    enum ReviewPlatform {
+        #[default]
+        Desktop,
+        Tablet,
+        Phone,
+    }
+
+    impl ReviewPlatform {
+        fn as_str(self) -> &'static str {
+            match self {
+                Self::Desktop => "desktop",
+                Self::Tablet => "tablet",
+                Self::Phone => "phone",
+            }
+        }
+    }
+
+    #[derive(Clone, Copy, Debug, ValueEnum)]
+    enum ReviewDesign {
+        Macos,
+        AppleHig,
+        Material3,
+        Fluent,
+        Adwaita,
+        Breeze,
+        Carbon,
+        Neutral,
+    }
+
+    impl ReviewDesign {
+        fn to_language(self) -> gpui_design::DesignLanguage {
+            match self {
+                Self::Macos => gpui_design::DesignLanguage::Macos,
+                Self::AppleHig => gpui_design::DesignLanguage::AppleHig,
+                Self::Material3 => gpui_design::DesignLanguage::Material3,
+                Self::Fluent => gpui_design::DesignLanguage::Fluent,
+                Self::Adwaita => gpui_design::DesignLanguage::Adwaita,
+                Self::Breeze => gpui_design::DesignLanguage::Breeze,
+                Self::Carbon => gpui_design::DesignLanguage::Carbon,
+                Self::Neutral => gpui_design::DesignLanguage::Neutral,
+            }
+        }
+    }
 
     #[derive(Clone, Copy, Debug, Default, ValueEnum)]
     enum ReviewSurface {
@@ -90,9 +140,101 @@ mod macos {
         /// Capture the rack detail or the external-plugin Settings surface.
         #[arg(long, value_enum, default_value_t)]
         surface: ReviewSurface,
+        /// Target platform shell (desktop, tablet, or phone).
+        #[arg(long, value_enum, default_value_t)]
+        platform: ReviewPlatform,
+        /// Design system language preset (defaults to apple-hig for phone/tablet, platform default for desktop).
+        #[arg(long, value_enum)]
+        design: Option<ReviewDesign>,
+        /// Populate demo library albums, queue tracks, and playback state for realistic density captures.
+        #[arg(long, default_value_t = false)]
+        seeded: bool,
         /// User UI zoom, independent of window dimensions.
         #[arg(long, default_value_t = 1.0)]
         zoom: f32,
+    }
+
+    fn seed_demo_library_and_playback(state: &mut AppState) {
+        let catalog = [
+            ("Kind of Blue", "Miles Davis", 1959, "Jazz", 96_000, 24, true, 18),
+            ("Random Access Memories", "Daft Punk", 2013, "Electronic", 88_200, 24, true, 14),
+            ("Aja", "Steely Dan", 1977, "Rock", 96_000, 24, false, 11),
+            ("Blue Train", "John Coltrane", 1958, "Jazz", 192_000, 24, true, 9),
+            ("In Rainbows", "Radiohead", 2007, "Alternative", 44_100, 16, false, 7),
+            ("Mezzanine", "Massive Attack", 1998, "Trip-Hop", 44_100, 16, false, 5),
+        ];
+        let albums: Vec<Album> = catalog
+            .iter()
+            .enumerate()
+            .map(
+                |(idx, (title, artist, year, genre, sample_rate, bit_depth, favorite, plays))| {
+                    let tracks = (1..=6)
+                        .map(|track_num| Track {
+                            path: PathBuf::from(format!(
+                                "/visual-review/{idx:02}-{track_num:02}.flac"
+                            )),
+                            title: Some(format!("{title} — Movement {track_num}")),
+                            artist: Some((*artist).to_string()),
+                            track_number: Some(track_num),
+                            duration_secs: Some(210 + u64::from(track_num) * 19),
+                            channels: Some(2),
+                            sample_rate: Some(*sample_rate),
+                            bit_depth: Some(*bit_depth),
+                            replay_gain: Some(-6.4),
+                            replay_peak: Some(0.92),
+                            album_gain: Some(-6.8),
+                            album_peak: Some(0.95),
+                            waveform: Some(Box::new(std::array::from_fn(|i| {
+                                48 + u8::try_from(
+                                    (i * 37 + idx * 19 + track_num as usize * 11) % 160,
+                                )
+                                .unwrap_or(80)
+                            }))),
+                            genre: Some((*genre).to_string()),
+                            composer: None,
+                            disc_number: Some(1),
+                            conductor: None,
+                            performer: None,
+                            isrc: None,
+                            album_artist: Some((*artist).to_string()),
+                            ensemble: None,
+                            edition: None,
+                            is_favorite: *favorite && track_num == 1,
+                            play_count: *plays,
+                            source: None,
+                            uuid: None,
+                        })
+                        .collect();
+                    Album {
+                        id: i64::try_from(idx + 1).ok(),
+                        title: (*title).to_string(),
+                        year: Some(*year),
+                        tracks,
+                        album_art_path: None,
+                        album_art_thumbnail: None,
+                        play_count: *plays,
+                        edition: None,
+                        dynamic_range: Some(12.5),
+                        is_favorite: *favorite,
+                        uuid: None,
+                    }
+                },
+            )
+            .collect();
+
+        state.app.library_state.library.albums.clone_from(&albums);
+        state.app.library_state.invalidate_cache();
+        state.app.library_state.ensure_cache_valid();
+        state.app.library_state.ensure_selection_cache_valid();
+        state.app.library_state.ensure_track_cache_valid();
+        state.app.invalidate_library_stats();
+        for album in albums.iter().take(2) {
+            let _ = state.app.queue_state.add_album(album.clone());
+        }
+        state.app.playback.current_queue_index = Some(0);
+        state.app.playback.is_playing = true;
+        state.app.playback.position_secs = 42.0;
+        state.app.playback.duration_secs = 229.0;
     }
 
     fn external_descriptor(path: &Path) -> PluginDescriptor {
@@ -302,6 +444,9 @@ mod macos {
         external_fixture: &'a Path,
         upmixer_input: Option<&'a str>,
         surface: ReviewSurface,
+        platform: ReviewPlatform,
+        design_label: &'a str,
+        seeded: bool,
         zoom: f32,
     }
 
@@ -326,6 +471,9 @@ mod macos {
             external_fixture,
             upmixer_input,
             surface,
+            platform,
+            design_label,
+            seeded,
             zoom,
         } = capture;
         for (ordinal, requested_type) in plugin_types.iter().cloned().enumerate() {
@@ -346,6 +494,9 @@ mod macos {
                     state.app.ui_state.window_width = width as f32;
                     state.app.ui_state.window_height = height as f32;
                     state.app.ui_state.font_scale = zoom;
+                    if seeded {
+                        seed_demo_library_and_playback(state);
+                    }
                     state.app.plugin_state = PluginState::new();
                     if requested_type == PluginType::External {
                         seed_external_plugin_state(state, external_fixture)?;
@@ -553,6 +704,9 @@ mod macos {
                 "requested_plugin": requested_name,
                 "rendered_plugin": rendered_name,
                 "surface": surface_name,
+                "platform": platform.as_str(),
+                "design": design_label,
+                "seeded": seeded,
                 "upmixer_input": upmixer_input,
                 "viewport": { "width": width, "height": height },
                 "file": filename,
@@ -576,6 +730,10 @@ mod macos {
         Ok(())
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Keep CLI parsing, off-screen viewport capture loop, and manifest output together"
+    )]
     pub fn run() -> Result<()> {
         let args = Args::parse();
         std::fs::create_dir_all(&args.output)
@@ -588,11 +746,30 @@ mod macos {
         std::fs::write(&external_fixture, b"SOTF external visual review fixture")
             .with_context(|| format!("writing {}", external_fixture.display()))?;
 
+        let platform_style = match args.platform {
+            ReviewPlatform::Phone => PlatformStyle::Phone,
+            ReviewPlatform::Desktop | ReviewPlatform::Tablet => PlatformStyle::Desktop,
+        };
+        PlatformStyle::set_visual_qa_override(Some(platform_style));
+        let design_language = args.design.map(ReviewDesign::to_language).or(
+            match args.platform {
+                ReviewPlatform::Phone | ReviewPlatform::Tablet => {
+                    Some(gpui_design::DesignLanguage::AppleHig)
+                }
+                ReviewPlatform::Desktop => None,
+            },
+        );
+        let design_state = match design_language {
+            Some(language) => gpui_design::DesignSystemState::with_language(language),
+            None => gpui_design::DesignSystemState::new(),
+        };
+        let design_label = design_state.system.language.as_str().to_string();
+
         let platform = Rc::new(gpui_macos::MacPlatform::new(false));
         let mut cx = VisualTestAppContext::with_asset_source(platform, Arc::new(Assets));
         let ref_counts = cx.update(|cx| cx.ref_counts_drop_handle());
         cx.update(|cx| {
-            cx.set_global(gpui_design::DesignSystemState::new());
+            cx.set_global(design_state);
             cx.set_global(AccessibilityTree::new());
             load_fonts(cx)
         })?;
@@ -639,7 +816,11 @@ mod macos {
             }
             vec![(width, height)]
         } else {
-            VIEWPORTS.to_vec()
+            match args.platform {
+                ReviewPlatform::Desktop => VIEWPORTS.to_vec(),
+                ReviewPlatform::Tablet => TABLET_VIEWPORTS.to_vec(),
+                ReviewPlatform::Phone => PHONE_VIEWPORTS.to_vec(),
+            }
         };
         for (width, height) in viewports {
             capture_viewport(
@@ -652,11 +833,15 @@ mod macos {
                     external_fixture: &external_fixture,
                     upmixer_input: args.upmixer_input.as_deref(),
                     surface: args.surface,
+                    platform: args.platform,
+                    design_label: &design_label,
+                    seeded: args.seeded,
                     zoom: args.zoom,
                 },
                 &mut manifest,
             )?;
         }
+        PlatformStyle::set_visual_qa_override(None);
 
         let manifest_path = args.output.join("manifest.json");
         std::fs::write(

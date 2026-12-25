@@ -230,6 +230,16 @@ impl PlayerView {
         let theme = ui.theme.clone();
         let open = m.step_menu_open;
         let compact = self.workflow_is_compact(cx);
+        let is_phone = crate::app::PlatformStyle::for_window(
+            ui.window_width,
+            ui.window_height,
+            cfg!(any(
+                target_os = "android",
+                target_os = "ios",
+                target_os = "tvos"
+            )),
+        )
+        .is_phone();
         let screen = ui.current_screen;
         let recording_action = (screen == Screen::Recording).then(|| {
             let recording = &m.recording_state;
@@ -361,6 +371,7 @@ impl PlayerView {
                     format!("{}. {label}", index + 1),
                 )
                 .full_width(true)
+                .align_left(true)
                 .size(ButtonSize::Sm)
                 .variant(if index == current {
                     ButtonVariant::Primary
@@ -390,6 +401,9 @@ impl PlayerView {
         let body = ScrollArea::new(
             content_id,
             div()
+                .w_full()
+                .max_w(rems(72.0))
+                .mx_auto()
                 .p(d.card)
                 // Leave enough scrollable clearance for the final wrapped content
                 // row to move above the persistent footer on short windows.
@@ -416,7 +430,7 @@ impl PlayerView {
             .min_h_0()
             .min_w_0()
             .bg(theme.background)
-            .when(compact, |root| {
+            .when(compact && !is_phone, |root| {
                 root.child(div().flex_none().p(d.card).child(selector))
             })
             .child(

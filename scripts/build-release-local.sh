@@ -1335,6 +1335,7 @@ build_macos() {
             export DEVELOPER_ID
             export INSTALLER_DEVELOPER_ID="${INSTALLER_DEVELOPER_ID:-}"
             export APPLE_ID="${APPLE_ID:-}"
+            export NOTARIZATION_PROFILE="${NOTARIZATION_PROFILE:-}"
 
             if ./scripts/sign-macos.sh; then
                 log_success "macOS code signing complete"

@@ -128,17 +128,17 @@ autoeq-report-native = { path = "../autoeq/crates/autoeq-report-native" }
 symphonia-codec-wavpack = { version = "0.1.1", path = "../symphonia-add-ons/symphonia-codec-wavpack" }
 
 # GPUI toolkit
-gpui-d3rs = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
-gpui-px = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
-gpui-audio-kit = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
-gpui-design-tools = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
-gpui-ui-kit = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
-gpui-themes = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
-gpui-builder = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
-gpui-design = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
-gpui-keybinding = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
-gpui-android = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
-gpui-ios = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "5bddab408e47087591381fab143a5758681028f1" }
+gpui-d3rs = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
+gpui-px = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
+gpui-audio-kit = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
+gpui-design-tools = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
+gpui-ui-kit = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
+gpui-themes = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
+gpui-builder = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
+gpui-design = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
+gpui-keybinding = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
+gpui-android = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
+gpui-ios = { version = "0.12", git = "https://github.com/pierreaubert/gpui-toolkit", rev = "28b97cd8e337b8f8af3ce2c327cd431e9d54b2f0" }
 
 # SotF
 sotf-host = { path = "../sotf-daw/crates/sotf-plugins/crates/sotf-host", default-features = false }
@@ -379,19 +379,6 @@ strip = "symbols"
 
 [patch.crates-io]
 block = { path = "../vendor/block-0.1.6" }
-
-[patch."https://github.com/pierreaubert/gpui-toolkit"]
-gpui-android = { path = "../../gpui-toolkit/crates/gpui-android" }
-gpui-audio-kit = { path = "../../gpui-toolkit/crates/gpui-audio-kit" }
-gpui-builder = { path = "../../gpui-toolkit/crates/gpui-builder" }
-gpui-d3rs = { path = "../../gpui-toolkit/crates/gpui-d3rs" }
-gpui-design = { path = "../../gpui-toolkit/crates/gpui-design" }
-gpui-design-tools = { path = "../../gpui-toolkit/crates/gpui-design-tools" }
-gpui-ios = { path = "../../gpui-toolkit/crates/gpui-ios" }
-gpui-keybinding = { path = "../../gpui-toolkit/crates/gpui-keybinding" }
-gpui-px = { path = "../../gpui-toolkit/crates/gpui-px" }
-gpui-themes = { path = "../../gpui-toolkit/crates/gpui-themes" }
-gpui-ui-kit = { path = "../../gpui-toolkit/crates/gpui-ui-kit" }
 
 [patch."https://github.com/pierreaubert/sotf-3rdparties"]
 sotf-gpui-toolkit-gpui = { path = "../sotf-3rdparties/gpui/crates/gpui" }

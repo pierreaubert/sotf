@@ -2239,8 +2239,8 @@ impl PlayerView {
                                 .child(
                                     div()
                                         .absolute()
-                                        .top(d.pad_y)
-                                        .right(d.pad_y)
+                                        .top(d.card + d.pad_y)
+                                        .right(d.card + d.pad_x)
                                         .child(
                                             dev_track!(IconButton::with_child(
                                                 "rack-plugin-config",
@@ -2767,6 +2767,7 @@ impl PlayerView {
                     .justify_center()
                     .flex_1()
                     .w_full()
+                    .overflow_hidden()
                     .min_h(rems(18.75))
                     .child(
                         self.render_vertical_legend(&d, &theme, false)
@@ -2797,11 +2798,7 @@ impl PlayerView {
                             cx,
                         )
                         .into_any_element()
-                    }))
-                    .child(
-                        self.render_vertical_legend(&d, &theme, true)
-                            .into_any_element(),
-                    ),
+                    })),
             )
     }
 

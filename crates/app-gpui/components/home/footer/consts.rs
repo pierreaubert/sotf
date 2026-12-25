@@ -1772,6 +1772,10 @@ impl PlayerView {
                 crate::app::dev_api::DevElementState::default().selected(muted),
             )
         };
+        let collapse_label = crate::app::i18n::SidebarTranslations::for_language(
+            self.state.read(cx).app.ui_state.language,
+        )
+        .collapse;
         let state_for_collapse = self.state.clone();
         let collapse_button = IconButton::with_child(
             "footer-collapse",
@@ -1781,6 +1785,7 @@ impl PlayerView {
         .size(IconButtonSize::Sm)
         .variant(IconButtonVariant::Ghost)
         .theme(theme_clone.to_icon_button_theme())
+        .aria_label(collapse_label)
         .on_click(move |_window, cx| {
             state_for_collapse.update(cx, |state, cx| {
                 state.app.ui_state.footer_collapsed = true;

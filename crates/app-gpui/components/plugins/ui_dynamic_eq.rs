@@ -398,7 +398,8 @@ fn render_global_controls(
         })
         .bordered(false)
         .rounded(false)
-        .theme(theme.to_accordion_theme());
+        .theme(theme.to_accordion_theme())
+        .aria_label(text.label("Advanced"));
     #[cfg(feature = "dev-api")]
     let accordion = accordion
         .header_wrapper(move |_, header| header.dev_track("dyneq.advanced").into_any_element());

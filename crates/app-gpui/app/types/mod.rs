@@ -269,9 +269,32 @@ pub enum PlatformStyle {
     Phone,
 }
 
+#[cfg(any(feature = "dev-api", feature = "visual-qa"))]
+static VISUAL_QA_PLATFORM_STYLE_OVERRIDE: std::sync::atomic::AtomicU8 =
+    std::sync::atomic::AtomicU8::new(0);
+
 impl PlatformStyle {
+    /// Override platform presentation style for deterministic off-screen visual
+    /// review captures (`None` clears the override).
+    #[cfg(any(feature = "dev-api", feature = "visual-qa"))]
+    pub fn set_visual_qa_override(style: Option<Self>) {
+        let encoded = match style {
+            None => 0,
+            Some(Self::Desktop) => 1,
+            Some(Self::Phone) => 2,
+        };
+        VISUAL_QA_PLATFORM_STYLE_OVERRIDE.store(encoded, std::sync::atomic::Ordering::Relaxed);
+    }
+
     #[must_use]
     pub fn for_window(width: f32, height: f32, is_ios_family: bool) -> Self {
+        #[cfg(any(feature = "dev-api", feature = "visual-qa"))]
+        match VISUAL_QA_PLATFORM_STYLE_OVERRIDE.load(std::sync::atomic::Ordering::Relaxed) {
+            1 => return Self::Desktop,
+            2 => return Self::Phone,
+            _ => {}
+        }
+
         #[cfg(feature = "dev-api")]
         if std::env::var_os("SOTF_QA_DIR").is_some()
             && std::env::var("SOTF_QA_PLATFORM_STYLE").as_deref() == Ok("phone")

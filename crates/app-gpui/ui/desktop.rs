@@ -5,7 +5,7 @@ use crate::components::action_row::toolbar_row;
 use crate::components::design::Ds;
 use crate::components::icons::{Icon, IconName};
 use gpui::prelude::*;
-use gpui::{AnyElement, SharedString, div};
+use gpui::{AnyElement, SharedString, div, rems};
 use gpui_ui_kit::{
     Button, ButtonSize, ButtonVariant, Select, SelectOption, SelectSize, TabItem, TabVariant, Tabs,
     Text,
@@ -198,7 +198,7 @@ impl PlayerView {
                     });
                 }
             });
-        let row = div().flex().justify_center().p(d.pad_y).child(row);
+        let row = div().flex().items_center().child(row);
         let tools = match selected {
             0 => vec![
                 (Screen::Studio, ui.translations.screen_studio_rack),
@@ -219,12 +219,14 @@ impl PlayerView {
             .into_iter()
             .filter(|(target, _)| ui.release_channel.allows(target.maturity()))
             .collect();
+        let has_subtools = matches!(selected, 0 | 2) && !tools.is_empty();
         let tool_selected = tools
             .iter()
             .position(|(target, _)| *target == screen)
             .unwrap_or(0);
         let state_for_tool = self.state.downgrade();
         let subtools = Tabs::new("studio-subtools")
+            .aria_label(ui.translations.screen_studio)
             .tabs(
                 tools
                     .iter()
@@ -260,19 +262,29 @@ impl PlayerView {
                     });
                 }
             });
-        let subtools = div()
-            .flex()
-            .justify_center()
-            .px(d.pad_y)
-            .pb(d.pad_y)
-            .child(subtools);
+        let divider_color = ui.theme.border;
         Some(
             div()
                 .flex()
-                .flex_col()
+                .flex_wrap()
+                .items_center()
+                .justify_center()
                 .flex_shrink_0()
+                .gap(d.section)
+                .px(d.card)
+                .py(d.pad_y_half)
+                .border_b_1()
+                .border_color(divider_color)
                 .child(row)
-                .when(matches!(selected, 0 | 2), |el| el.child(subtools))
+                .when(has_subtools, |el| {
+                    el.child(
+                        div()
+                            .w(gpui::px(1.0)) // intentional: 1px hairline divider between studio nav groups
+                            .h(d.control_xs)
+                            .bg(divider_color),
+                    )
+                    .child(div().flex().items_center().child(subtools))
+                })
                 .into_any_element(),
         )
     }
@@ -443,34 +455,45 @@ impl PlayerView {
         let labels = DesktopTranslations::for_language(ui.language).studio_sections;
         let groups = [
             vec![
-                (Screen::Studio, t.screen_studio_rack),
-                (Screen::PluginGraph, t.screen_studio_full),
+                (Screen::Studio, t.screen_studio_rack, IconName::StudioRack),
+                (
+                    Screen::PluginGraph,
+                    t.screen_studio_full,
+                    IconName::StudioGraph,
+                ),
                 (
                     Screen::Spectrum,
                     SpectrumTranslations::for_language(ui.language).analyzer,
+                    IconName::AudioWaveform,
                 ),
             ],
-            vec![(Screen::Recording, t.screen_recording)],
+            vec![(Screen::Recording, t.screen_recording, IconName::Measure)],
             vec![
-                (Screen::RoomEq, t.screen_room_eq),
-                (Screen::HeadphoneEq, t.screen_headphone_eq),
-                (Screen::Spinorama, t.screen_spinorama),
+                (Screen::RoomEq, t.screen_room_eq, IconName::Calibrate),
+                (
+                    Screen::HeadphoneEq,
+                    t.screen_headphone_eq,
+                    IconName::Headphones,
+                ),
+                (Screen::Spinorama, t.screen_spinorama, IconName::Speaker),
             ],
-            vec![(Screen::ListeningTest, t.screen_listening_test)],
+            vec![(
+                Screen::ListeningTest,
+                t.screen_listening_test,
+                IconName::Ear,
+            )],
         ];
-        let mut body = div()
-            .id("desktop-studio-hub")
-            .size_full()
-            .min_h_0()
-            .overflow_y_scroll()
-            .p(d.card)
+        let mut inner = div()
+            .w_full()
+            .max_w(rems(72.0))
+            .mx_auto()
             .flex()
             .flex_col()
             .gap(d.section);
         for (index, group) in groups.into_iter().enumerate() {
             let mut row = toolbar_row(&d);
             let mut count = 0;
-            for (screen, label) in group {
+            for (screen, label, icon) in group {
                 if !ui.release_channel.allows(screen.maturity()) {
                     continue;
                 }
@@ -478,7 +501,12 @@ impl PlayerView {
                 let entity = self.state.clone();
                 row = row.child(
                     Button::new(SharedString::from(format!("studio-tool-{screen:?}")), label)
-                        .size(ButtonSize::Sm)
+                        .size(ButtonSize::Md)
+                        .min_width(rems(13.0))
+                        .align_left(true)
+                        .custom_icon_left(
+                            Icon::new(icon).small().color(ui.theme.text_secondary),
+                        )
                         .variant(ButtonVariant::Secondary)
                         .theme(ui.theme.to_button_theme())
                         .on_click_event(move |_, _, cx| {
@@ -490,16 +518,28 @@ impl PlayerView {
                 );
             }
             if count > 0 {
-                body = body.child(
+                inner = inner.child(
                     div()
                         .flex()
                         .flex_col()
-                        .gap(d.gap)
+                        .gap(d.gap_md)
+                        .p(d.card)
+                        .rounded(d.r_lg)
+                        .bg(ui.theme.surface)
+                        .border_1()
+                        .border_color(ui.theme.border)
                         .child(Text::section_header(labels[index]))
                         .child(row),
                 );
             }
         }
-        body.into_any_element()
+        div()
+            .id("desktop-studio-hub")
+            .size_full()
+            .min_h_0()
+            .overflow_y_scroll()
+            .p(d.card)
+            .child(inner)
+            .into_any_element()
     }
 }

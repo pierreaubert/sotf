@@ -5989,7 +5989,7 @@ fn recording_and_library_number_inputs_have_accessible_labels() {
 
     let library = app_source("components/settings/library/misc.rs");
     assert!(library.contains("NumberInput::new(\"scanner-threads-input\")"));
-    assert!(library.contains(".label(text.thread_count)"));
+    assert!(library.contains(".aria_label(text.thread_count)"));
 }
 
 #[test]

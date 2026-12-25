@@ -139,24 +139,28 @@ impl Ds {
     pub fn from_cx(cx: &gpui::App) -> Self {
         let ds = cx.design();
         let to_rems = |px_value: f32| rems(px_value / BASE_REM_PX);
-        let density = ds.spacing.density_scale();
+        let pad_x = ds.spacing.scaled_control_padding_x();
+        let pad_y = ds.spacing.scaled_control_padding_y();
+        let gap = ds.spacing.scaled_control_gap();
+        let section = ds.spacing.scaled_section_gap();
+        let card = ds.spacing.scaled_card_padding();
         Self {
             half_grid: to_rems(ds.spacing.grid_unit * 0.5),
             grid: to_rems(ds.spacing.grid_unit),
-            pad_x: to_rems(ds.spacing.control_padding_x),
-            pad_y: to_rems(ds.spacing.control_padding_y),
-            pad_y_half: to_rems(ds.spacing.control_padding_y * 0.5),
-            gap: to_rems(ds.spacing.control_gap),
-            gap_md: to_rems(ds.spacing.control_gap * 1.5),
-            section: to_rems(ds.spacing.section_gap),
-            section_lg: to_rems(ds.spacing.section_gap * 1.5),
-            section_xl: to_rems(ds.spacing.section_gap * 2.0),
-            card: to_rems(ds.spacing.card_padding),
-            control_xs: to_rems(ds.control_heights.xs * density),
-            control_sm: to_rems(ds.control_heights.sm * density),
-            control_md: to_rems(ds.control_heights.md * density),
-            control_lg: to_rems(ds.control_heights.lg * density),
-            control_xl: to_rems(ds.control_heights.xl * density),
+            pad_x: to_rems(pad_x),
+            pad_y: to_rems(pad_y),
+            pad_y_half: to_rems(pad_y * 0.5),
+            gap: to_rems(gap),
+            gap_md: to_rems(gap * 1.5),
+            section: to_rems(section),
+            section_lg: to_rems(section * 1.5),
+            section_xl: to_rems(section * 2.0),
+            card: to_rems(card),
+            control_xs: to_rems(ds.control_heights.xs),
+            control_sm: to_rems(ds.control_heights.sm),
+            control_md: to_rems(ds.control_heights.md),
+            control_lg: to_rems(ds.control_heights.lg),
+            control_xl: to_rems(ds.control_heights.xl),
             r_sm: px(ds.corners.sm),
             r_md: px(ds.corners.md),
             r_lg: px(ds.corners.lg),

@@ -11,7 +11,7 @@ use gpui::{
     MouseUpEvent, ObjectFit, Result, Rgba, SharedString, Window, div, img, px, relative, rems,
 };
 use gpui_ui_kit::theme::ThemeState as UiKitThemeState;
-use gpui_ui_kit::{CollapseDirection, NumberInput, NumberInputSize, PaneDivider, Text};
+use gpui_ui_kit::{CollapseDirection, PaneDivider, Text};
 use sotf_audio::manager::StreamingState;
 use std::sync::Arc;
 use std::time::Duration;

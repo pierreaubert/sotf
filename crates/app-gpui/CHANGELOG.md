@@ -1,3 +1,14 @@
+# 0.8.0
+
+## UX, Density & Mobile Visual Review
+
+- Extended `plugin_visual_review` with `--platform desktop|tablet|phone`, `--design`, and `--seeded` fixtures to test populated desktop, iOS, Android, and iPad views in one harness.
+- Unified `Ds::from_cx` with `gpui-design` 0.12.2 density-scaled spacing and unscaled `control_heights` parity with `gpui-ui-kit` 0.12.2.
+- Fixed dark-mode `Theme::dark()` / `Theme::midnight()` primary accent contrast (`text_on_accent` and `icon_on_accent` white on WCAG AA blue) and active phone tab/pill contrast.
+- Collapsed desktop Studio categories + subtools into a single horizontal bar, upgraded Studio Hub into bounded icon cards, sized the EQ chart responsively to available height, and eliminated right-edge meter legend clipping.
+- Collapsed desktop Library controls into a single wrapping toolbar row, aligned Preferences header + left-aligned icon sidebar + content in a centered `82 rem` shell, fixed stretched `Browse library` / `Audio Analysis` buttons and duplicate `Thread Count` label, and bounded wide-viewport widths on Now Playing (`68 rem`) and workflow wizards (`72 rem`).
+- Removed duplicate wizard step selectors, duplicate Spectrum headers/toggles, and duplicate EQ parameter labels/steppers in the phone shell, pinned empty phone Home header with a primary Library CTA, tightened phone Library chip padding to prevent right-edge clipping, refreshed caches in `--seeded` captures, and added missing `aria_label`s on `footer-collapse` and `studio-subtools`.
+
 # 0.7.17 (unreleased)
 
 ## Recording: live level meter and gain guidance

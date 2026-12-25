@@ -13,6 +13,16 @@ impl PlayerView {
     pub(crate) fn render_spectrum_screen(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let d = Ds::from_cx(cx);
         let state = self.state.read(cx);
+        let is_phone = crate::app::PlatformStyle::for_window(
+            state.app.ui_state.window_width,
+            state.app.ui_state.window_height,
+            cfg!(any(
+                target_os = "android",
+                target_os = "ios",
+                target_os = "tvos"
+            )),
+        )
+        .is_phone();
         let theme = state.app.ui_state.theme.clone();
         let text = SpectrumTranslations::for_language(state.app.ui_state.language);
         let desktop =
@@ -202,91 +212,108 @@ impl PlayerView {
             .min_w_0()
             .p(d.card)
             .gap(d.gap)
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .flex_shrink_0()
-                    .items_center()
-                    .justify_between()
-                    .gap(d.gap)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .child(Text::section_header(text.analyzer).color(theme.text_primary))
-                            .child(
-                                Text::caption(if spectrum.hold {
-                                    desktop.spectrum_held
-                                } else if info.is_none() {
-                                    desktop.spectrum_unavailable
-                                } else if info.is_some_and(|frame| frame.peak_magnitude <= -100.0) {
-                                    text.no_signal
-                                } else {
-                                    desktop.spectrum_live
-                                })
-                                .color(theme.text_muted),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(d.grid)
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap(d.gap)
-                                    .child(Text::label(text.hold).color(theme.text_primary))
-                                    .child(dev_track!(
-                                        Toggle::new("spectrum-screen-hold")
-                                            .checked(spectrum.hold)
-                                            .disabled(!spectrum.hold && info.is_none())
-                                            .aria_label(text.hold)
-                                            .style(ToggleStyle::Segmented)
-                                            .theme(theme.to_toggle_theme())
-                                            .on_change(move |hold, _, cx| {
-                                                hold_state.update(cx, |state, _| {
-                                                    let rate = state
-                                                        .app
-                                                        .playback
-                                                        .spectrum_output_sample_rate();
-                                                    state.app.ui_state.spectrum_view.set_hold(
-                                                        hold,
-                                                        state.app.playback.spectrum_info.as_ref(),
-                                                        rate,
-                                                    );
-                                                });
-                                                let _ = hold_view.update(cx, |_, cx| cx.notify());
-                                            }),
-                                        "spectrum.hold"
-                                    )),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap(d.gap)
-                                    .child(Text::label(text.smoothing).color(theme.text_primary))
-                                    .child(dev_track!(
-                                        Toggle::new("spectrum-screen-smoothing")
-                                            .checked(spectrum.smoothed)
-                                            .aria_label(text.smoothing)
-                                            .style(ToggleStyle::Segmented)
-                                            .theme(theme.to_toggle_theme())
-                                            .on_change(move |smoothed, _, cx| {
-                                                smooth_state.update(cx, |state, _| {
-                                                    state.app.ui_state.spectrum_view.smoothed =
-                                                        smoothed;
-                                                });
-                                                let _ = smooth_view.update(cx, |_, cx| cx.notify());
-                                            }),
-                                        "spectrum.smoothing"
-                                    )),
-                            ),
-                    ),
-            )
+            .when(!is_phone, |root| {
+                root.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .flex_shrink_0()
+                        .items_center()
+                        .justify_between()
+                        .gap(d.gap)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .child(
+                                    Text::section_header(text.analyzer).color(theme.text_primary),
+                                )
+                                .child(
+                                    Text::caption(if spectrum.hold {
+                                        desktop.spectrum_held
+                                    } else if info.is_none() {
+                                        desktop.spectrum_unavailable
+                                    } else if info
+                                        .is_some_and(|frame| frame.peak_magnitude <= -100.0)
+                                    {
+                                        text.no_signal
+                                    } else {
+                                        desktop.spectrum_live
+                                    })
+                                    .color(theme.text_muted),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap(d.grid)
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(d.gap)
+                                        .child(Text::label(text.hold).color(theme.text_primary))
+                                        .child(dev_track!(
+                                            Toggle::new("spectrum-screen-hold")
+                                                .checked(spectrum.hold)
+                                                .disabled(!spectrum.hold && info.is_none())
+                                                .aria_label(text.hold)
+                                                .style(ToggleStyle::Segmented)
+                                                .theme(theme.to_toggle_theme())
+                                                .on_change(move |hold, _, cx| {
+                                                    hold_state.update(cx, |state, _| {
+                                                        let rate = state
+                                                            .app
+                                                            .playback
+                                                            .spectrum_output_sample_rate();
+                                                        state.app.ui_state.spectrum_view.set_hold(
+                                                            hold,
+                                                            state
+                                                                .app
+                                                                .playback
+                                                                .spectrum_info
+                                                                .as_ref(),
+                                                            rate,
+                                                        );
+                                                    });
+                                                    let _ =
+                                                        hold_view.update(cx, |_, cx| cx.notify());
+                                                }),
+                                            "spectrum.hold"
+                                        )),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(d.gap)
+                                        .child(
+                                            Text::label(text.smoothing).color(theme.text_primary),
+                                        )
+                                        .child(dev_track!(
+                                            Toggle::new("spectrum-screen-smoothing")
+                                                .checked(spectrum.smoothed)
+                                                .aria_label(text.smoothing)
+                                                .style(ToggleStyle::Segmented)
+                                                .theme(theme.to_toggle_theme())
+                                                .on_change(move |smoothed, _, cx| {
+                                                    smooth_state.update(cx, |state, _| {
+                                                        state
+                                                            .app
+                                                            .ui_state
+                                                            .spectrum_view
+                                                            .smoothed = smoothed;
+                                                    });
+                                                    let _ =
+                                                        smooth_view.update(cx, |_, cx| cx.notify());
+                                                }),
+                                            "spectrum.smoothing"
+                                        )),
+                                ),
+                        ),
+                )
+            })
             .child(
                 Text::caption(match sample_rate {
                     Some(rate) => format!(
@@ -302,11 +329,15 @@ impl PlayerView {
             )
             .child(dev_track!(
                 div().child(
-                    Text::body(match inspected {
+                    Text::caption(match inspected {
                         Some((frequency, level)) => format!("{frequency:.0} Hz · {level:.1} dBFS"),
                         None => labels.inspect_hint.to_string(),
                     })
-                    .color(theme.text_primary)
+                    .color(if inspected.is_some() {
+                        theme.text_primary
+                    } else {
+                        theme.text_muted
+                    })
                 ),
                 "spectrum.readout"
             ))

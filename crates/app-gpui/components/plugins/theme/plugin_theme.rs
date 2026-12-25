@@ -190,10 +190,17 @@ impl PluginTheme {
         out.border = self.section_divider;
         out.border_focused = self.accent;
 
-        // Accent.
+        // Accent and accessible foreground on accent fills.
         out.accent = self.accent;
         out.accent_hover = self.accent_bright;
         out.accent_muted = with_alpha(self.accent, 0.20);
+        let accent_on_fg = if accent_relative_luminance(self.accent) > 0.30 {
+            self.chassis_bg_top
+        } else {
+            gpui::rgb(0x00ff_ffff)
+        };
+        out.text_on_accent = accent_on_fg;
+        out.icon_on_accent = accent_on_fg;
 
         // Ink.
         out.text_primary = self.ink_hi;
@@ -205,6 +212,17 @@ impl PluginTheme {
 
         out
     }
+}
+
+fn accent_relative_luminance(color: Rgba) -> f32 {
+    let linearize = |ch: f32| {
+        if ch <= 0.04045 {
+            ch / 12.92
+        } else {
+            ((ch + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linearize(color.r) + 0.7152 * linearize(color.g) + 0.0722 * linearize(color.b)
 }
 
 /// Resolve the active `PluginTheme` for a plugin instance.

@@ -211,6 +211,27 @@ fn editorial_chassis_caption_inks_meet_wcag_text_contrast() {
 }
 
 #[test]
+fn apply_to_sets_accessible_text_and_icon_on_accent_for_all_presets() {
+    use crate::theme::ThemeId;
+    use crate::theme::accessible::{WCAG_AA_TEXT_CONTRAST, contrast_ratio};
+
+    let base = crate::theme::Theme::from_id(ThemeId::Dark);
+    for id in PluginThemeId::all() {
+        let merged = id.theme().apply_to(&base);
+        let text_ratio = contrast_ratio(merged.text_on_accent, merged.accent);
+        let icon_ratio = contrast_ratio(merged.icon_on_accent, merged.accent);
+        assert!(
+            text_ratio >= WCAG_AA_TEXT_CONTRAST,
+            "{id:?} text_on_accent contrast {text_ratio:.2}:1 must be >= {WCAG_AA_TEXT_CONTRAST}"
+        );
+        assert!(
+            icon_ratio >= WCAG_AA_TEXT_CONTRAST,
+            "{id:?} icon_on_accent contrast {icon_ratio:.2}:1 must be >= {WCAG_AA_TEXT_CONTRAST}"
+        );
+    }
+}
+
+#[test]
 fn resolve_uses_override_when_present() {
     let mut overrides = HashMap::new();
     overrides.insert(1, PluginThemeId::Brutalist);

@@ -7,8 +7,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: 0.7.23
-    CURRENT_PROJECT_VERSION: 0.7.23
+    MARKETING_VERSION: 0.8.0
+    CURRENT_PROJECT_VERSION: 0.8.0
     SWIFT_OBJC_BRIDGING_HEADER: SotFTV/BridgingHeader.h
     # Only build for arm64 (our Rust lib is arm64-only)
     EXCLUDED_ARCHS[sdk=appletvsimulator*]: x86_64

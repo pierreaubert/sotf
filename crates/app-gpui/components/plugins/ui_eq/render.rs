@@ -6,7 +6,6 @@ use super::calculate::calculate_plot_width_without_legend;
 use super::calculate::calculate_response_at_rate;
 use super::consts::BAND_COLOR_FALLBACK;
 use super::consts::CHART_BOTTOM_MARGIN;
-use super::consts::CHART_HEIGHT;
 use super::consts::EqChartGeometry;
 use super::consts::MAX_FREQ;
 use super::consts::MIN_FREQ;
@@ -1512,35 +1511,6 @@ fn render_eq_graph_action_row(
 }
 
 /// Render EQ frequency response using gpui-px with draggable control points
-///
-/// Shows all filter bands overlaid on a single plot with log frequency axis
-pub(crate) fn render_eq_visualization(
-    entity: Entity<AppState>,
-    plugin_idx: usize,
-    filters: &[EQFilter],
-    selected_band: Option<usize>,
-    indexing: EqBandIndexing,
-    theme: &Theme,
-    width: f32,
-    geometry_scale: f32,
-    sample_rate: f64,
-    focus_handle: FocusHandle,
-) -> impl IntoElement {
-    render_eq_visualization_sized(
-        entity,
-        plugin_idx,
-        filters,
-        selected_band,
-        indexing,
-        theme,
-        width,
-        CHART_HEIGHT * geometry_scale,
-        geometry_scale,
-        sample_rate,
-        focus_handle,
-    )
-}
-
 /// Render EQ frequency response using gpui-px with a caller-supplied height.
 #[allow(
     clippy::too_many_arguments,
@@ -2536,12 +2506,14 @@ pub fn render_eq_plugin(
         .plugin_state
         .plugin_ui_state
         .eq_band_details_open;
+    let eq_chart_height = (state.available_height - 150.0 * state.layout_scale)
+        .clamp(240.0 * state.layout_scale, 760.0 * state.layout_scale);
     let graph_section = div()
         .relative()
         .flex()
         .flex_col()
         .flex_1()
-        .child(render_eq_visualization(
+        .child(render_eq_visualization_sized(
             entity.clone(),
             plugin_idx,
             display_filters,
@@ -2549,6 +2521,7 @@ pub fn render_eq_plugin(
             indexing,
             theme,
             graph_width,
+            eq_chart_height,
             state.layout_scale,
             state.sample_rate,
             eq_chart_focus_handle.clone(),
@@ -2562,8 +2535,7 @@ pub fn render_eq_plugin(
                 let panel_width = graph_width
                     .min(if details_open { 440.0 } else { 240.0 } * state.layout_scale)
                     .max(1.0);
-                let chart_height = (CHART_HEIGHT * state.layout_scale)
-                    .min((state.available_height - 110.0).max(1.0));
+                let chart_height = eq_chart_height;
                 let plot_width = calculate_plot_width_without_legend(graph_width);
                 let anchor_x = freq_to_x(filter.frequency, plot_width);
                 let (gain_min, gain_max) = calculate_dynamic_y_range(display_filters);
@@ -2576,13 +2548,13 @@ pub fn render_eq_plugin(
                     filter.gain_db,
                     gain_min,
                     gain_max,
-                    CHART_HEIGHT * state.layout_scale,
+                    eq_chart_height,
                 );
                 let curve_y = gain_to_y_with_height(
                     response_db,
                     gain_min,
                     gain_max,
-                    CHART_HEIGHT * state.layout_scale,
+                    eq_chart_height,
                 );
                 // Deep notches can put the response below the visible plot. Only
                 // reserve space for a response that can actually be seen.

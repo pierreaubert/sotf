@@ -105,10 +105,16 @@ impl PlayerView {
             .flex()
             .flex_col()
             .gap(d.grid)
-            .w(rems(16.0))
+            .w(rems(15.0))
             .flex_shrink_0();
         for group in &categories {
             let group = *group;
+            let selected = category == group;
+            let icon_color = if selected {
+                theme.icon_on_accent
+            } else {
+                theme.text_secondary
+            };
             let entity = self.state.clone();
             navigation = navigation.child(track_settings_route(
                 Button::new(
@@ -116,7 +122,14 @@ impl PlayerView {
                     text.categories[group as usize],
                 )
                 .size(ButtonSize::Sm)
-                .variant(if category == group {
+                .full_width(true)
+                .align_left(true)
+                .custom_icon_left(
+                    Icon::new(preferences_category_icon(group))
+                        .small()
+                        .color(icon_color),
+                )
+                .variant(if selected {
                     ButtonVariant::Primary
                 } else {
                     ButtonVariant::Ghost
@@ -133,7 +146,7 @@ impl PlayerView {
                     });
                 }),
                 group.tabs()[0],
-                category == group,
+                selected,
             ));
         }
         let mut content = div().flex().flex_col().gap(d.section).min_w_0().w_full();
@@ -341,23 +354,31 @@ impl PlayerView {
                 .map(|content| track_preferences_control(content, "preferences.content")),
         );
 
-        let mut root = div()
+        let root = div()
             .id("settings-screen")
             .relative()
             .size_full()
             .min_h_0()
             .flex()
             .flex_col()
-            .gap(d.section)
             .p(d.card)
             .bg(theme.background)
-            .text_color(theme.text_primary)
+            .text_color(theme.text_primary);
+        let mut shell = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .max_w(rems(82.0))
+            .mx_auto()
+            .gap(d.section)
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
-                    .justify_center()
+                    .justify_between()
                     .w_full()
                     .flex_shrink_0()
                     .p(d.pad_x)
@@ -485,7 +506,7 @@ impl PlayerView {
             let change = self.state.downgrade();
             let toggle = self.state.downgrade();
             let highlight = self.state.downgrade();
-            root = root.child(track_preferences_control(
+            shell = shell.child(track_preferences_control(
                 Select::new("preferences-category")
                     .label(text.category)
                     .aria_label(text.category)
@@ -546,7 +567,21 @@ impl PlayerView {
                 "preferences.category",
             ));
         }
-        root.child(body).children(close_dialog).into_any_element()
+        root.child(shell.child(body))
+            .children(close_dialog)
+            .into_any_element()
+    }
+}
+
+fn preferences_category_icon(category: PreferencesCategory) -> IconName {
+    match category {
+        PreferencesCategory::Audio => IconName::Volume2,
+        PreferencesCategory::Library => IconName::Library,
+        PreferencesCategory::Appearance => IconName::SlidersHorizontal,
+        PreferencesCategory::Keyboard => IconName::Keyboard,
+        PreferencesCategory::Plugins => IconName::Plug,
+        PreferencesCategory::Connections => IconName::Radio,
+        PreferencesCategory::Advanced => IconName::Settings,
     }
 }
 

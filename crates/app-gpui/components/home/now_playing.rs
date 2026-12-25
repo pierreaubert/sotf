@@ -107,12 +107,18 @@ impl PlayerView {
                 .child(Text::body(artist))
                 .child(Text::caption(album)),
         );
-        let mut body = div()
+        let body = div()
             .id("now-playing-screen")
             .size_full()
             .min_h_0()
             .overflow_y_scroll()
-            .p(d.card)
+            .p(d.card);
+        let mut inner = div()
+            .w_full()
+            .max_w(rems(68.0))
+            .mx_auto()
+            .flex()
+            .flex_col()
             .child(identity);
         let mut actions = toolbar_row(&d).py(d.card);
         if !system_input
@@ -183,8 +189,8 @@ impl PlayerView {
                     }),
             );
         }
-        body = body.child(actions);
-        body = body.child(self.render_now_playing_signal_path(cx));
+        inner = inner.child(actions);
+        inner = inner.child(self.render_now_playing_signal_path(cx));
         let details_open = state.app.playback.track_information_open;
         let details_state = self.state.clone();
         let details_view = cx.entity().clone();
@@ -292,7 +298,7 @@ impl PlayerView {
             }
             information = information.child(tracked!(details, "now-playing.track-information"));
         }
-        body.child(information).into_any_element()
+        body.child(inner.child(information)).into_any_element()
     }
 }
 
